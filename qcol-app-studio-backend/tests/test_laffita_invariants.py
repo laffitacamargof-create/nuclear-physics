@@ -56,6 +56,21 @@ class LaffitaInvariantComparisonTests(unittest.TestCase):
         self.assertEqual(report["topological"]["hyperedge_count"]["status"], "invariant")
         self.assertEqual(report["topological"]["input_port_count"]["status"], "invariant")
 
+    def test_planar_and_nonplanar_area_metrics_are_not_conflated(self):
+        report = compare_laffita_snapshots([
+            {"geometric_invariants": {"polygons": [
+                {"area": 2.0, "area_kind": "planar_polygon_area",
+                 "perimeter": 4.0, "planarity_residual": 0.0},
+            ]}},
+            {"geometric_invariants": {"polygons": [
+                {"area": 3.0, "area_kind": "oriented_vector_area_norm_for_nonplanar_cycle",
+                 "perimeter": 5.0, "planarity_residual": 0.2},
+            ]}},
+        ])
+        self.assertEqual(report["geometric"]["total_planar_polygon_area"]["values"], [2.0, 0.0])
+        self.assertEqual(report["geometric"]["total_nonplanar_vector_area_norm"]["values"], [0.0, 3.0])
+        self.assertEqual(report["geometric"]["maximum_polygon_planarity_residual"]["status"], "variant")
+
     def test_missing_data_is_not_misreported_as_invariant(self):
         report = compare_laffita_snapshots([
             {"physical_invariants": {"state_norm": 1.0}},
