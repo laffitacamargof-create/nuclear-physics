@@ -1,0 +1,96 @@
+import unittest
+
+import numpy as np
+
+from qcol.fermionic_geometry import (
+    build_fermionic_mode_geometry,
+    one_body_density_matrix,
+)
+
+
+def fock_index(occupied, n_modes):
+    return sum(1 << (n_modes - 1 - i) for i in occupied)
+
+
+class FermionicModeGeometryTests(unittest.TestCase):
+    def test_vacuum_places_every_abstract_mode_at_origin(self):
+        n = 3
+        psi = np.zeros(1 << n, dtype=complex)
+        psi[0] = 1.0
+        h = np.zeros((1 << n, 1 << n), dtype=complex)
+        geometry = build_fermionic_mode_geometry(psi, h, n)
+        rep = geometry["representations"][0]
+        self.assertEqual(geometry["vertex_semantics"], "independent_fermionic_field_modes")
+        self.assertEqual(len(rep["nodes"]), n)
+        for node in rep["nodes"]:
+            self.assertEqual(node["occupation_probability"], 0.0)
+            self.assertEqual(node["amplitude"]["real"], 0.0)
+            self.assertEqual(node["observables"]["energy"], 0.0)
+
+    def test_one_particle_superposition_has_mode_amplitudes_and_coherence(self):
+        n = 3
+        psi = np.zeros(1 << n, dtype=complex)
+        psi[fock_index((0,), n)] = 1 / np.sqrt(2)
+        psi[fock_index((2,), n)] = 1j / np.sqrt(2)
+        density = one_body_density_matrix(psi, n)
+        self.assertAlmostEqual(density[0, 0].real, 0.5)
+        self.assertAlmostEqual(density[2, 2].real, 0.5)
+        self.assertGreater(abs(density[0, 2]), 0.49)
+        h = np.zeros((1 << n, 1 << n), dtype=complex)
+        geometry = build_fermionic_mode_geometry(
+            psi, h, n, mode_momenta=(-1.0, 0.0, 1.0),
+        )
+        rep = geometry["representations"][0]
+        active = [node for node in rep["nodes"] if node["occupation_probability"] > 1e-9]
+        self.assertEqual(len(active), 2)
+        self.assertEqual(active[0]["superposition_group"], active[1]["superposition_group"])
+        self.assertAlmostEqual(active[0]["amplitude"]["real"], 1 / np.sqrt(2))
+
+    def test_jordan_wigner_free_hamiltonian_is_normal_ordered_and_verified(self):
+        n = 2
+        # H = I - 2 n_0, represented in the mode-0-most-significant convention.
+        hamiltonian = np.diag([1.0, 1.0, -1.0, -1.0]).astype(complex)
+        psi = np.zeros(4, dtype=complex)
+        psi[fock_index((0,), n)] = 1.0
+        geometry = build_fermionic_mode_geometry(psi, hamiltonian, n)
+        self.assertTrue(geometry["free_hamiltonian_verified"])
+        rep = geometry["representations"][0]
+        self.assertAlmostEqual(rep["nodes"][0]["observables"]["energy"], -2.0)
+        self.assertAlmostEqual(rep["nodes"][1]["observables"]["energy"], 0.0)
+
+    def test_interacting_or_nonquadratic_hamiltonian_is_not_claimed_free(self):
+        n = 2
+        psi = np.zeros(4, dtype=complex)
+        psi[0] = 1.0
+        hamiltonian = np.diag([0.0, 0.0, 0.0, 2.0]).astype(complex)
+        geometry = build_fermionic_mode_geometry(psi, hamiltonian, n)
+        self.assertFalse(geometry["free_hamiltonian_verified"])
+
+    def test_fermionic_signs_and_one_body_density_are_hermitian(self):
+        n = 3
+        psi = np.zeros(1 << n, dtype=complex)
+        psi[fock_index((0, 2), n)] = 1 / np.sqrt(2)
+        psi[fock_index((1, 2), n)] = 1j / np.sqrt(2)
+        density = one_body_density_matrix(psi, n)
+        self.assertTrue(np.allclose(density, density.conj().T, atol=1e-10))
+        self.assertTrue(np.all(np.linalg.eigvalsh(density) >= -1e-10))
+        self.assertAlmostEqual(np.trace(density).real, 2.0)
+
+    def test_only_hamiltonian_couplings_create_geometric_edges(self):
+        n = 2
+        psi = np.zeros(4, dtype=complex)
+        psi[fock_index((0,), n)] = 1.0
+        # Free hopping h_01 = h_10 = 0.25.
+        h = np.zeros((2, 2), dtype=complex)
+        h[0, 1] = h[1, 0] = 0.25
+        full = np.zeros((4, 4), dtype=complex)
+        full[1, 1] = 0.0
+        full[2, 2] = 0.0
+        full[1, 2] = full[2, 1] = 0.25
+        geometry = build_fermionic_mode_geometry(psi, full, n)
+        self.assertTrue(geometry["free_hamiltonian_verified"])
+        self.assertEqual(len(geometry["representations"][0]["couplings"]), 1)
+
+
+if __name__ == "__main__":
+    unittest.main()
