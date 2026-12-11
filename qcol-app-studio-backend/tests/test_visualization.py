@@ -34,6 +34,22 @@ def test_visualization_projection_uses_vqe_circuit_and_mapped_hamiltonian():
         provenance={
             "quantum_realization": {
                 "initial_state": {"occupied_indices": [0]},
+                "mapping_metadata": {
+                    "mode_labels": [
+                        {"index": 0, "metadata": {"momentum": -2.0}},
+                        {"index": 1, "metadata": {"momentum": 3.0}},
+                    ],
+                    "momentum_unit": "MeV/c",
+                },
+            },
+        },
+        crosscheck_payloads={
+            "visualization_observables": {
+                "spin_projection": {
+                    "operator": QubitOperator("Z0", 1.0),
+                    "label": "Proyección de espín",
+                    "unit": "hbar",
+                },
             },
         },
     )
@@ -64,6 +80,10 @@ def test_visualization_projection_uses_vqe_circuit_and_mapped_hamiltonian():
     assert np.isclose(occupied["amplitude"]["imag"], 0.0)
     assert np.isclose(occupied["energy"], -1.0)
     assert np.isclose(empty["energy"], 1.0)
+    assert np.isclose(occupied["momentum"], -2.0)
+    assert np.isclose(occupied["observables"]["spin_projection"], -1.0)
+    assert payload["coordinate_spaces"]["default_x"] == "momentum"
+    assert any(item["id"] == "observable:spin_projection" for item in payload["coordinate_spaces"]["y"])
 
 
 def test_declared_mode_momenta_are_summed_only_from_explicit_metadata():
