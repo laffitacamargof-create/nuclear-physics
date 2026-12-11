@@ -274,7 +274,7 @@ def build_visualization_payload(record: Any) -> Dict[str, Any]:
                 ],
             ],
             "z": {"id": "amplitude", "label": "Amplitud de probabilidad", "available": True},
-            "default_x": "momentum" if mode_momenta is not None else "basis_index",
+            "default_x": "momentum" if (mode_momenta is not None or "momentum" in observable_matrices) else "basis_index",
             "default_y": "energy",
         },
         "modelLabel": "General spin-orbital · Jordan–Wigner",
