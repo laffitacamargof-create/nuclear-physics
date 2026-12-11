@@ -89,10 +89,10 @@
       ctx.strokeStyle=selected?"#59a9ff":"#fff2";ctx.lineWidth=selected?2:1;ctx.stroke();
       ctx.fillStyle="#e8eef6";ctx.font="11px system-ui";ctx.fillText(p.node.label||p.node.id,p.x+10,p.y-10);
     });
-    const momentumReady=nodes.every(n=>Number.isFinite(n.momentum));
-    $("dataNotice").textContent=momentumReady
-      ?"Espacio de momentos activo: p total = suma de los momentos declarados de los modos ocupados. Z conserva amplitud/probabilidad."
-      :"El modelo no declaró momento para todos los modos: X usa índice de base, no un momento ficticio. Z conserva amplitud/probabilidad.";
+    const zBasis=state.data.current_state_space||state.data.default_state_space||"position";
+    const xLabel=$("axisXSelect").selectedOptions[0]?.textContent||state.axisX;
+    const yLabel=$("axisYSelect").selectedOptions[0]?.textContent||state.axisY;
+    $("dataNotice").textContent="Z: coeficientes de la función de onda en la base de "+zBasis+" (altura seleccionable: amplitud, probabilidad o fase). X: "+xLabel+". Y: "+yLabel+". Los valores son expectativas calculadas en cada estado de esa base; los observables no declarados no se inventan.";
   }
   function drawAxes(w,h){
     const o={x:w*.17,y:h*.8},len=Math.min(w,h)*.22;
