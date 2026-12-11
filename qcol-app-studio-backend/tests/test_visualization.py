@@ -7,6 +7,8 @@ from openfermion import QubitOperator
 from qcol.visualization import (
     _cirq_statevector_index,
     _openfermion_matrix_index,
+    _declared_mode_momenta,
+    _occupation_momentum,
     build_visualization_payload,
 )
 
@@ -61,3 +63,27 @@ def test_visualization_projection_uses_vqe_circuit_and_mapped_hamiltonian():
     assert np.isclose(occupied["amplitude"]["imag"], 0.0)
     assert np.isclose(occupied["energy"], -1.0)
     assert np.isclose(empty["energy"], 1.0)
+
+
+def test_declared_mode_momenta_are_summed_only_from_explicit_metadata():
+    metadata = {
+        "mode_labels": [
+            {"index": 0, "metadata": {"momentum": -1.5}},
+            {"index": 1, "metadata": {"momentum": 0.25}},
+            {"index": 2, "metadata": {"momentum": 2.0}},
+        ],
+    }
+    values = _declared_mode_momenta(metadata, 3)
+    assert values == (-1.5, 0.25, 2.0)
+    assert np.isclose(_occupation_momentum((0, 2), values), 0.5)
+
+
+def test_momentum_is_unavailable_when_any_mode_lacks_a_declared_value():
+    metadata = {
+        "mode_labels": [
+            {"index": 0, "metadata": {"momentum": 1.0}},
+            {"index": 1, "metadata": {}},
+        ],
+    }
+    assert _declared_mode_momenta(metadata, 2) is None
+    assert _occupation_momentum((0,), None) is None
