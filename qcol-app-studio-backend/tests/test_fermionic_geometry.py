@@ -90,6 +90,7 @@ class FermionicOccupationLatticeTests(unittest.TestCase):
         self.assertAlmostEqual(second["amplitude"]["imag"], 1 / np.sqrt(2))
         self.assertAlmostEqual(first["probability"], 0.5)
         self.assertAlmostEqual(lattice["physical_invariants"]["configuration_probability_sum"], 1.0)
+        self.assertAlmostEqual(lattice["physical_invariants"]["fermion_parity_expectation"], -1.0)
         self.assertEqual(len(lattice["couplings"]), 1)
 
     def test_relative_configuration_phases_ignore_global_state_phase(self):
@@ -117,6 +118,7 @@ class FermionicOccupationLatticeTests(unittest.TestCase):
         )), 1.0)
         self.assertEqual(lattice["nodes"][0]["occupation"], [])
         self.assertEqual(lattice["active_particle_sectors"], [0])
+        self.assertAlmostEqual(lattice["physical_invariants"]["fermion_parity_expectation"], 1.0)
 
     def test_occupation_lattice_builds_polygon_from_hamiltonian_transition_edges(self):
         n_modes = 3
