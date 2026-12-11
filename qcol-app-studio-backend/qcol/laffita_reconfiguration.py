@@ -94,9 +94,11 @@ class LaffitaReconfiguration:
     removed_couplings: tuple[tuple[str, str], ...]
     topology_preserving: bool
     coupling_direction_changes: tuple[tuple[Any, ...], ...] = ()
+    coupling_weight_changes: tuple[tuple[Any, ...], ...] = ()
     added_hyperedges: tuple[tuple[Any, ...], ...] = ()
     removed_hyperedges: tuple[tuple[Any, ...], ...] = ()
     hyperedge_port_changes: tuple[tuple[Any, ...], ...] = ()
+    hyperedge_weight_changes: tuple[tuple[Any, ...], ...] = ()
 
     @property
     def is_identity(self) -> bool:
@@ -104,8 +106,10 @@ class LaffitaReconfiguration:
             self.source_signature == self.target_signature
             and not self.added_couplings and not self.removed_couplings
             and not self.coupling_direction_changes
+            and not self.coupling_weight_changes
             and not self.added_hyperedges and not self.removed_hyperedges
             and not self.hyperedge_port_changes
+            and not self.hyperedge_weight_changes
             and all(
                 item.delta_o1 == 0 and item.delta_o2 == 0
                 and item.delta_amplitude_real == 0
@@ -124,9 +128,11 @@ class LaffitaReconfiguration:
             "added_couplings": [list(item) for item in self.added_couplings],
             "removed_couplings": [list(item) for item in self.removed_couplings],
             "coupling_direction_changes": [list(item) for item in self.coupling_direction_changes],
+            "coupling_weight_changes": [list(item) for item in self.coupling_weight_changes],
             "added_hyperedges": [list(item) for item in self.added_hyperedges],
             "removed_hyperedges": [list(item) for item in self.removed_hyperedges],
             "hyperedge_port_changes": [list(item) for item in self.hyperedge_port_changes],
+            "hyperedge_weight_changes": [list(item) for item in self.hyperedge_weight_changes],
             "topology_preserving": self.topology_preserving,
             "identity": self.is_identity,
         }
@@ -188,6 +194,13 @@ def reconfigure_space(source: LaffitaSpace, target: LaffitaSpace) -> LaffitaReco
         if old_orientation != new_orientation:
             direction_changes.append((key, *old_orientation, *new_orientation))
 
+    weight_changes = []
+    for key in sorted(old_edge_keys & new_edge_keys):
+        old_weight = (old_edges[key].weight.real, old_edges[key].weight.imag)
+        new_weight = (new_edges[key].weight.real, new_edges[key].weight.imag)
+        if old_weight != new_weight:
+            weight_changes.append((key, *old_weight, *new_weight))
+
     old_hyperedges = {_hyperedge_key(edge): edge for edge in source.hyperedges}
     new_hyperedges = {_hyperedge_key(edge): edge for edge in target.hyperedges}
     old_hyperedge_keys, new_hyperedge_keys = set(old_hyperedges), set(new_hyperedges)
@@ -200,6 +213,13 @@ def reconfigure_space(source: LaffitaSpace, target: LaffitaSpace) -> LaffitaReco
         if old_ports != new_ports:
             port_changes.append((key, *old_ports, *new_ports))
 
+    hyperedge_weight_changes = []
+    for key in sorted(old_hyperedge_keys & new_hyperedge_keys):
+        old_weight = (old_hyperedges[key].weight.real, old_hyperedges[key].weight.imag)
+        new_weight = (new_hyperedges[key].weight.real, new_hyperedges[key].weight.imag)
+        if old_weight != new_weight:
+            hyperedge_weight_changes.append((key, *old_weight, *new_weight))
+
     return LaffitaReconfiguration(
         source_signature=space_signature(source),
         target_signature=space_signature(target),
@@ -207,9 +227,11 @@ def reconfigure_space(source: LaffitaSpace, target: LaffitaSpace) -> LaffitaReco
         added_couplings=added_edges,
         removed_couplings=removed_edges,
         coupling_direction_changes=tuple(direction_changes),
+        coupling_weight_changes=tuple(weight_changes),
         added_hyperedges=added_hyperedges,
         removed_hyperedges=removed_hyperedges,
         hyperedge_port_changes=tuple(port_changes),
+        hyperedge_weight_changes=tuple(hyperedge_weight_changes),
         topology_preserving=not added_edges and not removed_edges and not added_hyperedges and not removed_hyperedges,
     )
 
@@ -239,10 +261,20 @@ def inverse_reconfiguration(transition: LaffitaReconfiguration) -> LaffitaReconf
         for key, source_directed, source_orientation, target_directed, target_orientation
         in transition.coupling_direction_changes
     )
+    weight_changes = tuple(
+        (key, target_real, target_imag, source_real, source_imag)
+        for key, source_real, source_imag, target_real, target_imag
+        in transition.coupling_weight_changes
+    )
     port_changes = tuple(
         (key, target_inputs, target_outputs, source_inputs, source_outputs)
         for key, source_inputs, source_outputs, target_inputs, target_outputs
         in transition.hyperedge_port_changes
+    )
+    hyperedge_weight_changes = tuple(
+        (key, target_real, target_imag, source_real, source_imag)
+        for key, source_real, source_imag, target_real, target_imag
+        in transition.hyperedge_weight_changes
     )
     return LaffitaReconfiguration(
         source_signature=transition.target_signature,
@@ -251,9 +283,11 @@ def inverse_reconfiguration(transition: LaffitaReconfiguration) -> LaffitaReconf
         added_couplings=transition.removed_couplings,
         removed_couplings=transition.added_couplings,
         coupling_direction_changes=direction_changes,
+        coupling_weight_changes=weight_changes,
         added_hyperedges=transition.removed_hyperedges,
         removed_hyperedges=transition.added_hyperedges,
         hyperedge_port_changes=port_changes,
+        hyperedge_weight_changes=hyperedge_weight_changes,
         topology_preserving=transition.topology_preserving,
     )
 
@@ -308,6 +342,12 @@ def compose_reconfigurations(
     port_changes = _compose_changes(
         first.hyperedge_port_changes, second.hyperedge_port_changes
     )
+    weight_changes = _compose_changes(
+        first.coupling_weight_changes, second.coupling_weight_changes
+    )
+    hyperedge_weight_changes = _compose_changes(
+        first.hyperedge_weight_changes, second.hyperedge_weight_changes
+    )
     return LaffitaReconfiguration(
         source_signature=first.source_signature,
         target_signature=second.target_signature,
@@ -315,8 +355,10 @@ def compose_reconfigurations(
         added_couplings=tuple(sorted(added_edges)),
         removed_couplings=tuple(sorted(removed_edges)),
         coupling_direction_changes=direction_changes,
+        coupling_weight_changes=weight_changes,
         added_hyperedges=tuple(sorted(added_hyperedges)),
         removed_hyperedges=tuple(sorted(removed_hyperedges)),
         hyperedge_port_changes=port_changes,
+        hyperedge_weight_changes=hyperedge_weight_changes,
         topology_preserving=not added_edges and not removed_edges and not added_hyperedges and not removed_hyperedges,
     )
