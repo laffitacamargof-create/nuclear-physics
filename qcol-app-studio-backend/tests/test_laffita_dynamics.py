@@ -64,6 +64,27 @@ class LaffitaDynamicsTests(unittest.TestCase):
             self.assertEqual(node.metadata["vertex_semantics"], "independent_fermionic_field_mode")
         self.assertAlmostEqual(diagnostics["physical_invariants"]["state_norm"], 1.0)
 
+    def test_mode_graph_embeds_relative_coherence_phase_in_complex_amplitude(self):
+        from qcol.laffita_dynamics import build_laffita_mode_snapshot
+        psi = np.zeros(4, dtype=complex)
+        psi[1] = 1 / np.sqrt(2)
+        psi[2] = 1j / np.sqrt(2)
+        H = np.zeros((4, 4), dtype=complex)
+        space, _ = build_laffita_mode_snapshot(
+            psi, H, 2,
+            x_observable="momentum", y_observable="energy",
+            mode_momenta=(-1.0, 1.0),
+        )
+        phased = [
+            node for node in space.nodes
+            if node.metadata.get("relative_phase") is not None
+            and abs(node.amplitude) > 1e-10
+        ]
+        self.assertTrue(phased)
+        for node in phased:
+            self.assertAlmostEqual(node.phase, node.metadata["relative_phase"])
+            self.assertAlmostEqual(node.probability, node.metadata["occupation_probability"])
+
     def test_non_hermitian_hamiltonian_is_rejected(self):
         with self.assertRaises(ValueError):
             evolve_laffita_fermionic_state(
