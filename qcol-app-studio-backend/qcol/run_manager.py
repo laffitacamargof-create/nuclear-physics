@@ -265,6 +265,7 @@ class RunRecord:
     public_artifact: Optional[Dict[str, Any]] = None
     result: Optional[Any] = field(default=None, repr=False)
     public_result: Optional[Dict[str, Any]] = None
+    visualization_payload: Optional[Dict[str, Any]] = None
     advisor_context: Optional[Dict[str, Any]] = None
     advisor_report: Optional[Dict[str, Any]] = None
     advisor_error: Optional[str] = None
@@ -339,6 +340,7 @@ class RunRecord:
                 "journey_state": journey_state,
                 "artifact": artifact,
                 "result": result,
+                "visualization": service_json_safe(self.visualization_payload),
                 "advisor": service_json_safe(self.advisor_report),
                 "advisor_context_available": self.advisor_context is not None,
                 "advisor_error": self.advisor_error,
@@ -597,6 +599,20 @@ class RunManager:
                         record.append_event("failed", record.snapshot())
                         return
                     record.status = "completed"
+                    try:
+                        from .visualization import build_visualization_payload
+                        record.visualization_payload = build_visualization_payload(record)
+                    except Exception as exc:
+                        # Visualization is an optional read-only projection. It must
+                        # never turn a successful physics run into a failed run.
+                        record.visualization_payload = {
+                            "schema_version": "qsv-physics/1.1",
+                            "run_id": record.run_id,
+                            "available": False,
+                            "reason": ("Visualization projection failed: " + str(exc))[:300],
+                            "nodes": [],
+                            "couplings": [],
+                        }
                     record.append_event("completed", record.snapshot())
                     return
 
