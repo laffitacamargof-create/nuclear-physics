@@ -257,14 +257,16 @@ def build_fermionic_occupation_lattice(
     if not np.allclose(H, H.conj().T, atol=1e-9):
         raise ValueError("The Fock Hamiltonian must be Hermitian.")
 
-    sector_weights = {}
+    sector_weights = {number: 0.0 for number in range(n_modes + 1)}
     for index, amplitude in enumerate(psi):
         number = len(_occupied(index, n_modes))
         sector_weights[number] = sector_weights.get(number, 0.0) + float(abs(amplitude) ** 2)
     active_sectors = [number for number, weight in sector_weights.items() if weight > TOL]
+    # The occupation lattice is the complete fermionic Fock space. Sectors
+    # absent from the current state remain visible with zero amplitude.
     configurations = [
         occupied
-        for number in sorted(active_sectors)
+        for number in range(n_modes + 1)
         for occupied in combinations(range(n_modes), number)
     ]
     indices = [_index(occupied, n_modes) for occupied in configurations]
