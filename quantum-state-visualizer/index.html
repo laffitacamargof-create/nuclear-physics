@@ -30,7 +30,13 @@
           <option value="four_modes_two_particles">4 modos · 2 partículas · términos 1 y 2 cuerpos</option>
         </select>
       </label>
-      <label>Representación
+      <label>Eje X · observable
+        <select id="axisXSelect"><option value="momentum">Momento total p</option><option value="basis_index">Índice de base</option></select>
+      </label>
+      <label>Eje Y · observable
+        <select id="axisYSelect"><option value="energy">Energía diagonal</option></select>
+      </label>
+      <label>Altura Z
         <select id="viewSelect">
           <option value="amplitude">Amplitud |cᵢ|</option>
           <option value="probability">Probabilidad |cᵢ|²</option>
@@ -59,7 +65,7 @@
       <div class="visual-panel panel">
         <div class="panel-heading">
           <div><h2>Retículo de estados</h2><p id="basisCaption">Base de ocupación · esperando resultado</p></div>
-          <div class="axis-legend"><span><i class="x"></i>X · p</span><span><i class="y"></i>Y · E</span><span><i class="z"></i>Z · amplitud</span></div>
+          <div class="axis-legend"><span><i class="x"></i><b id="axisXLegend">X · p</b></span><span><i class="y"></i><b id="axisYLegend">Y · E</b></span><span><i class="z"></i>Z · amplitud</span></div>
         </div>
         <div class="canvas-wrap">
           <canvas id="stateCanvas" aria-label="Representación tridimensional interactiva de los estados cuánticos"></canvas>
