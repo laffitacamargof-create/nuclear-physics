@@ -318,3 +318,29 @@ def change_basis(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
         raise HTTPException(status_code=422, detail={"code": "missing_basis_transform_input", "field": str(exc)}) from exc
     except (TypeError, ValueError, OverflowError, ArithmeticError) as exc:
         raise HTTPException(status_code=422, detail={"code": "invalid_basis_transform", "message": str(exc)}) from exc
+
+
+@router.post("/topology")
+def topology(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
+    """Validate and return binary-graph and hypergraph topology diagnostics."""
+    try:
+        from .laffita_topology import enumerate_simple_cycles, topology_invariants
+        space = _space_from_payload(payload["space"])
+        polygons = enumerate_simple_cycles(
+            space,
+            max_cycles=int(payload.get("max_cycles", 1000)),
+            max_length=payload.get("max_cycle_length"),
+        )
+        return {
+            "schema_version": "laffita-topology/1.0",
+            "invariants": topology_invariants(space),
+            "generated_cycles": [
+                {"id": item.id, "vertices": list(item.vertices)}
+                for item in polygons
+            ],
+            "cycle_enumeration_limit": int(payload.get("max_cycles", 1000)),
+        }
+    except KeyError as exc:
+        raise HTTPException(status_code=422, detail={"code": "missing_topology_input", "field": str(exc)}) from exc
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise HTTPException(status_code=422, detail={"code": "invalid_topology_input", "message": str(exc)}) from exc
