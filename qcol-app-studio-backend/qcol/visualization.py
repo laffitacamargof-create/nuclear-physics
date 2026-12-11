@@ -19,16 +19,14 @@ MAX_VISUAL_QUBITS = 8
 MATRIX_TOLERANCE = 1e-10
 
 
-def _cirq_statevector_index(occupation: tuple[int, ...]) -> int:
-    """Cirq's explicit q[0]..q[n-1] order: q[0] is the most-significant digit."""
-    n_modes = len(occupation)
-    return int(sum(int(value) << (n_modes - 1 - mode) for mode, value in enumerate(occupation)))
+def _cirq_statevector_index(occupied_modes: tuple[int, ...], n_modes: int) -> int:
+    """Index a set of occupied modes in Cirq's explicit q[0]..q[n-1] order."""
+    return int(sum(1 << (n_modes - 1 - int(mode)) for mode in occupied_modes))
 
 
-def _openfermion_matrix_index(occupation: tuple[int, ...]) -> int:
-    """OpenFermion get_sparse_operator convention: qubit/mode 0 is most significant."""
-    n_modes = len(occupation)
-    return int(sum(int(value) << (n_modes - 1 - mode) for mode, value in enumerate(occupation)))
+def _openfermion_matrix_index(occupied_modes: tuple[int, ...], n_modes: int) -> int:
+    """OpenFermion get_sparse_operator uses mode 0 as the most-significant bit."""
+    return int(sum(1 << (n_modes - 1 - int(mode)) for mode in occupied_modes))
 
 
 def _complex_json(value: complex) -> Dict[str, float]:
@@ -330,8 +328,8 @@ def build_visualization_payload(record: Any) -> Dict[str, Any]:
     mode_momenta = _declared_mode_momenta(mapping_metadata, n_qubits)
     observable_matrices = _declared_observable_matrices(artifact, n_qubits)
     occupations = tuple(combinations(range(n_qubits), particle_number))
-    cirq_indices = tuple(_cirq_statevector_index(item) for item in occupations)
-    matrix_indices = tuple(_openfermion_matrix_index(item) for item in occupations)
+    cirq_indices = tuple(_cirq_statevector_index(item, n_qubits) for item in occupations)
+    matrix_indices = tuple(_openfermion_matrix_index(item, n_qubits) for item in occupations)
     statevector_openfermion_order = np.zeros_like(statevector)
     for cirq_index, matrix_index in zip(cirq_indices, matrix_indices):
         statevector_openfermion_order[matrix_index] = statevector[cirq_index]
