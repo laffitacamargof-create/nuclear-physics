@@ -73,6 +73,18 @@ La incrustación cartesiana actual usa Z_i=|A_i| sólo como proyección de
 visualización. El motor conserva Re(A_i), Im(A_i), módulo y fase. La interfaz
 inspecciona ahora el coeficiente complejo y la probabilidad por separado.
 
+## Cambios de base
+
+La convención queda fijada para una matriz unitaria U cuyas columnas son los
+vectores de la nueva base escritos en la base antigua:
+c' = U†c y O' = U†OU. En el espacio fermiónico, la transformación inducida es
+Γ(U)=⊕ₘ Λᴹ(U), y los coeficientes de Fock cambian como Γ(U)†|Ψ⟩. El motor
+construye cada potencia exterior mediante determinantes de menores, conserva
+los sectores de número de partículas y verifica la unitariedad/norma. La API
+POST /laffita/change-basis devuelve el estado, los operadores y la nueva
+proyección de Laffita. El cambio de base no se confunde con una reconfiguración
+que mantenga fijos los identificadores de la base.
+
 ## Dinámica
 
 La evolución estática usa el propagador exponencial exacto para H constante.
