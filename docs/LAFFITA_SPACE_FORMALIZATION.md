@@ -39,9 +39,27 @@ Cada instante genera una instantánea con nodos, amplitudes, acoplamientos, cade
 ### qcol/laffita_invariants.py
 Compara invariantes físicos, topológicos y geométricos entre instantáneas. Devuelve invariant, variant o insufficient_data según las tolerancias declaradas. Es un diagnóstico numérico sobre los datos suministrados, no una demostración de un teorema general.
 
-## Convención de visualización pendiente de confirmación
+## Amplitud de probabilidad de la base
 
-El modelo guarda (A_i\) como número complejo completo. Para renderizarlo en una altura cartesiana real se usa provisionalmente (|A_i|), mientras la fase se conserva en el dato. Esta es sólo una convención de visualización. La transcripción completa de «Formalización del espacio de la Laffita 2.0» no estuvo disponible en la recuperación histórica; por tanto, la regla definitiva que esa conversación haya fijado para representar una amplitud compleja en el eje vertical debe contrastarse antes de declararla axioma.
+Cada nodo conserva A_i como amplitud compleja del estado i de la base seleccionada:
+A_i = Re(A_i) + i Im(A_i), y P_i = |A_i|². Para una expansión completa
+normalizada en una base ortonormal, Σ_i |A_i|² = 1. La serialización
+representa R_i=(O1_i,O2_i,A_i) con A_i como par real/imaginario, sin
+convertirlo en probabilidad.
+
+La incrustación cartesiana actual usa Z_i=|A_i| sólo como proyección de
+visualización. El motor conserva Re(A_i), Im(A_i), módulo y fase. La interfaz
+inspecciona ahora el coeficiente complejo y la probabilidad por separado.
+
+## Dinámica
+
+La evolución estática usa el propagador exponencial exacto para H constante.
+Se añadió evolución para H(t) mediante un propagador exponencial de punto medio,
+de segundo orden, con verificación de hermiticidad y conservación numérica de
+la norma. La API POST /laffita/evolve acepta un Hamiltoniano constante o muestras
+de H(t), genera frames y devuelve directamente la estructura esperada por el
+visualizador. Para H(t), las matrices suministradas se interpolan linealmente
+entre muestras; el método y sus límites quedan declarados en la respuesta.
 
 ## Secuencia de trabajo acordada
 
