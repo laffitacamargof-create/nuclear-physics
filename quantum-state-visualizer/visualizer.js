@@ -33,7 +33,7 @@
     const declared=payload.state_observable_spaces||[];
     const spaces=declared.length?{
       x:declared,y:declared,
-      default_x:declared.some(v=>v.id==="momentum")?"momentum":(declared.some(v=>v.id==="position")?"position":"energy"),
+      default_x:declared.some(v=>v.id==="momentum")?"momentum":"basis_index",
       default_y:declared.some(v=>v.id==="energy")?"energy":declared[0]?.id
     }:(payload.coordinate_spaces||{});
     const xs=(spaces.x||[]).filter(v=>v.available),ys=(spaces.y||[]).filter(v=>v.available);
