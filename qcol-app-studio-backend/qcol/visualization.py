@@ -516,6 +516,7 @@ def build_operator_visualization_payload(record: Any, operations: list[Mapping[s
     base = build_visualization_payload(record)
     if not base.get("available"):
         raise ValueError(base.get("reason", "The source run has no available fermionic state."))
+    parity_before = base["fock_occupation_lattice"]["physical_invariants"]["fermion_parity_expectation"]
     artifact = getattr(record, "artifact", None)
     result = getattr(record, "result", None)
     n_modes = int(getattr(artifact, "n_qubits", 0) or 0)
@@ -628,11 +629,11 @@ def build_operator_visualization_payload(record: Any, operations: list[Mapping[s
         "particle_number_before": particle_number_before,
         "particle_number_after": geometry["particle_number_expectation"],
         "particle_number_change": geometry["particle_number_expectation"] - particle_number_before,
-        "fermion_parity_before": base["fock_occupation_lattice"]["physical_invariants"]["fermion_parity_expectation"],
+        "fermion_parity_before": parity_before,
         "fermion_parity_after": occupation_lattice["physical_invariants"]["fermion_parity_expectation"],
         "fermion_parity_change": (
             occupation_lattice["physical_invariants"]["fermion_parity_expectation"]
-            - base["fock_occupation_lattice"]["physical_invariants"]["fermion_parity_expectation"]
+            - parity_before
         ),
         "operators_applied": len(applied_sequence),
         "normalization": "Each nonzero operator result is normalized before the next operator.",
