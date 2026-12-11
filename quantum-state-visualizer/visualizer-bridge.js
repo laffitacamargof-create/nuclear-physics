@@ -63,6 +63,29 @@
     return true;
   }
 
+  window.addEventListener("message", async event => {
+    const message = event.data;
+    if (event.source !== frame?.contentWindow || message?.type !== "QSV_OPERATOR_REQUEST") return;
+    if (targetOrigin && event.origin !== targetOrigin) return;
+    const runId = String(message.run_id || "");
+    if (!runId || !Array.isArray(message.operations)) return;
+    try {
+      if (typeof window.pyq !== "function") throw new Error("El transporte Python del conector no está disponible.");
+      const result = await window.pyq(
+        "POST",
+        "/runs/" + encodeURIComponent(runId) + "/visualization/operator",
+        { operations: message.operations },
+        null
+      );
+      frame.contentWindow.postMessage({ type: "QSV_OPERATOR_RESULT", payload: result }, targetOrigin || event.origin);
+    } catch (error) {
+      frame.contentWindow.postMessage({
+        type: "QSV_OPERATOR_RESULT",
+        error: String(error?.message || error)
+      }, targetOrigin || event.origin);
+    }
+  });
+
   window.QuantumAppVisualBridge = { configure, transfer, hookTransport, get lastRunId() { return lastRunId; } };
   const defaultFrame = document.getElementById("quantumStateVisualizerFrame");
   if (defaultFrame) configure({ frame: defaultFrame });
