@@ -27,12 +27,13 @@
     if (!runId || pack.snapshot?.run_id !== runId) throw new Error("run_id ausente o inconsistente; se cancela la transferencia.");
     if (!frame?.contentWindow) throw new Error("Configura el iframe del visualizador antes de transferir resultados.");
 
-    const projection = pack.visualization && pack.visualization.run_id === runId
-      ? pack.visualization
+    const candidate = pack.visualization || pack.snapshot?.visualization;
+    const projection = candidate && candidate.run_id === runId
+      ? candidate
       : {
-          schema_version: "qsv-physics/1.0", run_id: runId, available: false,
+          schema_version: "qsv-physics/1.1", run_id: runId, available: false,
           status: pack.snapshot?.status || "unknown",
-          reason: "El conector Python todavía no ha generado la proyección física de este run.",
+          reason: "El backend no incluyó la proyección física en el resultado ni en el snapshot.",
           backendSnapshot: pack.snapshot, nodes: [], couplings: []
         };
 
