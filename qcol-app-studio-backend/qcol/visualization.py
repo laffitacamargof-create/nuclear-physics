@@ -130,13 +130,9 @@ def _build_state_representations(
         "matrix": identity,
     }]
     if mode_momenta is not None:
-        pdiag = np.asarray([
-            _occupation_momentum(tuple(i for i, bit in enumerate(format(index, f"0{len(mode_momenta)}b")) if bit == "1"), mode_momenta)
-            for index in range(dim)
-        ], dtype=float)
-        # Rebuild the diagonal in the actual fixed-particle occupation ordering.
-        occupations = tuple(combinations(range(len(mode_momenta)), len(tuple(i for i in range(len(mode_momenta)) if (matrix_indices[0] >> i) & 1))))
-        # matrix_indices order corresponds to combinations() used by the caller.
+        # matrix_indices follows the same combinations() order as the sector basis.
+        particle_number = int(matrix_indices[0]).bit_count()
+        occupations = tuple(combinations(range(len(mode_momenta)), particle_number))
         pdiag = np.asarray([_occupation_momentum(occ, mode_momenta) for occ in occupations], dtype=float)
         bases.append({"id": "momentum", "label": "Momento", "unit": momentum_unit, "matrix": np.diag(pdiag)})
     if np.allclose(sector_h, sector_h.conj().T, atol=1e-9):
