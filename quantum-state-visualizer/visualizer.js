@@ -183,7 +183,7 @@
       ["Sectores de número activos",Array.isArray(lattice.active_particle_sectors)?lattice.active_particle_sectors.join(", "):null]
     ];
     $("physicalInvariants").innerHTML=invariantRows.map(([key,value])=>
-      '<div class="detail-line"><span>'+escapeHtml(key)+'</span><strong>'+escapeHtml(Array.isArray(value)?value.join(", "):fmt(value))+'</strong></div>'
+      '<div class="detail-line"><span>'+escapeHtml(key)+'</span><strong>'+escapeHtml(typeof value==="string"?value:Array.isArray(value)?value.join(", "):fmt(value))+'</strong></div>'
     ).join("");
     const levels=state.baseData?.stationaryStates||[];
     $("levelsList").innerHTML=levels.length?levels.map((level,i)=>'<button class="level-button" type="button" data-level="'+i+'" aria-pressed="'+(d.stateKind==="stationary"&&d.stationaryId===level.id)+'"><span>'+(escapeHtml(level.label||level.id||("Estado propio "+(i+1))))+'</span><strong>'+escapeHtml(fmt(level.energy??level.eigenenergy))+'</strong></button>').join(""):'<span class="muted">El backend aún no ha enviado el espectro.</span>';
