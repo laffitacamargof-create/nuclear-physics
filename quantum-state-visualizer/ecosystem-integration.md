@@ -68,3 +68,13 @@ The visualizer's operator panel sends QSV_OPERATOR_REQUEST to its embedding page
 - Response: the original run projection with a rebuilt fermionic_mode_geometry, operator_sequence, and operator_transition summary.
 
 The connector does not create a second run or rerun VQE. It reconstructs the retained optimized ansatz state, applies the requested fermionic ladder operators with CAR signs, normalizes each nonzero result, and rebuilds the Fock occupation lattice, basis-resolved amplitudes, Hamiltonian edges and auxiliary mode geometry. The iframe receives QSV_OPERATOR_RESULT and updates the same run's append-only browser history. Resetting sends an empty operator sequence and restores the original VQE state.
+
+
+## Immutable bridge asset for the existing HTML connector
+
+Use this exact bridge revision when updating the existing HTML connector's pinned asset list:
+
+- Raw URL: https://raw.githubusercontent.com/laffitacamargof-create/nuclear-physics/81f744719c6d77589f69edec2f733bf0d3221241/quantum-state-visualizer/visualizer-bridge.js
+- SHA-256: `b6133fc397e52993a0df248a896d29d94a9b13eb3a5eb2e5574a0af6fa25c1d7`
+
+The existing connector installation is not replaced. Only its immutable asset URL and integrity hash need to be refreshed if it is still pinned to an earlier bridge version; the new bridge adds the operator-request/response message flow. The optional legacy Python patch now points to the same backend commit.
