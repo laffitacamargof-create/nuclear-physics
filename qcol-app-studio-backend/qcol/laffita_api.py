@@ -372,3 +372,36 @@ def topology(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
         raise HTTPException(status_code=422, detail={"code": "missing_topology_input", "field": str(exc)}) from exc
     except (TypeError, ValueError, OverflowError) as exc:
         raise HTTPException(status_code=422, detail={"code": "invalid_topology_input", "message": str(exc)}) from exc
+
+
+@router.post("/quantum-geometry")
+def quantum_geometry(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
+    """Compute projective-state geometry and fermionic correlation invariants."""
+    try:
+        from .laffita_quantum_geometry import (
+            analyze_quantum_path,
+            hermitian_spectral_invariants,
+        )
+        n_modes = int(payload["n_modes"])
+        states = [
+            _complex_array(state, name=f"states[{index}]")
+            for index, state in enumerate(payload["states"])
+        ]
+        result = analyze_quantum_path(states, n_modes)
+        spectral = None
+        if payload.get("hamiltonian") is not None:
+            hamiltonian = _complex_array(payload["hamiltonian"], name="hamiltonian", matrix=True)
+            spectral = hermitian_spectral_invariants(hamiltonian)
+        return {
+            "schema_version": "laffita-quantum-geometry/1.0",
+            "quantum_geometry": result,
+            "hamiltonian_spectral_invariants": spectral,
+            "interpretation": (
+                "Fubini–Study distances and Berry phase are projective quantum "
+                "quantities; they are not Euclidean polygon area or perimeter."
+            ),
+        }
+    except KeyError as exc:
+        raise HTTPException(status_code=422, detail={"code": "missing_quantum_geometry_input", "field": str(exc)}) from exc
+    except (TypeError, ValueError, OverflowError, ArithmeticError) as exc:
+        raise HTTPException(status_code=422, detail={"code": "invalid_quantum_geometry_input", "message": str(exc)}) from exc
