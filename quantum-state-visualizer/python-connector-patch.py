@@ -1,8 +1,7 @@
 # OPTIONAL compatibility helper for older connectors only.
 # Existing connectors that call GET /runs/{run_id}/visualization need no patch.
-# The backend commit below is the first commit in this branch containing
-# qcol.visualization.build_visualization_payload().
-BACKEND_COMMIT = "dcce25aa9d62a6fa2c8e50f443a6745695828616"
+# Pin the backend revision that includes selectable physical wavefunction bases.
+BACKEND_COMMIT = "cc55b6cb558d7a2d47af6ed8efa2249bfe11570c"
 
 
 def _visualization(rec):
