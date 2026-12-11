@@ -562,6 +562,8 @@ def apply_operators(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
         if not isinstance(requests, list):
             raise ValueError("operations must be a JSON array.")
         for request in requests:
+            if not isinstance(request, dict):
+                raise ValueError("Each fermionic operator request must be an object.")
             expanded = expand_operator_request(request, n_modes)
             current, factor = apply_fermionic_operator_sequence(current, n_modes, expanded)
             expanded_operations.append({"request": request, "ladder_steps": expanded})
