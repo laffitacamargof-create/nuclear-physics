@@ -1,6 +1,6 @@
 import unittest
 
-from qcol.laffita_space import LaffitaCoupling, LaffitaNode, LaffitaSpace
+from qcol.laffita_space import LaffitaCoupling, LaffitaHyperedge, LaffitaNode, LaffitaSpace
 from qcol.laffita_topology import (
     build_chains_from_paths, connected_components, cycle_rank,
     enumerate_simple_cycles, topology_invariants, with_generated_polygons,
@@ -28,6 +28,23 @@ class LaffitaTopologyTests(unittest.TestCase):
         self.assertEqual(inv["vertex_count"], 5)
         self.assertEqual(inv["underlying_edge_count"], 5)
         self.assertEqual(inv["cycle_rank_beta_1"], 2)
+
+    def test_hypergraph_incidence_invariants_are_separate(self):
+        from qcol.laffita_topology import hypergraph_invariants
+        space = LaffitaSpace(
+            nodes=tuple(LaffitaNode(key, i, 0, 0.5) for i, key in enumerate("abc")),
+            hyperedges=(
+                LaffitaHyperedge("h1", ("a", "b"), inputs=("a",)),
+                LaffitaHyperedge("h2", ("b", "c"), outputs=("c",)),
+            ),
+        )
+        values = hypergraph_invariants(space)
+        self.assertEqual(values["hyperedge_count"], 2)
+        self.assertEqual(values["hyperedge_incidence_count"], 4)
+        self.assertEqual(values["hypergraph_component_count"], 1)
+        self.assertEqual(values["hypergraph_cycle_rank_beta_1"], 0)
+        self.assertEqual(values["input_only_hyperedge_count"], 1)
+        self.assertEqual(values["output_only_hyperedge_count"], 1)
 
     def test_enumerates_all_simple_cycles_from_edges_only(self):
         cycles = enumerate_simple_cycles(self.space)
