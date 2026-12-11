@@ -214,6 +214,7 @@ def build_laffita_mode_snapshot(
     mode_labels: Sequence[Any] | None = None,
     units: Mapping[str, str] | None = None,
     name: str = "Espacio de Laffita · modos",
+    basis_id: str = "independent_fermionic_modes",
 ) -> tuple[LaffitaSpace, dict[str, Any]]:
     """Project the distinct one-particle mode graph, not the Fock-configuration graph."""
     from .fermionic_geometry import build_fermionic_mode_geometry
@@ -286,7 +287,7 @@ def build_laffita_mode_snapshot(
         nodes=nodes, couplings=couplings, name=name,
         metadata={
             "representation": "independent_fermionic_field_modes",
-            "basis_id": "independent_fermionic_modes",
+            "basis_id": basis_id,
             "x_observable": x_observable,
             "y_observable": y_observable,
         },
@@ -350,6 +351,7 @@ def evolve_laffita_mode_state(
             mode_labels=mode_labels,
             units=units,
             name=f"Espacio de Laffita · modos · t={time:g}",
+            basis_id=basis_id,
         )
         payload = space.to_dict()
         spaces.append(space)
