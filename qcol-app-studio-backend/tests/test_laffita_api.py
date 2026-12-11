@@ -122,6 +122,9 @@ class LaffitaApiTests(unittest.TestCase):
         })
         self.assertEqual(result["schema_version"], "laffita-basis-transform/1.0")
         self.assertEqual(result["space"]["metadata"]["basis_id"], result["basis_id"])
+        self.assertLess(result["basis_covariance"]["one_body_correlation_frobenius_residual"], 1e-9)
+        self.assertTrue(result["basis_covariance"]["natural_occupation_spectrum_preserved"])
+        self.assertTrue(result["basis_covariance"]["fock_hamiltonian_spectrum_preserved"])
         self.assertAlmostEqual(result["physical_invariants"]["state_norm"], 1.0)
         self.assertEqual(len(result["space"]["nodes"]), 2)
 
