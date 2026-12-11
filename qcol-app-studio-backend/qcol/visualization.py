@@ -66,12 +66,11 @@ def build_visualization_payload(record: Any) -> Dict[str, Any]:
     if len(symbols) != len(values):
         return _unavailable(run_id, "Final VQE parameters do not match the ansatz parameter schema.")
 
-    params = dict(getattr(artifact, "parameters", {}) or {})
-    occupied_raw = params.get("initial_occupied_modes")
+    realization = (getattr(artifact, "scientific_context", {}) or {}).get("quantum_realization", {})
+    initial_meta = realization.get("initial_state", {}) if isinstance(realization, Mapping) else {}
+    occupied_raw = initial_meta.get("occupied_indices") if isinstance(initial_meta, Mapping) else None
     if occupied_raw is None:
-        occupied_raw = (getattr(artifact, "target_sector", None) or {}).get("initial_occupied_modes")
-    if occupied_raw is None:
-        return _unavailable(run_id, "The initial occupation is not explicitly retained; refusing to guess the prepared state.")
+        return _unavailable(run_id, "The realization does not retain its initial-state occupation metadata.")
     occupied = tuple(sorted(int(index) for index in occupied_raw))
     if len(set(occupied)) != len(occupied) or any(i < 0 or i >= n_qubits for i in occupied):
         return _unavailable(run_id, "The declared initial occupation is invalid for the mapped qubit order.")
@@ -82,22 +81,14 @@ def build_visualization_payload(record: Any) -> Dict[str, Any]:
     resolver = cirq.ParamResolver({str(symbol): float(value) for symbol, value in zip(symbols, values)})
     qubits = tuple(cirq.LineQubit.range(n_qubits))
 
-    # The accepted model may retain preparation X gates in the full template.
-    # If present, the template is already prepared; otherwise seed the declared
-    # determinant explicitly. This avoids applying occupation preparation twice.
-    has_explicit_x = any(
-        isinstance(operation.gate, cirq.XPowGate)
-        and operation.gate.exponent % 2 == 1
-        for operation in circuit.all_operations()
-        if operation.gate is not None
-    )
-    initial_index = 0 if has_explicit_x else _occupation_index(tuple(int(i in occupied) for i in range(n_qubits)))
+    # realization.py composes initial_state.circuit + ansatz. The template is
+    # already prepared, so simulation must start from the all-zero register.
     try:
         simulation = cirq.Simulator(dtype=np.complex128).simulate(
             circuit,
             param_resolver=resolver,
             qubit_order=qubits,
-            initial_state=initial_index,
+            initial_state=0,
         )
         statevector = np.asarray(simulation.final_state_vector, dtype=np.complex128)
     except Exception as exc:
