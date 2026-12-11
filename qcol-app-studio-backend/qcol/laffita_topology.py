@@ -1,29 +1,28 @@
 """Topology construction and invariant diagnostics for the Espacio de Laffita.
 
-This layer builds combinatorial chains/cycles from declared couplings only.
-It never infers edges from Euclidean distance or from node ordering.
+Chains respect arrow direction. Connected components and Betti numbers use
+the underlying undirected graph. Directed cycles respect every arrow.
 """
 from __future__ import annotations
 
 from collections import deque
 from typing import Iterable
 
-from .laffita_space import (
-    LaffitaChain, LaffitaCoupling, LaffitaPolygon, LaffitaSpace,
-)
+from .laffita_space import LaffitaChain, LaffitaPolygon, LaffitaSpace
 
 
-def _adjacency(space: LaffitaSpace) -> dict[str, set[str]]:
+def _adjacency(space: LaffitaSpace, *, weak: bool = False) -> dict[str, set[str]]:
     graph = {node.id: set() for node in space.nodes}
     for edge in space.couplings:
         graph[edge.source].add(edge.target)
-        if not edge.directed:
+        if weak or not edge.directed:
             graph[edge.target].add(edge.source)
     return graph
 
 
 def connected_components(space: LaffitaSpace) -> list[tuple[str, ...]]:
-    graph = _adjacency(space)
+    """Weakly connected components; arrow orientation does not split a component."""
+    graph = _adjacency(space, weak=True)
     unseen = set(graph)
     result = []
     while unseen:
@@ -43,26 +42,28 @@ def connected_components(space: LaffitaSpace) -> list[tuple[str, ...]]:
 
 
 def cycle_rank(space: LaffitaSpace) -> int:
-    """First Betti number of an undirected finite graph: E - V + beta_0."""
-    undirected_edges = {
-        tuple(sorted((edge.source, edge.target)))
-        for edge in space.couplings
-        if not edge.directed
-    }
-    return len(undirected_edges) - len(space.nodes) + len(connected_components(space))
+    """First Betti number of the underlying undirected graph: E - V + beta_0."""
+    edges = {tuple(sorted((edge.source, edge.target))) for edge in space.couplings}
+    return len(edges) - len(space.nodes) + len(connected_components(space))
 
 
 def enumerate_simple_cycles(
     space: LaffitaSpace, *, max_cycles: int = 1000, max_length: int | None = None
 ) -> tuple[LaffitaPolygon, ...]:
-    """Enumerate canonical simple cycles in the undirected coupling graph.
+    """Enumerate simple cycles using declared edge directions.
 
-    Directed couplings are not silently symmetrized. Cycles are canonicalized
-    under rotation and reversal, and bounded to avoid exponential blow-ups.
+    Undirected cycles are canonicalized under rotation and reversal. A cycle
+    containing directed edges is canonicalized under rotation only, preserving
+    its orientation. Enumeration is bounded because all-simple-cycle listing
+    can grow exponentially with graph size.
     """
     if max_cycles < 1:
         raise ValueError("max_cycles must be positive.")
     graph = _adjacency(space)
+    undirected_pairs = {
+        frozenset((edge.source, edge.target))
+        for edge in space.couplings if not edge.directed
+    }
     found: set[tuple[str, ...]] = set()
     for start in sorted(graph):
         path = [start]
@@ -75,8 +76,12 @@ def enumerate_simple_cycles(
                 if nxt == start and len(path) >= 3:
                     cycle = tuple(path)
                     rotations = [cycle[i:] + cycle[:i] for i in range(len(cycle))]
-                    reverse = tuple(reversed(cycle))
-                    rotations += [reverse[i:] + reverse[:i] for i in range(len(reverse))]
+                    if all(
+                        frozenset((a, b)) in undirected_pairs
+                        for a, b in zip(cycle, cycle[1:] + cycle[:1])
+                    ):
+                        reverse = tuple(reversed(cycle))
+                        rotations += [reverse[i:] + reverse[:i] for i in range(len(reverse))]
                     found.add(min(rotations))
                 elif nxt > start and nxt not in used:
                     if max_length is not None and len(path) >= max_length:
@@ -95,7 +100,7 @@ def enumerate_simple_cycles(
 def build_chains_from_paths(
     space: LaffitaSpace, paths: Iterable[Iterable[str]], *, prefix: str = "chain"
 ) -> tuple[LaffitaChain, ...]:
-    """Validate caller-specified ordered paths against explicit graph edges."""
+    """Validate ordered paths; directed edges must point along the path."""
     chains = []
     for index, path in enumerate(paths, start=1):
         chain = LaffitaChain(f"{prefix}_{index}", tuple(path))
@@ -108,32 +113,24 @@ def build_chains_from_paths(
 def with_generated_polygons(
     space: LaffitaSpace, *, max_cycles: int = 1000, max_length: int | None = None
 ) -> LaffitaSpace:
-    """Return a copy of a space with its explicitly graph-supported simple cycles."""
-    polygons = enumerate_simple_cycles(
-        space, max_cycles=max_cycles, max_length=max_length
-    )
+    """Return a copy with simple cycles supported by the coupling graph."""
+    polygons = enumerate_simple_cycles(space, max_cycles=max_cycles, max_length=max_length)
     return LaffitaSpace(
-        nodes=space.nodes,
-        couplings=space.couplings,
-        chains=space.chains,
-        polygons=polygons,
-        name=space.name,
-        metadata={**dict(space.metadata), "polygon_generation": "explicit_undirected_coupling_cycles"},
+        nodes=space.nodes, couplings=space.couplings, chains=space.chains,
+        polygons=polygons, name=space.name,
+        metadata={**dict(space.metadata), "polygon_generation": "declared_coupling_cycles"},
     )
 
 
 def topology_invariants(space: LaffitaSpace) -> dict[str, int]:
     components = connected_components(space)
-    undirected_edges = {
-        tuple(sorted((edge.source, edge.target)))
-        for edge in space.couplings
-        if not edge.directed
-    }
+    edges = {tuple(sorted((edge.source, edge.target))) for edge in space.couplings}
     return {
         "vertex_count": len(space.nodes),
-        "undirected_edge_count": len(undirected_edges),
+        "underlying_edge_count": len(edges),
         "connected_component_count": len(components),
         "cycle_rank_beta_1": cycle_rank(space),
-        "euler_characteristic": len(space.nodes) - len(undirected_edges),
+        "euler_characteristic": len(space.nodes) - len(edges),
         "directed_edge_count": sum(1 for edge in space.couplings if edge.directed),
+        "undirected_edge_count": sum(1 for edge in space.couplings if not edge.directed),
     }
