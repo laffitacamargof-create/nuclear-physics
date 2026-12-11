@@ -28,7 +28,7 @@ class LaffitaDynamicsTests(unittest.TestCase):
         # In this bit convention, |10> occupies mode 0 and has basis index 2.
         self.assertEqual(space.node_index["10"].o1, 2.0)
         self.assertEqual(space.node_index["10"].o2, 1.0)
-        self.assertAlmostEqual(space.node_index["01"].phase, np.pi / 2)
+        self.assertAlmostEqual(space.node_index["10"].phase, np.pi / 2)
         self.assertAlmostEqual(diagnostics["physical_invariants"]["state_norm"], 1.0)
 
     def test_unitary_evolution_preserves_norm_and_energy(self):
