@@ -46,6 +46,33 @@
     return { run_id: runId, available: projection.available === true, transferred: true };
   }
 
+  const laffitaRoutes = {
+    evolve: "/laffita/evolve",
+    "change-basis": "/laffita/change-basis",
+    reconfigure: "/laffita/reconfigure",
+    topology: "/laffita/topology",
+    "quantum-geometry": "/laffita/quantum-geometry",
+    "compare-invariants": "/laffita/invariants/compare"
+  };
+
+  async function requestLaffita(operation, payload) {
+    const path = laffitaRoutes[String(operation)];
+    if (!path) throw new Error("Operación del motor Laffita no permitida.");
+    if (typeof window.pyq !== "function") throw new Error("El transporte Python del conector no está disponible.");
+    if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+      throw new Error("El payload del motor Laffita debe ser un objeto.");
+    }
+    const result = await window.pyq("POST", path, payload, null);
+    if (result && typeof result === "object" && Array.isArray(result.nodes) && frame?.contentWindow) {
+      frame.contentWindow.postMessage({ type: "QCOL_STATE_DATA", payload: result },
+        targetOrigin || new URL(frame.src, location.href).origin);
+    }
+    window.dispatchEvent(new CustomEvent("qsv:laffita-completed", {
+      detail: { operation: String(operation), result }
+    }));
+    return result;
+  }
+
   function hookTransport() {
     if (typeof window.pyq !== "function" || window.pyq.__qsvWrapped) return false;
     const original = window.pyq;
@@ -86,7 +113,10 @@
     }
   });
 
-  window.QuantumAppVisualBridge = { configure, transfer, hookTransport, get lastRunId() { return lastRunId; } };
+  window.QuantumAppVisualBridge = {
+    configure, transfer, hookTransport, requestLaffita,
+    get lastRunId() { return lastRunId; }
+  };
   const defaultFrame = document.getElementById("quantumStateVisualizerFrame");
   if (defaultFrame) configure({ frame: defaultFrame });
   hookTransport();
