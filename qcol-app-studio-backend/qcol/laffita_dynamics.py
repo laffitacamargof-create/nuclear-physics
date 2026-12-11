@@ -36,6 +36,7 @@ def build_laffita_fermionic_snapshot(
     mode_momenta: Sequence[float] | None = None,
     units: Mapping[str, str] | None = None,
     name: str = "Espacio de Laffita",
+    basis_id: str = "occupation",
 ) -> tuple[LaffitaSpace, dict[str, Any]]:
     """Project a normalized Fock state to Laffita nodes with explicit X/Y observables."""
     psi = np.asarray(statevector, dtype=np.complex128).reshape(-1)
@@ -283,6 +284,7 @@ def build_laffita_mode_snapshot(
         nodes=nodes, couplings=couplings, name=name,
         metadata={
             "representation": "independent_fermionic_field_modes",
+            "basis_id": "independent_fermionic_modes",
             "x_observable": x_observable,
             "y_observable": y_observable,
         },
