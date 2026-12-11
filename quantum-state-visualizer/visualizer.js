@@ -111,6 +111,7 @@
   canvas.addEventListener("wheel",e=>{e.preventDefault();state.zoom=Math.max(.55,Math.min(2.4,state.zoom*(e.deltaY>0?.92:1.08)));draw();},{passive:false});
   canvas.addEventListener("click",e=>{if(!state.data?.nodes?.length)return;const r=canvas.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top,w=canvas.clientWidth,h=canvas.clientHeight;const nodes=state.data.nodes.map(n=>({...n,_amp:amplitude(n)}));const maxAbs=k=>Math.max(1e-9,...nodes.map(n=>Math.abs(Number(n[k])||0)));const range={x:maxAbs("momentum"),y:maxAbs("energy"),z:Math.max(1,...nodes.map(n=>Math.abs(n._amp)))};let best=null,dist=20;nodes.forEach(n=>{const p=project(n,w,h,range),d=Math.hypot(p.x-x,p.y-y);if(d<dist){dist=d;best=n.id;}});if(best){state.selected=best;renderDetails();draw();}});
   window.addEventListener("message",e=>{if(state.allowedOrigin!=="*"&&e.origin!==state.allowedOrigin)return;if(e.data?.type==="QCOL_STATE_DATA"){try{setData(e.data.payload);}catch(err){setStatus("Error de datos: "+err.message);}}});
-  window.QuantumStateVisualizer={setData,setAllowedOrigin(origin){state.allowedOrigin=origin;},getCatalog:()=>catalog};\n  window.parent!==window&&window.parent.postMessage({type:"QSV_READY"},state.allowedOrigin);
+  window.QuantumStateVisualizer={setData,setAllowedOrigin(origin){state.allowedOrigin=origin;},getCatalog:()=>catalog};
+  window.parent!==window&&window.parent.postMessage({type:"QSV_READY"},state.allowedOrigin);
   $("presetSelect").dispatchEvent(new Event("change"));resize();window.addEventListener("resize",resize);
 })();
