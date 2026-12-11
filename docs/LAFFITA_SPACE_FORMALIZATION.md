@@ -17,6 +17,28 @@ La información histórica recuperada fija los siguientes elementos:
 - Si los observables elegidos no conmutan, sus valores usados como coordenadas de una incrustación no se presentan como una distribución conjunta de medición.
 - La conservación de área y perímetro no se presupone. Se miden y se comparan con invariantes físicos.
 
+## Independencia de entradas y salidas
+
+El motor admite hiperaristas e_i=(V_i,I_i,O_i,λ_i), donde I_i y O_i son
+subconjuntos independientes de V_i. No se exige que sean disjuntos: un mismo
+vértice puede participar como entrada y salida. Se admiten cuatro casos:
+I=∅ y O=∅ (relación bidireccional/no orientada), I≠∅ y O=∅ (solo entradas),
+I=∅ y O≠∅ (solo salidas), e I≠∅ y O≠∅ (relación dirigida). Esta
+clasificación no se confunde con la orientación geométrica de un dibujo ni
+con la hermiticidad del Hamiltoniano. Las hiperaristas se serializan y se
+representan separadamente de los acoplamientos binarios. La topología de
+hipergrafo se calcula mediante su grafo bipartito de incidencia.
+
+## Álgebra de reconfiguración
+
+Una reconfiguración basis-preserving S₀→S₁ conserva la identidad de los
+vértices y registra, nodo por nodo, ΔO₁, ΔO₂ y ΔA complejo; también registra
+los cambios explícitos del conjunto de acoplamientos e hiperaristas. Se
+implementan identidad, inversa y composición, con verificación de que los
+espacios intermedios coinciden. Un cambio de identidad de la base no se
+disfraza como desplazamiento: requiere una transformación de base explícita.
+La álgebra se expone mediante POST /laffita/reconfigure.
+
 ## Módulos
 
 ### qcol/laffita_space.py
