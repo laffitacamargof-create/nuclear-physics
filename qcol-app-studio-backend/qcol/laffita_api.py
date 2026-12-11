@@ -127,7 +127,7 @@ def evolve(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
 
 def _space_from_payload(data: dict[str, Any]):
     from .laffita_space import (
-        LaffitaChain, LaffitaCoupling, LaffitaNode, LaffitaPolygon, LaffitaSpace,
+        LaffitaChain, LaffitaCoupling, LaffitaHyperedge, LaffitaNode, LaffitaPolygon, LaffitaSpace,
     )
 
     nodes = []
@@ -162,11 +162,25 @@ def _space_from_payload(data: dict[str, Any]):
         LaffitaPolygon(str(item.get("id", f"polygon_{i+1}")), tuple(map(str, item["vertices"])))
         for i, item in enumerate(data.get("polygons", []))
     )
+    hyperedges = []
+    for i, item in enumerate(data.get("hyperedges", [])):
+        weight = _complex_value(item.get("weight", 1))
+        hyperedges.append(LaffitaHyperedge(
+            id=str(item.get("id", f"hyperedge_{i+1}")),
+            vertices=tuple(map(str, item["vertices"])),
+            inputs=tuple(map(str, item.get("inputs", []))),
+            outputs=tuple(map(str, item.get("outputs", []))),
+            weight_real=weight.real,
+            weight_imag=weight.imag,
+            label=str(item.get("label", "hyperconnection")),
+            metadata=dict(item.get("metadata", {})),
+        ))
     return LaffitaSpace(
         nodes=tuple(nodes), couplings=tuple(couplings),
         chains=chains, polygons=polygons,
         name=str(data.get("name", "Espacio de Laffita")),
         metadata=dict(data.get("metadata", {})),
+        hyperedges=tuple(hyperedges),
     )
 
 
