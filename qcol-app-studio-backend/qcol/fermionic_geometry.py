@@ -5,6 +5,7 @@ Fock amplitudes are used internally to compute the one-body density matrix.
 """
 from __future__ import annotations
 
+from itertools import combinations
 from typing import Any, Mapping
 import numpy as np
 
@@ -263,7 +264,7 @@ def build_fermionic_occupation_lattice(
     configurations = [
         occupied
         for number in sorted(active_sectors)
-        for occupied in __import__("itertools").combinations(range(n_modes), number)
+        for occupied in combinations(range(n_modes), number)
     ]
     indices = [_index(occupied, n_modes) for occupied in configurations]
     specs = dict(observable_matrices or {})
