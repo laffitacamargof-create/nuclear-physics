@@ -289,11 +289,23 @@ def build_fermionic_mode_geometry(
                     continue
                 coupling_adjacency[i].add(j)
                 coupling_adjacency[j].add(i)
+                left_point = np.asarray([
+                    nodes[i]["observables"].get("momentum", 0.0),
+                    nodes[i]["observables"].get("energy", 0.0),
+                    nodes[i]["amplitude"]["real"],
+                ], dtype=float)
+                right_point = np.asarray([
+                    nodes[j]["observables"].get("momentum", 0.0),
+                    nodes[j]["observables"].get("energy", 0.0),
+                    nodes[j]["amplitude"]["real"],
+                ], dtype=float)
+                edge_vector = right_point - left_point
                 couplings.append({
                     "source": nodes[i]["id"], "target": nodes[j]["id"],
                     "value": {"real": float(coupling.real), "imag": float(coupling.imag)},
                     "magnitude": float(abs(coupling)),
                     "coherence": {"real": float(coherence.real), "imag": float(coherence.imag)},
+                    "geometric_vector": [float(value) for value in edge_vector],
                     "label": f"H({i},{j})",
                 })
         node_by_id = {node["id"]: node for node in nodes}
