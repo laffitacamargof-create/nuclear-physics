@@ -148,6 +148,7 @@ def compare_laffita_snapshots(
         planarity_residual_values.append(max(residuals, default=0.0))
     geometric = {}
     for key, values in (
+        ("total_polygon_area", area_values),
         ("total_polygon_vector_area_norm", area_values),
         ("total_planar_polygon_area", planar_area_values),
         ("total_nonplanar_vector_area_norm", nonplanar_area_values),
