@@ -145,7 +145,7 @@ theorem distinct_basis_excludes_reconfiguration {n : ℕ}
     (source target : Configuration n)
     (h : source.basisId ≠ target.basisId) :
     ¬ Nonempty (LaffitaReconfigurationBetween source target) := by
-  intro transition
-  exact h transition.some.basis_preserved
+  rintro ⟨transition⟩
+  exact h transition.basis_preserved
 
 end Laffita
