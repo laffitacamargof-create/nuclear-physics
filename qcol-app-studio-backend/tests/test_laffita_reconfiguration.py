@@ -1,6 +1,6 @@
 import unittest
 
-from qcol.laffita_space import LaffitaCoupling, LaffitaNode, LaffitaSpace
+from qcol.laffita_space import LaffitaCoupling, LaffitaHyperedge, LaffitaNode, LaffitaSpace
 from qcol.laffita_reconfiguration import (
     compose_reconfigurations,
     identity_reconfiguration,
@@ -53,6 +53,20 @@ class LaffitaReconfigurationTests(unittest.TestCase):
         round_trip = compose_reconfigurations(first, inverse)
         self.assertEqual(round_trip.source_signature, round_trip.target_signature)
         self.assertTrue(round_trip.is_identity)
+
+    def test_reconfiguration_tracks_hyperedge_port_changes(self):
+        source = LaffitaSpace(
+            (LaffitaNode("a", 0, 0, 1), LaffitaNode("b", 1, 0, 0)),
+            hyperedges=(LaffitaHyperedge("process", ("a", "b")),),
+        )
+        target = LaffitaSpace(
+            (LaffitaNode("a", 0, 0, 1), LaffitaNode("b", 1, 0, 0)),
+            hyperedges=(LaffitaHyperedge("process", ("a", "b"), inputs=("a",), outputs=("b",)),),
+        )
+        transition = reconfigure_space(source, target)
+        self.assertFalse(transition.topology_preserving)
+        self.assertEqual(len(transition.added_hyperedges), 1)
+        self.assertEqual(len(transition.removed_hyperedges), 1)
 
     def test_composition_rejects_nonmatching_intermediate_space(self):
         first = reconfigure_space(self.s0, self.s1)
