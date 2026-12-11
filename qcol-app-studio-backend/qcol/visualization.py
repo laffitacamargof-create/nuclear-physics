@@ -441,7 +441,17 @@ def build_visualization_payload(record: Any) -> Dict[str, Any]:
             "momentum": momentum_unit,
         },
     )
-    occupation_lattice["representations"] = state_representations
+    occupation_representation = {
+        "id": "occupation",
+        "label": "Configuraciones completas de Fock",
+        "nodes": occupation_lattice["nodes"],
+        "couplings": occupation_lattice["couplings"],
+        "cycles": occupation_lattice["cycles"],
+    }
+    occupation_lattice["representations"] = [
+        occupation_representation,
+        *[item for item in state_representations if item["id"] != "occupation"],
+    ]
     occupation_lattice["default_representation"] = (
         "position" if "position" in observable_matrices else "occupation"
     )
@@ -487,14 +497,14 @@ def build_visualization_payload(record: Any) -> Dict[str, Any]:
             "default_y": "energy",
         },
         "modelLabel": "General spin-orbital · Jordan–Wigner",
-        "nodes": nodes,
-        "fock_configuration_nodes": nodes,
-        "state_representations": state_representations,
+        "nodes": occupation_lattice["nodes"],
+        "fock_configuration_nodes": occupation_lattice["nodes"],
+        "state_representations": occupation_lattice["representations"],
         "fermionic_mode_geometry": mode_geometry,
         "fock_occupation_lattice": occupation_lattice,
         "state_observable_spaces": state_observable_spaces,
         "default_state_space": occupation_lattice["default_representation"],
-        "couplings": couplings,
+        "couplings": occupation_lattice["couplings"],
         "provenance": {
             "run_id": run_id,
             "artifact_id": str(getattr(artifact, "artifact_id", "")),
@@ -601,7 +611,17 @@ def build_operator_visualization_payload(record: Any, operations: list[Mapping[s
             "couplings": occupation_lattice["couplings"],
             "cycles": occupation_lattice["cycles"],
         }]
-    occupation_lattice["representations"] = transformed_representations
+    occupation_representation = {
+        "id": "occupation",
+        "label": "Configuraciones completas de Fock",
+        "nodes": occupation_lattice["nodes"],
+        "couplings": occupation_lattice["couplings"],
+        "cycles": occupation_lattice["cycles"],
+    }
+    occupation_lattice["representations"] = [
+        occupation_representation,
+        *[item for item in transformed_representations if item["id"] != "occupation"],
+    ]
     occupation_lattice["default_representation"] = (
         "position" if "position" in observable_matrices
         and any(item["id"] == "position" for item in transformed_representations)
@@ -617,7 +637,7 @@ def build_operator_visualization_payload(record: Any, operations: list[Mapping[s
         "active_particle_sectors": active_sectors,
         "basis_dimension": len(occupation_lattice["nodes"]),
     }
-    base["state_representations"] = transformed_representations
+    base["state_representations"] = occupation_lattice["representations"]
     base["default_state_space"] = occupation_lattice["default_representation"]
     base["state_observable_spaces"] = transformed_spaces
     base["operator_sequence"] = applied_sequence
