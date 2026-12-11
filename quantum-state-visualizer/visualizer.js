@@ -142,7 +142,7 @@
       ?"Vértices: configuraciones completas de Fock |n⟩, con nᵢ∈{0,1}."
       :"Vértices: estados propios de la base "+zBasis+".";
     $("dataNotice").textContent=state.data.vertex_semantics==="complete_fermionic_fock_configurations"
-      ?vertexDescription+" Z = |C|, magnitud de la amplitud compleja en esta base; P = |C|². La fase se conserva en C. X: "+xLabel+(state.axisX==="basis_index"?" (coordenada auxiliar, no observable físico)":"")+". Y: "+yLabel+(state.axisY==="basis_index"?" (coordenada auxiliar, no observable físico)":"")+". Aristas: elementos no nulos del Hamiltoniano transformado entre configuraciones. "+(state.data.geometryWarning||"")
+      ?vertexDescription+" Aₙ es la amplitud compleja del estado de la base; Z muestra provisionalmente |Aₙ| y P = |Aₙ|². Se conservan Re(Aₙ), Im(Aₙ) y arg(Aₙ). X: "+xLabel+(state.axisX==="basis_index"?" (coordenada auxiliar, no observable físico)":"")+". Y: "+yLabel+(state.axisY==="basis_index"?" (coordenada auxiliar, no observable físico)":"")+". Aristas: elementos no nulos del Hamiltoniano transformado entre configuraciones. "+(state.data.geometryWarning||"")
       :"Vértices: modos fermiónicos independientes. Z = amplitud de modo; la coherencia compleja y la fase relativa se conservan en los datos. X: "+xLabel+". Y: "+yLabel+". Las aristas son acoplamientos explícitos del Hamiltoniano. No se infiere acoplamiento por proximidad.";
   }
   function drawAxes(w,h){
@@ -155,6 +155,10 @@
     return {real:Number(value)||0,imag:0};
   }
   function complexMagnitude(value){const z=complexParts(value);return Math.hypot(z.real,z.imag);}
+  function formatComplex(value){
+    const z=complexParts(value),imagSign=z.imag<0?" − ":" + ";
+    return fmt(z.real)+imagSign+fmt(Math.abs(z.imag))+"i";
+  }
   function complexPhase(value,fallback){const z=complexParts(value);return (z.real!==0||z.imag!==0)?Math.atan2(z.imag,z.real):(Number(fallback)||0);}
   function amplitude(n){const a=complexMagnitude(n.amplitude);if($("viewSelect").value==="probability")return a*a;if($("viewSelect").value==="phase")return Number.isFinite(n.relative_phase)?n.relative_phase:0;return a;}
   function renderDetails(){
@@ -169,7 +173,7 @@
     if($("visualTitle"))$("visualTitle").textContent=d.vertex_semantics==="independent_fermionic_field_modes"?"Espacio de Laffita · grafo de modos":"Espacio de Laffita · grafo de configuraciones";
     const node=(d.nodes||[]).find(n=>n.id===state.selected);
     const nodeRows=node?[
-      ["Configuración de Fock",node.label||node.id],["Modos ocupados",(node.occupation||[]).join(", ")||"Vacío"],["Número de fermiones",fmt(node.particle_number)],["Amplitud compleja Cₙ",fmt(complexMagnitude(node.amplitude))],["Probabilidad |Cₙ|²",fmt(node.probability)],["Fase arg(Cₙ)",fmt(node.relative_phase)],["Momento",fmt(node.momentum)],["Energía diagonal",fmt(node.energy)],
+      ["Configuración de Fock",node.label||node.id],["Modos ocupados",(node.occupation||[]).join(", ")||"Vacío"],["Número de fermiones",fmt(node.particle_number)],["Amplitud compleja Aₙ",formatComplex(node.amplitude)],["Módulo |Aₙ|",fmt(complexMagnitude(node.amplitude))],["Probabilidad de la base |Aₙ|²",fmt(node.probability)],["Fase arg(Aₙ)",fmt(node.amplitude?.phase??node.relative_phase)],["Coordenada de representación Z",fmt(complexMagnitude(node.amplitude))],["Momento",fmt(node.momentum)],["Energía diagonal",fmt(node.energy)],
       ...Object.entries(node.observables||{}).map(([key,value])=>["Observable · "+key,fmt(value)])
     ]:[];
     $("nodeDetails").innerHTML=node?nodeRows.map(([k,v])=>'<div class="detail-line"><span>'+escapeHtml(k)+'</span><strong>'+escapeHtml(v)+'</strong></div>').join(""):'<span class="muted">Selecciona un vértice.</span>';
