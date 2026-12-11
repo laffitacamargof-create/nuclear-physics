@@ -71,7 +71,7 @@ def build_visualization_payload(record: Any) -> Dict[str, Any]:
     if len(symbols) != len(values):
         return _unavailable(run_id, "Final VQE parameters do not match the ansatz parameter schema.")
 
-    realization = (getattr(artifact, "scientific_context", {}) or {}).get("quantum_realization", {})
+    realization = (getattr(artifact, "provenance", {}) or {}).get("quantum_realization", {})
     initial_meta = realization.get("initial_state", {}) if isinstance(realization, Mapping) else {}
     occupied_raw = initial_meta.get("occupied_indices") if isinstance(initial_meta, Mapping) else None
     if occupied_raw is None:
