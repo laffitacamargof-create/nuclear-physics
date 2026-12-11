@@ -624,8 +624,8 @@ def build_operator_visualization_payload(record: Any, operations: list[Mapping[s
         "normalization": "Each nonzero operator result is normalized before the next operator.",
     }
     base["stateKind"] = "operator_transformed" if applied_sequence else "ground"
-    base["statevector_energy"] = geometry["physical_invariants"]["energy_expectation"]
-    base["energy"] = geometry["physical_invariants"]["energy_expectation"]
+    base["statevector_energy"] = occupation_lattice["physical_invariants"]["energy_expectation"]
+    base["energy"] = occupation_lattice["physical_invariants"]["energy_expectation"]
     base["sector_probability"] = 1.0
     base["basisLabel"] = "Retículo de ocupaciones · estado transformado por operadores fermiónicos"
     return base
