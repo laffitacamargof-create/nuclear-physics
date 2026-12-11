@@ -66,6 +66,8 @@
     $("totalEnergy").textContent=Number.isFinite(d.energy)?Number(d.energy).toPrecision(7):"—";
     $("energyUnit").textContent=d.energyUnit||"Unidad no especificada";
     $("modelName").textContent=d.modelLabel||"General spin-orbital";
+    $("statevectorEnergy").textContent=Number.isFinite(d.statevector_energy)?Number(d.statevector_energy).toPrecision(7):"—";
+    $("sectorProbability").textContent=Number.isFinite(d.sector_probability)?(100*Number(d.sector_probability)).toFixed(5)+" %":"—";
     $("stateLabel").textContent=d.stateKind==="ground"?"Fundamental (VQE)":d.stateKind==="stationary"?"Estacionario":"Temporal";
     $("basisCaption").textContent=d.basisLabel||"Base declarada por el modelo";
     const node=(d.nodes||[]).find(n=>n.id===state.selected);
