@@ -170,7 +170,7 @@
       ?"Vértices: configuraciones completas de Fock |n⟩, con nᵢ∈{0,1}."
       :"Vértices: estados propios de la base "+zBasis+".";
     $("dataNotice").textContent=state.data.vertex_semantics==="complete_fermionic_fock_configurations"
-      ?vertexDescription+" Aₙ es la amplitud compleja del estado de la base; Z muestra provisionalmente |Aₙ| y P = |Aₙ|². Se conservan Re(Aₙ), Im(Aₙ) y arg(Aₙ). X: "+xLabel+(state.axisX==="basis_index"?" (coordenada auxiliar, no observable físico)":"")+". Y: "+yLabel+(state.axisY==="basis_index"?" (coordenada auxiliar, no observable físico)":"")+". Aristas: elementos no nulos del Hamiltoniano transformado entre configuraciones. "+(state.data.geometryWarning||"")
+      ?vertexDescription+" Aₙ es la amplitud compleja del estado de la base; Z muestra "+zValueLabel()+" y P = |Aₙ|². Se conservan Re(Aₙ), Im(Aₙ) y arg(Aₙ). X: "+xLabel+(state.axisX==="basis_index"?" (coordenada auxiliar, no observable físico)":"")+". Y: "+yLabel+(state.axisY==="basis_index"?" (coordenada auxiliar, no observable físico)":"")+". Aristas: elementos no nulos del Hamiltoniano transformado entre configuraciones. "+(state.data.geometryWarning||"")
       :"Vértices: modos fermiónicos independientes. Z = amplitud de modo; la coherencia compleja y la fase relativa se conservan en los datos. X: "+xLabel+". Y: "+yLabel+". Las aristas son acoplamientos explícitos del Hamiltoniano. No se infiere acoplamiento por proximidad.";
   }
   function drawAxes(w,h){
@@ -188,7 +188,8 @@
     return fmt(z.real)+imagSign+fmt(Math.abs(z.imag))+"i";
   }
   function complexPhase(value,fallback){const z=complexParts(value);return (z.real!==0||z.imag!==0)?Math.atan2(z.imag,z.real):(Number(fallback)||0);}
-  function amplitude(n){const a=complexMagnitude(n.amplitude);if($("viewSelect").value==="probability")return a*a;if($("viewSelect").value==="phase")return Number.isFinite(n.relative_phase)?n.relative_phase:0;return a;}
+  function amplitude(n){const a=complexMagnitude(n.amplitude);if($("viewSelect").value==="probability")return a*a;if($("viewSelect").value==="phase")return Number.isFinite(n.amplitude?.phase)?n.amplitude.phase:(Number.isFinite(n.relative_phase)?n.relative_phase:complexPhase(n.amplitude,0));return a;}
+  function zValueLabel(){const mode=$("viewSelect").value;return mode==="probability"?"|Aᵢ|²":mode==="phase"?"arg(Aᵢ)":"|Aᵢ|";}
   function renderDetails(){
     const d=state.data;if(!d)return;
     $("totalEnergy").textContent=Number.isFinite(d.energy)?Number(d.energy).toPrecision(7):"—";
@@ -201,7 +202,7 @@
     if($("visualTitle"))$("visualTitle").textContent=d.vertex_semantics==="independent_fermionic_field_modes"?"Espacio de Laffita · grafo de modos":"Espacio de Laffita · grafo de configuraciones";
     const node=(d.nodes||[]).find(n=>n.id===state.selected);
     const nodeRows=node?[
-      ["Configuración de Fock",node.label||node.id],["Modos ocupados",(node.occupation||[]).join(", ")||"Vacío"],["Número de fermiones",fmt(node.particle_number)],["Amplitud compleja Aₙ",formatComplex(node.amplitude)],["Módulo |Aₙ|",fmt(complexMagnitude(node.amplitude))],["Probabilidad de la base |Aₙ|²",fmt(node.probability)],["Fase arg(Aₙ)",fmt(node.amplitude?.phase??node.relative_phase)],["Coordenada de representación Z",fmt(complexMagnitude(node.amplitude))],["Momento",fmt(node.momentum)],["Energía diagonal",fmt(node.energy)],
+      ["Configuración de Fock",node.label||node.id],["Modos ocupados",(node.occupation||[]).join(", ")||"Vacío"],["Número de fermiones",fmt(node.particle_number)],["Amplitud compleja Aₙ",formatComplex(node.amplitude)],["Módulo |Aₙ|",fmt(complexMagnitude(node.amplitude))],["Probabilidad de la base |Aₙ|²",fmt(node.probability)],["Fase arg(Aₙ)",fmt(node.amplitude?.phase??node.relative_phase)],["Coordenada de representación Z",fmt(amplitude(node))],["Momento",fmt(node.momentum)],["Energía diagonal",fmt(node.energy)],
       ...Object.entries(node.observables||{}).map(([key,value])=>["Observable · "+key,fmt(value)])
     ]:[];
     $("nodeDetails").innerHTML=node?nodeRows.map(([k,v])=>'<div class="detail-line"><span>'+escapeHtml(k)+'</span><strong>'+escapeHtml(v)+'</strong></div>').join(""):'<span class="muted">Selecciona un vértice.</span>';
@@ -400,7 +401,7 @@
   $("refreshSessionsButton").addEventListener("click",refreshSessionList);
   $("sessionSelect").addEventListener("change",()=>{$("loadSessionButton").disabled=!$("sessionSelect").value;});
   $("loadSessionButton").addEventListener("click",()=>{const id=$("sessionSelect").value;if(!id)return;try{const entry=loadSession(id);setStatus("Ejecución recuperada · "+id+" · revisión "+entry.revision,true);}catch(err){setStatus("No se pudo cargar: "+err.message);}});
-  $("viewSelect").addEventListener("change",draw);
+  $("viewSelect").addEventListener("change",()=>{renderDetails();draw();});
   $("stateSpaceSelect").addEventListener("change",e=>applyStateSpace(e.target.value));
   $("axisXSelect").addEventListener("change",e=>{state.axisX=e.target.value;$("axisXLegend").textContent="X · "+e.target.selectedOptions[0].textContent;draw();});
   $("axisYSelect").addEventListener("change",e=>{state.axisY=e.target.value;$("axisYLegend").textContent="Y · "+e.target.selectedOptions[0].textContent;draw();});
