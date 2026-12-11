@@ -18,6 +18,7 @@ from qcol.fermionic_geometry import (
     build_fermionic_mode_geometry,
     build_fermionic_occupation_lattice,
     expand_operator_request,
+    _cycles,
 )
 
 
@@ -144,7 +145,7 @@ def _build_state_representations(
         if position_spec is not None else identity
     )
     bases = [{
-        "id": "position",
+        "id": "position" if position_spec is not None else "occupation",
         "label": (
             position_spec["label"] if position_spec is not None
             else "Posición / configuración (base computacional; según definición de modos)"
@@ -199,7 +200,7 @@ def _build_state_representations(
         operator = np.asarray(basis["matrix"], dtype=np.complex128)
         if operator.shape != (dim, dim) or not np.allclose(operator, operator.conj().T, atol=1e-9):
             continue
-        if basis["id"] == "position" and position_spec is None:
+        if basis["id"] == "occupation":
             # The default occupation/configuration basis is canonical; do not
             # let a degenerate identity eigensolve rotate its basis vectors.
             eigenvalues = np.zeros(dim, dtype=float)
@@ -225,6 +226,8 @@ def _build_state_representations(
                     else float(np.real(eigenvalue))
                 ),
                 "amplitude": _complex_json(complex(coefficient)),
+                "probability": float(abs(coefficient) ** 2),
+                "relative_phase": float(np.angle(coefficient)) if abs(coefficient) > MATRIX_TOLERANCE else None,
                 "observables": values,
                 "energy": values.get("energy"),
                 "momentum": values.get("momentum"),
