@@ -154,7 +154,7 @@ def _visualization_observables(spin_instance, plugin):
     specs = [
         ("momentum", ("momentum", "p"), False, "Momento total", "unspecified"),
         ("position", ("position", "x"), False, "Posición", "unspecified"),
-        ("spin_projection", ("spin_projection", "m_s", "spin_z"), True, "Proyección total de espín", "hbar"),
+        ("spin_projection", ("spin_projection", "m_s", "spin_z"), False, "Proyección total de espín", "hbar"),
     ]
     for observable_id, keys, projection_field, label, unit in specs:
         values = numeric_mode_values(keys, projection_field=projection_field)
