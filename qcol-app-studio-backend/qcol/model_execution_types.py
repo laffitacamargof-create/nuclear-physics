@@ -43,6 +43,7 @@ class MappingResult:
     preserved_symmetries: Tuple[str, ...]
     crosscheck_payloads: Mapping[str, Any] = field(default_factory=dict)
     validation_checks: Mapping[str, bool] = field(default_factory=dict)
+    visualization_observables: Mapping[str, Any] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
