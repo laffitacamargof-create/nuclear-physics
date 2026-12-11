@@ -50,25 +50,6 @@ Add the iframe to the fetched `markup.html` with the deployed visualizer URL and
 
 The bridge auto-detects this iframe after `markup.html` is inserted. No separate bridge initialization call is required.
 
-Add an iframe in the microfrontend markup where the visualizer should appear:
-
-```html
-<iframe id="quantumStateVisualizerFrame"
-  src="YOUR_DEPLOYED_VISUALIZER_URL?parentOrigin=URL_ENCODED_CONNECTOR_ORIGIN"
-  title="Quantum State Visualizer"
-  loading="lazy"
-  style="width:100%;min-height:720px;border:0"></iframe>
-```
-
-After the iframe exists, configure the bridge:
-
-```js
-window.QuantumAppVisualBridge.configure({
-  frame: document.getElementById("quantumStateVisualizerFrame")
-});
-window.QuantumAppVisualBridge.hookTransport();
-```
-
 The visualizer iframe reads `parentOrigin` from its URL and uses it as the exact allowed sender origin. Set it to the HTML connector's origin, URL-encoded; do not use wildcard origin in production. The bridge sends to the iframe's own origin.
 
 ## Data integrity and multiple runs
