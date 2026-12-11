@@ -161,6 +161,13 @@ def _hyperedge_ports(edge: Any) -> tuple[tuple[str, ...], tuple[str, ...]]:
 
 def reconfigure_space(source: LaffitaSpace, target: LaffitaSpace) -> LaffitaReconfiguration:
     """Compare two configurations over the same identified basis vertices."""
+    source_basis = source.metadata.get("basis_id")
+    target_basis = target.metadata.get("basis_id")
+    if source_basis != target_basis and (source_basis is not None or target_basis is not None):
+        raise ValueError(
+            "A basis change is not a node reconfiguration; use the explicit "
+            "fermionic basis-transformation map."
+        )
     source_nodes, target_nodes = source.node_index, target.node_index
     if set(source_nodes) != set(target_nodes):
         raise ValueError(
