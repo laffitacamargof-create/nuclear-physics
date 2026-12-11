@@ -173,3 +173,107 @@ def evolve_laffita_fermionic_state(
             "geometric_invariants": diagnostics["geometric_invariants"],
         })
     return snapshots
+
+
+
+def build_laffita_mode_snapshot(
+    statevector: Sequence[complex],
+    hamiltonian: Sequence[Sequence[complex]],
+    n_modes: int,
+    *,
+    x_observable: str,
+    y_observable: str,
+    observable_matrices: Mapping[str, Any] | None = None,
+    mode_momenta: Sequence[float] | None = None,
+    mode_labels: Sequence[Any] | None = None,
+    units: Mapping[str, str] | None = None,
+    name: str = "Espacio de Laffita · modos",
+) -> tuple[LaffitaSpace, dict[str, Any]]:
+    """Project the distinct one-particle mode graph, not the Fock-configuration graph."""
+    from .fermionic_geometry import build_fermionic_mode_geometry
+
+    geometry = build_fermionic_mode_geometry(
+        np.asarray(statevector, dtype=np.complex128),
+        np.asarray(hamiltonian, dtype=np.complex128),
+        n_modes,
+        observable_matrices=observable_matrices,
+        mode_momenta=None if mode_momenta is None else tuple(mode_momenta),
+        mode_labels=mode_labels,
+        units=units,
+    )
+    representations = geometry.get("representations", [])
+    representation = next(
+        (item for item in representations if item.get("id") == "mode"),
+        representations[0] if representations else None,
+    )
+    if representation is None:
+        raise ValueError("The fermionic mode geometry has no available representation.")
+
+    def value_for(node: Mapping[str, Any], key: str) -> float:
+        observables = node.get("observables", {})
+        if key in observables:
+            return float(observables[key])
+        if key.startswith("observable:") and key[11:] in observables:
+            return float(observables[key[11:]])
+        raise ValueError(f"Mode observable {key!r} is unavailable.")
+
+    nodes = tuple(
+        LaffitaNode(
+            id=str(raw["id"]),
+            o1=value_for(raw, x_observable),
+            o2=value_for(raw, y_observable),
+            amplitude_real=float(raw["amplitude"]["real"]),
+            amplitude_imag=float(raw["amplitude"].get("imag", 0.0)),
+            metadata={
+                "mode_index": raw.get("mode_index"),
+                "occupation_probability": raw.get("occupation_probability"),
+                "relative_phase": raw.get("relative_phase"),
+                "coherence_row": raw.get("coherence_row", []),
+                "superposition_group": raw.get("superposition_group"),
+                "x_observable": x_observable,
+                "y_observable": y_observable,
+                "vertex_semantics": "independent_fermionic_field_mode",
+            },
+        )
+        for raw in representation["nodes"]
+    )
+    couplings = tuple(
+        LaffitaCoupling(
+            source=str(edge["source"]), target=str(edge["target"]),
+            weight_real=float(edge["value"]["real"]),
+            weight_imag=float(edge["value"]["imag"]),
+            label=str(edge.get("label", "mode Hamiltonian coupling")),
+            directed=False,
+            metadata={"physical_origin": "one-body Hamiltonian"},
+        )
+        for edge in representation.get("couplings", [])
+    )
+    preliminary = LaffitaSpace(
+        nodes=nodes, couplings=couplings, name=name,
+        metadata={
+            "representation": "independent_fermionic_field_modes",
+            "x_observable": x_observable,
+            "y_observable": y_observable,
+        },
+    )
+    polygons = enumerate_simple_cycles(preliminary)
+    space = LaffitaSpace(
+        nodes=nodes, couplings=couplings, polygons=polygons,
+        name=name, metadata=dict(preliminary.metadata),
+    )
+    return space, {
+        "physical_invariants": geometry.get("physical_invariants", {}),
+        "geometric_invariants": {
+            "topology": topology_invariants(space),
+            "polygons": [
+                {
+                    "id": polygon.id,
+                    "vertices": list(polygon.vertices),
+                    "area": space.polygon_area(polygon),
+                    "area_vector": list(space.polygon_area_vector(polygon)),
+                    "perimeter": space.polygon_perimeter(polygon),
+                }
+                for polygon in polygons
+            ],
+        },
+    }
