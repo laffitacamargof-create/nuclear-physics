@@ -222,7 +222,7 @@ def _build_state_representations(
                 "label": f"{basis['id']} · {index}",
                 "basis_index": index,
                 "basis_eigenvalue": (
-                    None if basis["id"] == "position" and position_spec is None
+                    None if basis["id"] == "occupation"
                     else float(np.real(eigenvalue))
                 ),
                 "amplitude": _complex_json(complex(coefficient)),
@@ -240,6 +240,7 @@ def _build_state_representations(
                     "label": "|" + bitstring + "⟩",
                     "bitstring": bitstring,
                     "occupation": list(occupation),
+                    "particle_number": len(occupation),
                 })
             nodes.append(node)
         transformed_hamiltonian = eigenvectors.conj().T @ sector_h @ eigenvectors
