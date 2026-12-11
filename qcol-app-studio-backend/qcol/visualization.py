@@ -194,10 +194,16 @@ def _build_state_representations(
         operator = np.asarray(basis["matrix"], dtype=np.complex128)
         if operator.shape != (dim, dim) or not np.allclose(operator, operator.conj().T, atol=1e-9):
             continue
-        try:
-            eigenvalues, eigenvectors = np.linalg.eigh(operator)
-        except np.linalg.LinAlgError:
-            continue
+        if basis["id"] == "position" and position_spec is None:
+            # The default occupation/configuration basis is canonical; do not
+            # let a degenerate identity eigensolve rotate its basis vectors.
+            eigenvalues = np.zeros(dim, dtype=float)
+            eigenvectors = identity
+        else:
+            try:
+                eigenvalues, eigenvectors = np.linalg.eigh(operator)
+            except np.linalg.LinAlgError:
+                continue
         coefficients = eigenvectors.conj().T @ psi
         nodes = []
         for index, (eigenvalue, vector, coefficient) in enumerate(zip(eigenvalues, eigenvectors.T, coefficients)):
@@ -209,7 +215,10 @@ def _build_state_representations(
                 "id": f"{basis['id']}:{index}",
                 "label": f"{basis['id']} · {index}",
                 "basis_index": index,
-                "basis_eigenvalue": float(np.real(eigenvalue)),
+                "basis_eigenvalue": (
+                    None if basis["id"] == "position" and position_spec is None
+                    else float(np.real(eigenvalue))
+                ),
                 "amplitude": _complex_json(complex(coefficient)),
                 "observables": values,
                 "energy": values.get("energy"),
