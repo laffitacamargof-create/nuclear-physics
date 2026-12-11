@@ -1,0 +1,23 @@
+name: Laffita Lean Formalization
+
+on:
+  push:
+    branches: [feature/laffita-independent-space-core]
+    paths:
+      - "formalization/lean/**"
+      - ".github/workflows/laffita-lean.yml"
+  pull_request:
+    paths:
+      - "formalization/lean/**"
+      - ".github/workflows/laffita-lean.yml"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: leanprover/lean-action@v1
+        with:
+          lake-package-directory: formalization/lean
+          build: true
+          use-mathlib-cache: true
