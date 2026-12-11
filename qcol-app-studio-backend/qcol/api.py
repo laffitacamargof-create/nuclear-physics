@@ -1297,6 +1297,11 @@ def value_error_handler(_: Request, exc: ValueError) -> JSONResponse:
     return JSONResponse(status_code=422, content={"detail": str(exc)})
 
 
+# Independent Espacio de Laffita engine endpoints.
+from .laffita_api import router as laffita_router
+app.include_router(laffita_router)
+
+
 if __name__ == "__main__":
     import uvicorn
 
@@ -1306,8 +1311,3 @@ if __name__ == "__main__":
         port=int(os.getenv("QCOL_API_PORT", "8000")),
         reload=False,
     )
-
-
-# Independent Espacio de Laffita engine endpoints.
-from .laffita_api import router as laffita_router
-app.include_router(laffita_router)
