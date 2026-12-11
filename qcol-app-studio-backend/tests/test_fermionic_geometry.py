@@ -60,6 +60,16 @@ class FermionicOperatorActionTests(unittest.TestCase):
         self.assertAlmostEqual(abs(moved[fock_index((1,), 2)]), 1.0)
         self.assertAlmostEqual(np.vdot(moved, moved).real, 1.0)
 
+    def test_annihilation_creation_order_has_the_canonical_minus_sign(self):
+        state = np.zeros(4, dtype=complex)
+        state[fock_index((0,), 2)] = 1.0
+        transformed, _ = apply_fermionic_operator_sequence(
+            state, 2, expand_operator_request(
+                {"type": "annihilate_create", "first_mode": 0, "second_mode": 1}, 2
+            )
+        )
+        self.assertAlmostEqual(transformed[fock_index((1,), 2)], -1.0)
+
 
 class FermionicModeGeometryTests(unittest.TestCase):
     def test_vacuum_places_every_abstract_mode_at_origin(self):
