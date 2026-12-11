@@ -58,3 +58,15 @@ Selecting a preset configures the model context. Actual state geometry appears w
 ## Security
 
 Only messages from the same origin are accepted by default. Configure `window.QuantumStateVisualizer.setAllowedOrigin(origin)` before sending data if your deployment requires an explicit origin. Do not send untrusted HTML or execute payload strings.
+
+## Eight-qubit envelope
+
+The browser engine accepts a declared `n_qubits` value from 1 to 8 and up to 256 basis-configuration nodes. A node is a basis configuration, not an individual qubit. Fixed-particle-number sectors may contain fewer nodes (for example, 28 states for eight modes and two particles).
+
+This is the visualizer's data envelope only. The current Python mapping-analysis route reaches eight modes, but the accepted Jordan–Wigner VQE execution cell remains bounded to 2–4 modes. The current model contract also declares a four-qubit simulator limit. See [8-qubit integration and reuse plan](./8-qubit-integration.md) before claiming eight-qubit physical execution.
+
+Complex amplitudes serialized as `{real, imag}` are rendered by magnitude and phase. The backend must still supply physically valid values and provenance.
+
+## Session preservation
+
+Each backend `run_id` is stored as a separate browser session. Identical replayed snapshots are ignored; changed snapshots for the same run are appended as revisions. Loading a session does not append another revision. The prototype currently uses localStorage, so very long frame histories should migrate to IndexedDB before production. No old run is automatically evicted or replaced.
