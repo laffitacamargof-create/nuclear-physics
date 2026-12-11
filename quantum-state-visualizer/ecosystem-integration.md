@@ -27,9 +27,28 @@ If required state preparation metadata or circuit data is missing, it returns `a
 
 Load `visualizer-bridge.js` after `transport.js` and before `finalcode.js` / `boot.js`. Because the existing HTML connector pins all its original assets to commit `7acf95261e099e1a2f179b5991bfad01a29c9b79`, fetch this new bridge from its own immutable commit URL rather than changing the existing `BASE` and breaking those assets.
 
-Bridge SHA-256: `9c7672cc89debd71fd3df265c860c7115ab0a5b6cd3f4c2583cf9af4b9f9e9db`.
+Bridge SHA-256: `2dfe643aff4bd554713658611e4bfb1e33c28ba38a56fdebdb14760c976d429a`.
 
-Add a separate `BRIDGE_URL` constant pointing to the bridge file at the final branch commit, add a special case in `getSrc(f)` for `visualizer-bridge.js` that fetches `BRIDGE_URL`, checks this SHA-256, and returns its text. Insert `"visualizer-bridge"` into `ORDER` immediately after `"transport"`. Leave the existing `BASE` and all original `H` entries unchanged.
+Add this immutable URL and hash to the HTML connector:
+
+```js
+const BRIDGE_URL = "https://raw.githubusercontent.com/laffitacamargof-create/nuclear-physics/7a0cb4a1aabb950959564f3a4513c1b00258654e/quantum-state-visualizer/visualizer-bridge.js";
+H["visualizer-bridge.js"] = "2dfe643aff4bd554713658611e4bfb1e33c28ba38a56fdebdb14760c976d429a";
+```
+
+In `getSrc(f)`, use `BRIDGE_URL` instead of `BASE+f` only when `f === "visualizer-bridge.js"`; keep the existing SHA-256 verification unchanged. Insert `"visualizer-bridge"` into `ORDER` immediately after `"transport"`. Leave the existing `BASE` and all original `H` entries unchanged.
+
+Add the iframe to the fetched `markup.html` with the deployed visualizer URL and the exact URL-encoded origin of the HTML connector:
+
+```html
+<iframe id="quantumStateVisualizerFrame"
+  src="YOUR_DEPLOYED_VISUALIZER_URL?parentOrigin=URL_ENCODED_CONNECTOR_ORIGIN"
+  title="Quantum State Visualizer"
+  loading="lazy"
+  style="width:100%;min-height:720px;border:0"></iframe>
+```
+
+The bridge auto-detects this iframe after `markup.html` is inserted. No separate bridge initialization call is required.
 
 Add an iframe in the microfrontend markup where the visualizer should appear:
 
