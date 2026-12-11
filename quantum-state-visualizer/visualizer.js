@@ -89,9 +89,11 @@
     $("stateLabel").textContent=d.stateKind==="ground"?"Fundamental (VQE)":d.stateKind==="stationary"?"Estacionario":"Temporal";
     $("basisCaption").textContent=d.basisLabel||"Base declarada por el modelo";
     const node=(d.nodes||[]).find(n=>n.id===state.selected);
-    $("nodeDetails").innerHTML=node?[
-      ["Estado",node.label||node.id],["Momento p",fmt(node.momentum)],["Energía diagonal",fmt(node.energy)],["Amplitud |cᵢ|",fmt(complexMagnitude(node.amplitude))],["Probabilidad",fmt(complexMagnitude(node.amplitude)**2)],["Fase",fmt(complexPhase(node.amplitude,node.phase))]
-    ].map(([k,v])=>'<div class="detail-line"><span>'+escapeHtml(k)+'</span><strong>'+escapeHtml(v)+'</strong></div>').join(""):'<span class="muted">Selecciona un vértice.</span>';
+    const nodeRows=node?[
+      ["Estado",node.label||node.id],["Momento total p",fmt(node.momentum)],["Energía diagonal",fmt(node.energy)],["Amplitud |cᵢ|",fmt(complexMagnitude(node.amplitude))],["Probabilidad",fmt(complexMagnitude(node.amplitude)**2)],["Fase",fmt(complexPhase(node.amplitude,node.phase))],
+      ...Object.entries(node.observables||{}).map(([key,value])=>["Observable · "+key,fmt(value)])
+    ]:[];
+    $("nodeDetails").innerHTML=node?nodeRows.map(([k,v])=>'<div class="detail-line"><span>'+escapeHtml(k)+'</span><strong>'+escapeHtml(v)+'</strong></div>').join(""):'<span class="muted">Selecciona un vértice.</span>';
     const edges=d.couplings||[];$("couplingList").innerHTML=edges.length?edges.map(c=>'<div class="coupling-line"><span>'+escapeHtml(c.source+' ↔ '+c.target)+'</span><strong>'+escapeHtml(c.label||fmt(c.value))+'</strong></div>').join(""):'<span class="muted">No se recibieron acoplamientos.</span>';
     const levels=state.baseData?.stationaryStates||[];
     $("levelsList").innerHTML=levels.length?levels.map((level,i)=>'<button class="level-button" type="button" data-level="'+i+'" aria-pressed="'+(d.stateKind==="stationary"&&d.stationaryId===level.id)+'"><span>'+(escapeHtml(level.label||level.id||("Estado propio "+(i+1))))+'</span><strong>'+escapeHtml(fmt(level.energy??level.eigenenergy))+'</strong></button>').join(""):'<span class="muted">El backend aún no ha enviado el espectro.</span>';
