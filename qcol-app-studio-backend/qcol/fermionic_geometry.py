@@ -1,0 +1,325 @@
+"""Mode-level geometric projection for a free fermionic field.
+
+The geometric vertices are independent field modes, never Fock configurations.
+Fock amplitudes are used internally to compute the one-body density matrix.
+"""
+from __future__ import annotations
+
+from typing import Any, Mapping
+import numpy as np
+
+TOL = 1e-10
+
+
+def _occupied(index: int, n_modes: int) -> tuple[int, ...]:
+    return tuple(i for i in range(n_modes) if index & (1 << (n_modes - 1 - i)))
+
+
+def _index(occupied: set[int] | tuple[int, ...], n_modes: int) -> int:
+    return int(sum(1 << (n_modes - 1 - i) for i in occupied))
+
+
+def _apply_one_body(occupied: set[int], annihilate: int, create: int):
+    """Apply a_create^† a_annihilate with the canonical fermionic sign."""
+    if annihilate not in occupied:
+        return None
+    sign = -1 if sum(mode < annihilate for mode in occupied) % 2 else 1
+    remaining = set(occupied)
+    remaining.remove(annihilate)
+    if create in remaining:
+        return None
+    if sum(mode < create for mode in remaining) % 2:
+        sign = -sign
+    remaining.add(create)
+    return remaining, sign
+
+
+def one_body_density_matrix(statevector: np.ndarray, n_modes: int) -> np.ndarray:
+    """D[i,j] = <a_j^† a_i>; transforms as U† D U."""
+    psi = np.asarray(statevector, dtype=np.complex128).reshape(-1)
+    if psi.size != 1 << n_modes:
+        raise ValueError("Statevector dimension does not match the fermion-mode register.")
+    norm = float(np.vdot(psi, psi).real)
+    if not np.isfinite(norm) or abs(norm - 1.0) > 1e-7:
+        raise ValueError("The fermionic statevector must be normalized.")
+    density = np.zeros((n_modes, n_modes), dtype=np.complex128)
+    for source_index, source_amplitude in enumerate(psi):
+        if abs(source_amplitude) <= TOL:
+            continue
+        occ = set(_occupied(source_index, n_modes))
+        for annihilate in occ:
+            for create in range(n_modes):
+                applied = _apply_one_body(occ, annihilate, create)
+                if applied is None:
+                    continue
+                target_occ, sign = applied
+                target_index = _index(target_occ, n_modes)
+                density[annihilate, create] += (
+                    np.conjugate(psi[target_index]) * sign * source_amplitude
+                )
+    return density
+
+
+def _is_free_quadratic(hamiltonian: np.ndarray, one_body: np.ndarray, atol: float = 1e-8) -> bool:
+    """Check H = E_vac I + sum h_ij a_i†a_j over the complete Fock space."""
+    n_modes = one_body.shape[0]
+    dimension = 1 << n_modes
+    vacuum_energy = complex(hamiltonian[0, 0])
+    expected = np.eye(dimension, dtype=np.complex128) * vacuum_energy
+    for source_index in range(dimension):
+        occ = set(_occupied(source_index, n_modes))
+        for annihilate in occ:
+            for create in range(n_modes):
+                applied = _apply_one_body(occ, annihilate, create)
+                if applied is None:
+                    continue
+                target_occ, sign = applied
+                target_index = _index(target_occ, n_modes)
+                expected[target_index, source_index] += one_body[create, annihilate] * sign
+    return bool(np.allclose(hamiltonian, expected, atol=atol, rtol=atol))
+
+
+def _components(n_modes: int, density: np.ndarray):
+    adjacency = {i: set() for i in range(n_modes)}
+    for i in range(n_modes):
+        for j in range(i + 1, n_modes):
+            if abs(density[i, j]) > TOL:
+                adjacency[i].add(j)
+                adjacency[j].add(i)
+    groups = {}
+    group = 0
+    for root in range(n_modes):
+        if root in groups:
+            continue
+        stack = [root]
+        groups[root] = group
+        while stack:
+            current = stack.pop()
+            for neighbor in adjacency[current]:
+                if neighbor not in groups:
+                    groups[neighbor] = group
+                    stack.append(neighbor)
+        group += 1
+    return groups, adjacency
+
+
+def _cycles(adjacency):
+    """Return a deterministic cycle basis without inventing proximity edges."""
+    parent = {}
+    visited = set()
+    found = []
+    for root in adjacency:
+        if root in visited:
+            continue
+        stack = [(root, None, iter(sorted(adjacency[root])))]
+        visited.add(root)
+        parent[root] = None
+        while stack:
+            node, par, children = stack[-1]
+            try:
+                nxt = next(children)
+            except StopIteration:
+                stack.pop()
+                continue
+            if nxt == par:
+                continue
+            if nxt not in visited:
+                visited.add(nxt)
+                parent[nxt] = node
+                stack.append((nxt, node, iter(sorted(adjacency[nxt]))))
+            else:
+                # A back edge closes a cycle. Reconstruct the tree path.
+                left_path, right_path = [], []
+                x, y = node, nxt
+                ancestors = {}
+                while x is not None:
+                    ancestors[x] = len(left_path)
+                    left_path.append(x)
+                    x = parent.get(x)
+                while y not in ancestors and y is not None:
+                    right_path.append(y)
+                    y = parent.get(y)
+                if y is not None:
+                    cycle = left_path[:ancestors[y] + 1] + list(reversed(right_path))
+                    if len(cycle) >= 3:
+                        canonical = min(
+                            tuple(cycle[k:] + cycle[:k]) for k in range(len(cycle))
+                        )
+                        reverse = list(reversed(cycle))
+                        canonical = min(canonical, min(
+                            tuple(reverse[k:] + reverse[:k]) for k in range(len(reverse))
+                        ))
+                        if canonical not in found:
+                            found.append(canonical)
+    return [list(item) for item in found]
+
+
+def build_fermionic_mode_geometry(
+    statevector: np.ndarray,
+    hamiltonian: np.ndarray,
+    n_modes: int,
+    observable_matrices: Mapping[str, Any] | None = None,
+    mode_momenta: tuple[float, ...] | None = None,
+    mode_labels: list[Any] | tuple[Any, ...] | None = None,
+    units: Mapping[str, str] | None = None,
+) -> dict[str, Any]:
+    """Build mode vertices, physical couplings, and geometry for a free fermion field.
+
+    Z is the mode-amplitude magnitude sqrt(<n_i>); its square is the mode
+    occupation probability. Relative phase/coherence is retained in D[i,j].
+    X/Y coordinates are mode-resolved contributions to one-body observables.
+    """
+    psi = np.asarray(statevector, dtype=np.complex128).reshape(-1)
+    hamiltonian = np.asarray(hamiltonian, dtype=np.complex128)
+    dimension = 1 << n_modes
+    if psi.size != dimension or hamiltonian.shape != (dimension, dimension):
+        raise ValueError("Fermionic register and Hamiltonian dimensions do not agree.")
+    if not np.allclose(hamiltonian, hamiltonian.conj().T, atol=1e-9):
+        raise ValueError("The mapped Hamiltonian must be Hermitian.")
+
+    one_indices = [_index({i}, n_modes) for i in range(n_modes)]
+    one_body = hamiltonian[np.ix_(one_indices, one_indices)]
+    density = one_body_density_matrix(psi, n_modes)
+    free_verified = _is_free_quadratic(hamiltonian, one_body)
+    specs = dict(observable_matrices or {})
+    operators: dict[str, dict[str, Any]] = {
+        "energy": {"matrix": one_body, "label": "Contribución energética por modo",
+                   "unit": (units or {}).get("energy", "unspecified")}
+    }
+    if mode_momenta is not None and len(mode_momenta) == n_modes:
+        operators["momentum"] = {
+            "matrix": np.diag(np.asarray(mode_momenta, dtype=float)),
+            "label": "Momento lineal por modo",
+            "unit": (units or {}).get("momentum", "unspecified"),
+        }
+    for key, spec in specs.items():
+        if key in {"energy", "basis_index"}:
+            continue
+        matrix = np.asarray(spec["matrix"], dtype=np.complex128)
+        if matrix.shape != (dimension, dimension):
+            continue
+        mode_matrix = matrix[np.ix_(one_indices, one_indices)]
+        if not np.allclose(mode_matrix, mode_matrix.conj().T, atol=1e-9):
+            continue
+        operators[key] = {
+            "matrix": mode_matrix,
+            "label": spec.get("label", key),
+            "unit": spec.get("unit", "unspecified"),
+        }
+
+    bases = [{"id": "mode", "label": "Base original de modos", "unit": "modo",
+              "matrix": np.eye(n_modes, dtype=np.complex128), "canonical": True}]
+    for key, spec in operators.items():
+        if key == "energy" and not free_verified:
+            continue
+        try:
+            vals, vecs = np.linalg.eigh(spec["matrix"])
+        except np.linalg.LinAlgError:
+            continue
+        bases.append({"id": key, "label": spec["label"], "unit": spec["unit"],
+                      "matrix": vecs, "eigenvalues": vals, "canonical": False})
+
+    representations = []
+    for basis in bases:
+        U = basis["matrix"]
+        D = U.conj().T @ density @ U
+        transformed = {key: U.conj().T @ spec["matrix"] @ U
+                       for key, spec in operators.items()}
+        groups, adjacency = _components(n_modes, D)
+        nodes = []
+        for i in range(n_modes):
+            q = float(np.clip(np.real(D[i, i]), 0.0, 1.0))
+            contributions = {
+                key: float(np.real((matrix @ D)[i, i]))
+                for key, matrix in transformed.items()
+            }
+            original_index = i if basis["canonical"] else None
+            label = None
+            if original_index is not None and mode_labels and original_index < len(mode_labels):
+                item = mode_labels[original_index]
+                label = item.get("label") if isinstance(item, Mapping) else str(item)
+            nodes.append({
+                "id": f"{basis['id']}:{i}",
+                "label": label or (f"Modo {i}" if original_index is not None else f"{basis['id']} · {i}"),
+                "mode_index": original_index,
+                "basis_index": i,
+                "occupation_probability": q,
+                "amplitude": {"real": float(np.sqrt(q)), "imag": 0.0},
+                "amplitude_kind": "sqrt_mode_occupation",
+                "phase_information": "Retenida en las coherencias complejas entre modos.",
+                "observables": contributions,
+                "energy": contributions.get("energy"),
+                "momentum": contributions.get("momentum"),
+                "superposition_group": groups[i],
+                "coherence_row": [
+                    {"mode": j, "real": float(np.real(D[i, j])), "imag": float(np.imag(D[i, j]))}
+                    for j in range(n_modes) if j != i and abs(D[i, j]) > TOL
+                ],
+            })
+        couplings = []
+        H = transformed.get("energy", U.conj().T @ one_body @ U)
+        for i in range(n_modes):
+            for j in range(i + 1, n_modes):
+                coupling = complex(H[i, j])
+                coherence = complex(D[i, j])
+                if abs(coupling) <= TOL:
+                    continue
+                couplings.append({
+                    "source": nodes[i]["id"], "target": nodes[j]["id"],
+                    "value": {"real": float(coupling.real), "imag": float(coupling.imag)},
+                    "magnitude": float(abs(coupling)),
+                    "coherence": {"real": float(coherence.real), "imag": float(coherence.imag)},
+                    "label": f"H({i},{j})",
+                })
+        node_by_id = {node["id"]: node for node in nodes}
+        cycles = _cycles(adjacency)
+        cycle_metrics = []
+        for cycle in cycles:
+            points = []
+            for idx in cycle:
+                node = nodes[idx]
+                x = node["observables"].get("momentum", 0.0)
+                y = node["observables"].get("energy", 0.0)
+                z = float(node["amplitude"]["real"])
+                points.append(np.asarray([x, y, z], dtype=float))
+            perimeter = sum(float(np.linalg.norm(points[(k + 1) % len(points)] - points[k]))
+                             for k in range(len(points)))
+            area_vector = 0.5 * sum(
+                (np.cross(points[k], points[(k + 1) % len(points)]) for k in range(len(points))),
+                np.zeros(3),
+            )
+            cycle_metrics.append({
+                "vertices": cycle, "perimeter": perimeter,
+                "area_vector_norm": float(np.linalg.norm(area_vector)),
+            })
+        representations.append({
+            "id": basis["id"], "label": basis["label"], "unit": basis["unit"],
+            "nodes": nodes, "couplings": couplings, "cycles": cycle_metrics,
+            "one_body_density_matrix": [
+                [{"real": float(v.real), "imag": float(v.imag)} for v in row] for row in D
+            ],
+            "basis_transform": [
+                [{"real": float(v.real), "imag": float(v.imag)} for v in row] for row in U
+            ],
+        })
+
+    available = [
+        {"id": key, "label": spec["label"], "unit": spec["unit"], "available": True}
+        for key, spec in operators.items()
+        if key != "energy" or free_verified
+    ]
+    return {
+        "schema_version": "qsv-fermion-2.0",
+        "available": True,
+        "vertex_semantics": "independent_fermionic_field_modes",
+        "z_semantics": "mode_amplitude_magnitude_sqrt_occupation",
+        "fermionic_signs": "canonical_anticommutation_relations",
+        "free_hamiltonian_verified": free_verified,
+        "particle_number_expectation": float(np.trace(density).real),
+        "mode_count": n_modes,
+        "coordinate_spaces": {"x": available, "y": available,
+                              "default_x": "momentum" if any(x["id"] == "momentum" for x in available) else (available[0]["id"] if available else None),
+                              "default_y": "energy" if any(x["id"] == "energy" for x in available) else (available[0]["id"] if available else None)},
+        "representations": representations,
+        "default_representation": "mode",
+    }
