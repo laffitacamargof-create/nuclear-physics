@@ -58,6 +58,19 @@ También implementa evolución unitaria exacta para Hamiltonianos hermíticos in
 \]
 Cada instante genera una instantánea con nodos, amplitudes, acoplamientos, cadenas/polígonos e invariantes físicos y geométricos. Esta versión no pretende resolver todavía Hamiltonianos dependientes del tiempo.
 
+### qcol/laffita_basis.py
+Construye las potencias exteriores Λᴹ(U), la representación inducida en Fock
+Γ(U), y transforma estados y operadores entre bases con la convención declarada.
+
+### qcol/laffita_reconfiguration.py
+Define las transiciones entre configuraciones con identidad, inversa y
+composición. Registra desplazamientos exactos ΔO₁, ΔO₂ y ΔA complejo, además
+de altas/bajas de acoplamientos e hiperaristas.
+
+### qcol/laffita_api.py
+Expone evolución temporal, cambio de base, reconfiguración, comparación de
+invariantes y topología mediante rutas HTTP bajo /laffita.
+
 ### qcol/laffita_invariants.py
 Compara invariantes físicos, topológicos y geométricos entre instantáneas. Devuelve invariant, variant o insufficient_data según las tolerancias declaradas. Es un diagnóstico numérico sobre los datos suministrados, no una demostración de un teorema general.
 
@@ -103,4 +116,4 @@ entre muestras; el método y sus límites quedan declarados en la respuesta.
 
 ## Estado de implementación
 
-El núcleo de datos, la generación topológica, las instantáneas fermiónicas, la evolución unitaria de Hamiltonianos estáticos y la comparación numérica de invariantes están implementados en esta rama. La integración visual específica de Laffita dentro de la interfaz de Quantum App y la formalización/prueba de teoremas en Lean todavía no están completadas. No se han modificado los cambios de main.
+El núcleo de datos, grafos e hipergrafos, cadenas y ciclos, desplazamientos complejos, álgebra de reconfiguración, cambios de base fermiónicos, evolución con Hamiltonianos estáticos y dependientes del tiempo, comparación de invariantes y rutas HTTP están implementados en esta rama. El visualizador permite inspeccionar amplitud compleja, probabilidad y fase; dibuja acoplamientos binarios e hiperaristas con puertos de entrada/salida y admite frames temporales. La verificación integral en CI y la formalización/prueba de teoremas en Lean siguen pendientes. No se han modificado los cambios de main.
