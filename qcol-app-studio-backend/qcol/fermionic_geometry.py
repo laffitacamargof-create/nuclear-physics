@@ -95,6 +95,10 @@ def expand_operator_request(request: Mapping[str, Any], n_modes: int) -> list[di
         source = int(request.get("source_mode", -1))
         target = int(request.get("target_mode", -1))
         return [{"type": "annihilate", "mode": source}, {"type": "create", "mode": target}]
+    if kind == "annihilate_create":
+        first = int(request.get("first_mode", -1))
+        second = int(request.get("second_mode", -1))
+        return [{"type": "create", "mode": second}, {"type": "annihilate", "mode": first}]
     if kind == "pair_create":
         first = int(request.get("first_mode", -1))
         second = int(request.get("second_mode", -1))
