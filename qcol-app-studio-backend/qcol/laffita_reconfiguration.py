@@ -93,6 +93,8 @@ class LaffitaReconfiguration:
     added_couplings: tuple[tuple[str, str, bool], ...]
     removed_couplings: tuple[tuple[str, str, bool], ...]
     topology_preserving: bool
+    added_hyperedges: tuple[tuple[Any, ...], ...] = ()
+    removed_hyperedges: tuple[tuple[Any, ...], ...] = ()
 
     @property
     def is_identity(self) -> bool:
@@ -100,6 +102,8 @@ class LaffitaReconfiguration:
             self.source_signature == self.target_signature
             and not self.added_couplings
             and not self.removed_couplings
+            and not self.added_hyperedges
+            and not self.removed_hyperedges
             and all(
                 item.delta_o1 == 0 and item.delta_o2 == 0
                 and item.delta_amplitude_real == 0
@@ -117,6 +121,8 @@ class LaffitaReconfiguration:
             "node_maps": [item.to_dict() for item in self.node_maps],
             "added_couplings": [list(item) for item in self.added_couplings],
             "removed_couplings": [list(item) for item in self.removed_couplings],
+            "added_hyperedges": [list(item) for item in self.added_hyperedges],
+            "removed_hyperedges": [list(item) for item in self.removed_hyperedges],
             "topology_preserving": self.topology_preserving,
             "identity": self.is_identity,
         }
@@ -127,6 +133,12 @@ def _coupling_key(edge: Any) -> tuple[str, str, bool]:
     if not edge.directed and b < a:
         a, b = b, a
     return (a, b, bool(edge.directed))
+
+
+def _hyperedge_key(edge: Any) -> tuple[Any, ...]:
+    return (
+        edge.id, tuple(edge.vertices), tuple(edge.inputs), tuple(edge.outputs),
+    )
 
 
 def reconfigure_space(source: LaffitaSpace, target: LaffitaSpace) -> LaffitaReconfiguration:
@@ -154,13 +166,19 @@ def reconfigure_space(source: LaffitaSpace, target: LaffitaSpace) -> LaffitaReco
     old_edges = {_coupling_key(edge) for edge in source.couplings}
     new_edges = {_coupling_key(edge) for edge in target.couplings}
     added, removed = tuple(sorted(new_edges - old_edges)), tuple(sorted(old_edges - new_edges))
+    old_hyperedges = {_hyperedge_key(edge) for edge in source.hyperedges}
+    new_hyperedges = {_hyperedge_key(edge) for edge in target.hyperedges}
+    added_hyperedges = tuple(sorted(new_hyperedges - old_hyperedges))
+    removed_hyperedges = tuple(sorted(old_hyperedges - new_hyperedges))
     return LaffitaReconfiguration(
         source_signature=space_signature(source),
         target_signature=space_signature(target),
         node_maps=maps,
         added_couplings=added,
         removed_couplings=removed,
-        topology_preserving=not added and not removed,
+        topology_preserving=not added and not removed and not added_hyperedges and not removed_hyperedges,
+        added_hyperedges=added_hyperedges,
+        removed_hyperedges=removed_hyperedges,
     )
 
 
@@ -193,6 +211,8 @@ def inverse_reconfiguration(
         added_couplings=transition.removed_couplings,
         removed_couplings=transition.added_couplings,
         topology_preserving=transition.topology_preserving,
+        added_hyperedges=transition.removed_hyperedges,
+        removed_hyperedges=transition.added_hyperedges,
     )
 
 
@@ -224,11 +244,16 @@ def compose_reconfigurations(
     added = (set(first.added_couplings) - set(second.removed_couplings)) | set(second.added_couplings)
     removed = (set(first.removed_couplings) - set(second.added_couplings)) | set(second.removed_couplings)
     added -= removed
+    added_hyperedges = (set(first.added_hyperedges) - set(second.removed_hyperedges)) | set(second.added_hyperedges)
+    removed_hyperedges = (set(first.removed_hyperedges) - set(second.added_hyperedges)) | set(second.removed_hyperedges)
+    added_hyperedges -= removed_hyperedges
     return LaffitaReconfiguration(
         source_signature=first.source_signature,
         target_signature=second.target_signature,
         node_maps=composed,
         added_couplings=tuple(sorted(added)),
         removed_couplings=tuple(sorted(removed)),
-        topology_preserving=not added and not removed,
+        topology_preserving=not added and not removed and not added_hyperedges and not removed_hyperedges,
+        added_hyperedges=tuple(sorted(added_hyperedges)),
+        removed_hyperedges=tuple(sorted(removed_hyperedges)),
     )
