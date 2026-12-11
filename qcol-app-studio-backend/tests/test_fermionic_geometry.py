@@ -105,6 +105,23 @@ class FermionicOccupationLatticeTests(unittest.TestCase):
         self.assertEqual(lattice["nodes"][0]["occupation"], [])
         self.assertEqual(lattice["active_particle_sectors"], [0])
 
+    def test_occupation_lattice_builds_polygon_from_hamiltonian_transition_edges(self):
+        n_modes = 3
+        state = np.zeros(1 << n_modes, dtype=complex)
+        for occupied in ((0,), (1,), (2,)):
+            state[fock_index(occupied, n_modes)] = 1 / np.sqrt(3)
+        hamiltonian = np.zeros((1 << n_modes, 1 << n_modes), dtype=complex)
+        indices = [fock_index((mode,), n_modes) for mode in range(n_modes)]
+        hopping = ((0, 1, 0.2), (1, 2, 0.3), (0, 2, 0.4))
+        for left, right, value in hopping:
+            hamiltonian[indices[left], indices[right]] = value
+            hamiltonian[indices[right], indices[left]] = value
+        lattice = build_fermionic_occupation_lattice(state, hamiltonian, n_modes)
+        self.assertEqual(len(lattice["nodes"]), 3)
+        self.assertEqual(len(lattice["couplings"]), 3)
+        self.assertEqual(len(lattice["cycles"]), 1)
+        self.assertEqual(len(lattice["cycles"][0]["vertices"]), 3)
+
     def test_lattice_warns_that_noncommuting_observables_are_not_a_joint_distribution(self):
         state = np.zeros(4, dtype=complex)
         state[fock_index((0,), 2)] = 1.0
