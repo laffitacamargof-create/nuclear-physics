@@ -432,6 +432,10 @@ def build_visualization_payload(record: Any) -> Dict[str, Any]:
             "momentum": momentum_unit,
         },
     )
+    occupation_lattice["representations"] = state_representations
+    occupation_lattice["default_representation"] = (
+        "position" if "position" in observable_matrices else "occupation"
+    )
     return {
         "schema_version": SCHEMA_VERSION,
         "run_id": run_id,
@@ -480,7 +484,7 @@ def build_visualization_payload(record: Any) -> Dict[str, Any]:
         "fermionic_mode_geometry": mode_geometry,
         "fock_occupation_lattice": occupation_lattice,
         "state_observable_spaces": state_observable_spaces,
-        "default_state_space": "position",
+        "default_state_space": occupation_lattice["default_representation"],
         "couplings": couplings,
         "provenance": {
             "run_id": run_id,
