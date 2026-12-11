@@ -47,9 +47,9 @@ class LaffitaApiTests(unittest.TestCase):
 
     def test_evolution_preserves_declared_hyperedge_port_semantics(self):
         result = evolve({
-            "n_modes": 1,
-            "initial_state": [1, 0],
-            "hamiltonian": [[0, 1], [1, 0]],
+            "n_modes": 2,
+            "initial_state": [1, 0, 0, 0],
+            "hamiltonian": [[0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]],
             "times": [0.0, 0.1],
             "x_observable": "basis_index",
             "y_observable": "energy",
