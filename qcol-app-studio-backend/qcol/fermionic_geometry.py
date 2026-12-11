@@ -34,6 +34,78 @@ def _apply_one_body(occupied: set[int], annihilate: int, create: int):
     return remaining, sign
 
 
+def apply_fermionic_operator_sequence(
+    statevector: np.ndarray,
+    n_modes: int,
+    operations: list[Mapping[str, Any]],
+) -> tuple[np.ndarray, float]:
+    """Apply an ordered product of fermionic ladder operators with CAR signs.
+
+    Each operation is applied from left to right in execution order. Supported
+    primitives are {"type": "create"|"annihilate", "mode": i}.
+    """
+    psi = np.asarray(statevector, dtype=np.complex128).reshape(-1)
+    if psi.size != 1 << n_modes:
+        raise ValueError("Statevector dimension does not match the fermion-mode register.")
+    if not operations:
+        return psi.copy(), 1.0
+    output = np.zeros_like(psi)
+    for source_index, source_amplitude in enumerate(psi):
+        if abs(source_amplitude) <= TOL:
+            continue
+        occupied = set(_occupied(source_index, n_modes))
+        coefficient = complex(source_amplitude)
+        valid = True
+        for operation in operations:
+            kind = str(operation.get("type", "")).strip().lower()
+            mode = int(operation.get("mode", -1))
+            if mode < 0 or mode >= n_modes:
+                raise ValueError(f"Mode index {mode} is outside the register.")
+            if kind == "annihilate":
+                if mode not in occupied:
+                    valid = False
+                    break
+            elif kind == "create":
+                if mode in occupied:
+                    valid = False
+                    break
+            else:
+                raise ValueError(f"Unsupported fermionic ladder operation: {kind}")
+            if sum(item < mode for item in occupied) % 2:
+                coefficient = -coefficient
+            if kind == "annihilate":
+                occupied.remove(mode)
+            else:
+                occupied.add(mode)
+        if valid:
+            output[_index(occupied, n_modes)] += coefficient
+    norm = float(np.linalg.norm(output))
+    if not np.isfinite(norm) or norm <= TOL:
+        raise ValueError("The selected fermionic operator sequence annihilates this state.")
+    return output / norm, norm
+
+
+def expand_operator_request(request: Mapping[str, Any], n_modes: int) -> list[dict[str, Any]]:
+    """Expand a compact physical operator request into CAR-ordered ladder steps."""
+    kind = str(request.get("type", "")).strip().lower()
+    if kind in {"create", "annihilate"}:
+        mode = int(request.get("mode", -1))
+        return [{"type": kind, "mode": mode}]
+    if kind == "transfer":
+        source = int(request.get("source_mode", -1))
+        target = int(request.get("target_mode", -1))
+        return [{"type": "annihilate", "mode": source}, {"type": "create", "mode": target}]
+    if kind == "pair_create":
+        first = int(request.get("first_mode", -1))
+        second = int(request.get("second_mode", -1))
+        return [{"type": "create", "mode": second}, {"type": "create", "mode": first}]
+    if kind == "pair_annihilate":
+        first = int(request.get("first_mode", -1))
+        second = int(request.get("second_mode", -1))
+        return [{"type": "annihilate", "mode": first}, {"type": "annihilate", "mode": second}]
+    raise ValueError(f"Unsupported fermionic operator request: {kind}")
+
+
 def one_body_density_matrix(statevector: np.ndarray, n_modes: int) -> np.ndarray:
     """D[i,j] = <a_j^† a_i>; transforms as U† D U."""
     psi = np.asarray(statevector, dtype=np.complex128).reshape(-1)
