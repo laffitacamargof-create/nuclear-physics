@@ -47,13 +47,14 @@ Do not persist the full ZIP base64 evidence archive in localStorage. Store the c
 
 ## Scientific meaning and current boundaries
 
-- Nodes are fixed-particle JW occupation basis configurations.
-- Complex amplitudes are from an ideal Cirq simulation of the optimized VQE ansatz at its final parameters.
-- Diagonal node energies are `Re(<i|H_JW|i>)`.
-- Edges are actual non-zero `<i|H_JW|j>` matrix elements.
+- The primary vertices are complete fixed-particle Fock configurations `|n⟩`, with each fermionic occupation (n_i\in\{0,1\}).
+- Each vertex stores the complex coefficient (C_n); Z displays `|C_n|`, and the probability `|C_n|²` and gauge-invariant relative phase remain available in the details.
+- Basis selection changes the coefficient representation: occupation/configuration by default, or physical position, momentum, energy, or another explicitly declared Hermitian observable when available.
+- Edges are non-zero Hamiltonian matrix elements in the selected basis. They are rebuilt after a basis change and after each fermionic operator action.
+- X and Y are independently selectable observables, evaluated on each state of the selected basis. If their operators do not commute, the plot is only a coordinate embedding and does not claim a joint probability distribution.
 - Total measured VQE energy and noiseless ansatz statevector energy are separate values.
 - Momentum is computed only from explicitly declared mode momenta or a mapped Hermitian momentum operator. Angular-momentum projection `m` is not reinterpreted as linear momentum `p`.
-- X and Y can be selected independently from backend-declared observables. Z is reserved for amplitude, probability, or phase. Generic operators are checked for dimension and Hermiticity before they become plot coordinates.
+- A separate one-body mode graph retains `D_ij=⟨a_j†a_i⟩`, mode occupations, coherences and natural-occupation invariants; it is diagnostic and is not substituted for the Fock-amplitude lattice.
 - The projection currently supports completed Jordan–Wigner ground-state VQE runs. It does not claim QAE or time evolution support.
 - The current validated JW execution composition remains 2–4 modes. The eight-qubit visualization envelope does not promote the Python VQE cell to eight qubits.
 
@@ -66,4 +67,4 @@ The visualizer's operator panel sends QSV_OPERATOR_REQUEST to its embedding page
 - JSON body: {"operations":[{"type":"transfer","source_mode":0,"target_mode":1}]}
 - Response: the original run projection with a rebuilt fermionic_mode_geometry, operator_sequence, and operator_transition summary.
 
-The connector does not create a second run or rerun VQE. It reconstructs the retained optimized ansatz state, applies the requested fermionic ladder operators with CAR signs, normalizes each nonzero result, and rebuilds the mode geometry. The iframe receives QSV_OPERATOR_RESULT and updates the same run's append-only browser history. Resetting sends an empty operator sequence and restores the original VQE state.
+The connector does not create a second run or rerun VQE. It reconstructs the retained optimized ansatz state, applies the requested fermionic ladder operators with CAR signs, normalizes each nonzero result, and rebuilds the Fock occupation lattice, basis-resolved amplitudes, Hamiltonian edges and auxiliary mode geometry. The iframe receives QSV_OPERATOR_RESULT and updates the same run's append-only browser history. Resetting sends an empty operator sequence and restores the original VQE state.
