@@ -47,7 +47,7 @@ Do not persist the full ZIP base64 evidence archive in localStorage. Store the c
 
 ## Scientific meaning and current boundaries
 
-- The primary vertices are complete fixed-particle Fock configurations `|n⟩`, with each fermionic occupation (n_i\in\{0,1\}).
+- The primary vertices are all `2^M` complete Fock configurations `|n⟩`, with each fermionic occupation `n_i ∈ {0,1}`; sectors absent from the current state remain as zero-amplitude vertices.
 - Each vertex stores the complex coefficient (C_n); Z displays `|C_n|`, and the probability `|C_n|²` and gauge-invariant relative phase remain available in the details.
 - Basis selection changes the coefficient representation: occupation/configuration by default, or physical position, momentum, energy, or another explicitly declared Hermitian observable when available.
 - Edges are non-zero Hamiltonian matrix elements in the selected basis. They are rebuilt after a basis change and after each fermionic operator action.
