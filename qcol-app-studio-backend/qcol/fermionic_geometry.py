@@ -339,6 +339,7 @@ def build_fermionic_occupation_lattice(
                               "label": str(spec.get("label", key)) + " · ⟨n|O|n⟩",
                               "unit": spec.get("unit", "unspecified"), "available": True})
     particle_number = sum(number * weight for number, weight in sector_weights.items())
+    parity_expectation = sum(((-1) ** number) * weight for number, weight in sector_weights.items())
     energy_expectation = float(np.vdot(psi, H @ psi).real)
     return {
         "schema_version": "qsv-fock-lattice-1.0",
@@ -354,6 +355,7 @@ def build_fermionic_occupation_lattice(
         "physical_invariants": {
             "state_norm": norm,
             "particle_number_expectation": float(particle_number),
+            "fermion_parity_expectation": float(parity_expectation),
             "energy_expectation": energy_expectation,
             "configuration_probability_sum": float(sum(node["probability"] for node in nodes)),
         },
