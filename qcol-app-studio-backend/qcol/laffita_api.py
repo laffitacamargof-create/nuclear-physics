@@ -195,6 +195,25 @@ def evolve(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
             "chains": first["chains"],
             "polygons": first["polygons"],
             "hyperedges": hyperedges,
+            "default_state_space": "mode:mode" if graph_type == "mode" else "occupation",
+            "state_representations": (
+                [] if graph_type == "mode" else [{
+                    "id": "occupation",
+                    "label": "Configuraciones completas de Fock",
+                    "nodes": first["nodes"],
+                    "couplings": first["couplings"],
+                    "cycles": first["polygons"],
+                }]
+            ),
+            "fermionic_mode_geometry": (
+                {"default_representation": "mode", "representations": [{
+                    "id": "mode",
+                    "label": "Modos fermiónicos independientes",
+                    "nodes": first["nodes"],
+                    "couplings": first["couplings"],
+                    "cycles": first["polygons"],
+                }]} if graph_type == "mode" else {}
+            ),
             "frames": frames,
         }
     except KeyError as exc:
