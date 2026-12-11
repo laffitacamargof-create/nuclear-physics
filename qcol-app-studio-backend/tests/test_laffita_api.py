@@ -2,7 +2,7 @@ import unittest
 
 from fastapi import HTTPException
 
-from qcol.laffita_api import compare_invariants, evolve, reconfigure
+from qcol.laffita_api import change_basis, compare_invariants, evolve, reconfigure
 
 
 class LaffitaApiTests(unittest.TestCase):
@@ -84,6 +84,23 @@ class LaffitaApiTests(unittest.TestCase):
             ]
         })
         self.assertEqual(result["physical"]["state_norm"]["status"], "invariant")
+
+    def test_change_basis_endpoint_returns_transformed_laffita_space(self):
+        result = change_basis({
+            "n_modes": 1,
+            "one_particle_basis_matrix": [[1, 0], [0, 1]],
+            "statevector": [1, 0],
+            "hamiltonian": [[0, 0], [0, 1]],
+            "observable_matrices": {
+                "x": {"matrix": [[0, 0], [0, 1]], "label": "X"},
+                "y": {"matrix": [[1, 0], [0, 0]], "label": "Y"},
+            },
+            "x_observable": "x",
+            "y_observable": "y",
+        })
+        self.assertEqual(result["schema_version"], "laffita-basis-transform/1.0")
+        self.assertAlmostEqual(result["physical_invariants"]["state_norm"], 1.0)
+        self.assertEqual(len(result["space"]["nodes"]), 2)
 
     def test_invalid_input_returns_422(self):
         with self.assertRaises(HTTPException) as raised:
