@@ -48,6 +48,7 @@
 
   const laffitaRoutes = {
     evolve: "/laffita/evolve",
+    "apply-operators": "/laffita/apply-operators",
     "change-basis": "/laffita/change-basis",
     reconfigure: "/laffita/reconfigure",
     topology: "/laffita/topology",
