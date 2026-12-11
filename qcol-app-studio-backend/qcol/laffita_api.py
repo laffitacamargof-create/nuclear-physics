@@ -329,6 +329,7 @@ def change_basis(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
             fourier_basis_matrix,
             transform_fock_operator_basis,
             transform_fock_state_basis,
+            transform_one_body_operator_basis,
         )
         from .laffita_dynamics import build_laffita_fermionic_snapshot
 
@@ -353,6 +354,20 @@ def change_basis(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
         hamiltonian = _complex_array(payload["hamiltonian"], name="hamiltonian", matrix=True)
         transformed_state = transform_fock_state_basis(state, U, n_modes)
         transformed_hamiltonian = transform_fock_operator_basis(hamiltonian, U, n_modes)
+        from .laffita_quantum_geometry import (
+            natural_occupation_spectrum,
+            one_body_correlation_matrix,
+        )
+        source_correlation = one_body_correlation_matrix(state, n_modes)
+        target_correlation = one_body_correlation_matrix(transformed_state, n_modes)
+        expected_correlation = transform_one_body_operator_basis(source_correlation, U)
+        correlation_covariance_residual = float(
+            np.linalg.norm(target_correlation - expected_correlation, ord="fro")
+        )
+        source_energy = float(np.vdot(state, hamiltonian @ state).real)
+        target_energy = float(np.vdot(transformed_state, transformed_hamiltonian @ transformed_state).real)
+        source_spectrum = natural_occupation_spectrum(state, n_modes)
+        target_spectrum = natural_occupation_spectrum(transformed_state, n_modes)
         raw_observables = payload["observable_matrices"]
         transformed_observables = {
             key: {
@@ -414,6 +429,22 @@ def change_basis(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
             "space": space.to_dict(),
             "physical_invariants": diagnostics["physical_invariants"],
             "geometric_invariants": diagnostics["geometric_invariants"],
+            "basis_covariance": {
+                "one_body_correlation_frobenius_residual": correlation_covariance_residual,
+                "source_energy_expectation": source_energy,
+                "target_energy_expectation": target_energy,
+                "energy_expectation_difference": target_energy - source_energy,
+                "source_natural_occupation_spectrum": source_spectrum,
+                "target_natural_occupation_spectrum": target_spectrum,
+                "natural_occupation_spectrum_preserved": bool(np.allclose(
+                    source_spectrum, target_spectrum, atol=1e-8, rtol=1e-7
+                )),
+                "fock_hamiltonian_spectrum_preserved": bool(np.allclose(
+                    np.linalg.eigvalsh(hamiltonian),
+                    np.linalg.eigvalsh(transformed_hamiltonian),
+                    atol=1e-8, rtol=1e-7,
+                )),
+            },
         }
     except KeyError as exc:
         raise HTTPException(status_code=422, detail={"code": "missing_basis_transform_input", "field": str(exc)}) from exc
