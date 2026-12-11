@@ -117,7 +117,7 @@
     $("basisCaption").textContent=d.basisLabel||"Base declarada por el modelo";
     const node=(d.nodes||[]).find(n=>n.id===state.selected);
     const nodeRows=node?[
-      ["Estado",node.label||node.id],["Momento total p",fmt(node.momentum)],["Energía diagonal",fmt(node.energy)],["Amplitud |cᵢ|",fmt(complexMagnitude(node.amplitude))],["Probabilidad",fmt(complexMagnitude(node.amplitude)**2)],["Fase",fmt(complexPhase(node.amplitude,node.phase))],
+      ["Estado",node.label||node.id],["Autovalor de la base",fmt(node.basis_eigenvalue)],["Momento total p",fmt(node.momentum)],["Energía diagonal",fmt(node.energy)],["Amplitud |cᵢ|",fmt(complexMagnitude(node.amplitude))],["Probabilidad",fmt(complexMagnitude(node.amplitude)**2)],["Fase",fmt(complexPhase(node.amplitude,node.phase))],
       ...Object.entries(node.observables||{}).map(([key,value])=>["Observable · "+key,fmt(value)])
     ]:[];
     $("nodeDetails").innerHTML=node?nodeRows.map(([k,v])=>'<div class="detail-line"><span>'+escapeHtml(k)+'</span><strong>'+escapeHtml(v)+'</strong></div>').join(""):'<span class="muted">Selecciona un vértice.</span>';
