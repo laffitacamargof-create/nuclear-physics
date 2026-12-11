@@ -190,6 +190,7 @@ def evolve(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
                 else "complete_fermionic_fock_configurations",
             ),
             "graph_type": graph_type,
+            "basis_id": first.get("metadata", {}).get("basis_id"),
             "amplitude_semantics": (
                 "complex_mode_amplitude_with_relative_coherence_phase"
                 if graph_type == "mode"
