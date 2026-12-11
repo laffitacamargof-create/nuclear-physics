@@ -239,6 +239,7 @@ def build_fermionic_mode_geometry(
         groups, coherence_adjacency = _components(n_modes, D)
         H = transformed.get("energy", U.conj().T @ one_body @ U)
         coupling_adjacency = {i: set() for i in range(n_modes)}
+        reference_mode = int(np.argmax(np.real(np.diag(D)))) if n_modes else 0
         nodes = []
         for i in range(n_modes):
             q = float(np.clip(np.real(D[i, i]), 0.0, 1.0))
@@ -250,7 +251,13 @@ def build_fermionic_mode_geometry(
             label = None
             if original_index is not None and mode_labels and original_index < len(mode_labels):
                 item = mode_labels[original_index]
-                label = item.get("label") if isinstance(item, Mapping) else str(item)
+                if isinstance(item, Mapping):
+                    label = item.get("label") or " · ".join(
+                        str(item[key]) for key in ("species", "orbital", "spin")
+                        if item.get(key) not in (None, "")
+                    )
+                else:
+                    label = str(item)
             nodes.append({
                 "id": f"{basis['id']}:{i}",
                 "label": label or (f"Modo {i}" if original_index is not None else f"{basis['id']} · {i}"),
@@ -259,7 +266,11 @@ def build_fermionic_mode_geometry(
                 "occupation_probability": q,
                 "amplitude": {"real": float(np.sqrt(q)), "imag": 0.0},
                 "amplitude_kind": "sqrt_mode_occupation",
-                "phase_information": "Retenida en las coherencias complejas entre modos.",
+                "relative_phase": (
+                    float(np.angle(D[i, reference_mode]))
+                    if abs(D[i, reference_mode]) > TOL else (0.0 if i == reference_mode else None)
+                ),
+                "phase_information": "Fase relativa extraída de la coherencia compleja respecto al modo de referencia.",
                 "observables": contributions,
                 "energy": contributions.get("energy"),
                 "momentum": contributions.get("momentum"),
@@ -303,8 +314,8 @@ def build_fermionic_mode_geometry(
                 np.zeros(3),
             )
             cycle_metrics.append({
-                "vertices": cycle, "perimeter": perimeter,
-                "area_vector_norm": float(np.linalg.norm(area_vector)),
+                "vertices": cycle, "reference_perimeter": perimeter,
+                "reference_area_vector_norm": float(np.linalg.norm(area_vector)),
             })
         edge_lengths = []
         for edge in couplings:
