@@ -14,7 +14,7 @@ import numpy as np
 from openfermion import get_sparse_operator
 
 
-SCHEMA_VERSION = "qsv-physics/1.0"
+SCHEMA_VERSION = "qsv-physics/1.1"
 MAX_VISUAL_QUBITS = 8
 MATRIX_TOLERANCE = 1e-10
 
@@ -32,6 +32,38 @@ def _openfermion_matrix_index(occupation: tuple[int, ...]) -> int:
 
 def _complex_json(value: complex) -> Dict[str, float]:
     return {"real": float(np.real(value)), "imag": float(np.imag(value))}
+
+def _declared_mode_momenta(mapping_metadata: Mapping[str, Any], n_qubits: int):
+    """Return mode momenta only when every mode explicitly declares one."""
+    raw = mapping_metadata.get("mode_labels", ())
+    if isinstance(raw, str):
+        raw = [line.strip() for line in raw.splitlines() if line.strip()]
+    if not isinstance(raw, (list, tuple)) or len(raw) != n_qubits:
+        return None
+    values = []
+    for item in raw:
+        if not isinstance(item, Mapping):
+            return None
+        metadata = item.get("metadata", {})
+        if not isinstance(metadata, Mapping):
+            return None
+        value = metadata.get("momentum", metadata.get("p"))
+        if value is None:
+            return None
+        try:
+            value = float(value)
+        except (TypeError, ValueError):
+            return None
+        if not np.isfinite(value):
+            return None
+        values.append(value)
+    return tuple(values)
+
+
+def _occupation_momentum(occupation: tuple[int, ...], mode_momenta):
+    if mode_momenta is None:
+        return None
+    return float(sum(mode_momenta[index] for index in occupation))
 
 
 def _unavailable(run_id: str, reason: str) -> Dict[str, Any]:
@@ -114,6 +146,10 @@ def build_visualization_payload(record: Any) -> Dict[str, Any]:
         return _unavailable(run_id, "Mapped Hamiltonian is not Hermitian within tolerance.")
 
     particle_number = len(occupied)
+    mapping_metadata = initial_meta.get("mapping_metadata", {})
+    if not isinstance(mapping_metadata, Mapping):
+        mapping_metadata = {}
+    mode_momenta = _declared_mode_momenta(mapping_metadata, n_qubits)
     occupations = tuple(combinations(range(n_qubits), particle_number))
     cirq_indices = tuple(_cirq_statevector_index(item) for item in occupations)
     matrix_indices = tuple(_openfermion_matrix_index(item) for item in occupations)
@@ -131,7 +167,7 @@ def build_visualization_payload(record: Any) -> Dict[str, Any]:
             "label": "|" + "".join(str(bit) for bit in occupation) + "⟩",
             "bitstring": "".join(str(bit) for bit in occupation),
             "occupation": list(occupation),
-            "momentum": None,
+            "momentum": _occupation_momentum(occupation, mode_momenta),
             "energy": float(np.real(hamiltonian[matrix_index, matrix_index])),
             "amplitude": _complex_json(amplitude),
         })
@@ -174,6 +210,18 @@ def build_visualization_payload(record: Any) -> Dict[str, Any]:
         "state_norm": norm,
         "sector_probability": sector_norm,
         "basisLabel": f"Base JW de ocupación · N={particle_number} · {n_qubits} qubits",
+        "coordinate_spaces": {
+            "x": [
+                {"id": "momentum", "label": "Momento total p", "unit": mapping_metadata.get("momentum_unit", "unidad de momento"), "available": mode_momenta is not None},
+                {"id": "basis_index", "label": "Índice de base", "unit": "índice", "available": True},
+            ],
+            "y": [
+                {"id": "energy", "label": "Energía diagonal ⟨i|H|i⟩", "unit": (getattr(artifact, "units", {}) or {}).get("energy", "unspecified"), "available": True},
+            ],
+            "z": {"id": "amplitude", "label": "Amplitud de probabilidad", "available": True},
+            "default_x": "momentum" if mode_momenta is not None else "basis_index",
+            "default_y": "energy",
+        },
         "modelLabel": "General spin-orbital · Jordan–Wigner",
         "nodes": nodes,
         "couplings": couplings,
@@ -183,8 +231,9 @@ def build_visualization_payload(record: Any) -> Dict[str, Any]:
             "task_id": str(result.task_id),
             "state_is_exact_reference": False,
             "state_is_ideal_simulation_of_optimized_ansatz": True,
-            "momentum_available": False,
+            "momentum_available": mode_momenta is not None,
             "diagonal_energy_definition": "Re(<i|H_JW|i>)",
             "coupling_definition": "<i|H_JW|j>",
+            "momentum_definition": "sum of explicitly declared occupied-mode momenta" if mode_momenta is not None else None,
         },
     }
