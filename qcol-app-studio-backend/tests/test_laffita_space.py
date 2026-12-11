@@ -1,0 +1,86 @@
+import unittest
+
+from qcol.laffita_space import (
+    LaffitaChain, LaffitaCoupling, LaffitaNode, LaffitaPolygon,
+    LaffitaSpace, from_fermionic_fock_lattice,
+)
+
+
+class TestLaffitaSpace(unittest.TestCase):
+    def triangle(self):
+        nodes = (
+            LaffitaNode("a", 0, 0, 1),
+            LaffitaNode("b", 1, 0, 1j),
+            LaffitaNode("c", 0, 1, -1),
+        )
+        edges = (
+            LaffitaCoupling("a", "b", 2, 1),
+            LaffitaCoupling("b", "c", 1),
+            LaffitaCoupling("c", "a", 1),
+        )
+        return LaffitaSpace(
+            nodes, edges,
+            chains=(LaffitaChain("open", ("a", "b", "c")),),
+            polygons=(LaffitaPolygon("face", ("a", "b", "c")),),
+        )
+
+    def test_complex_amplitude_retains_phase_and_probability(self):
+        node = LaffitaNode("x", 2, 3, 0, 1)
+        self.assertEqual(node.position3d, (2.0, 3.0, 1.0))
+        self.assertAlmostEqual(node.probability, 1.0)
+        self.assertAlmostEqual(node.phase, 1.57079632679, places=8)
+
+    def test_edges_are_explicit_not_proximity_inferred(self):
+        space = LaffitaSpace(
+            (LaffitaNode("a", 0, 0, 1), LaffitaNode("b", 0.01, 0, 1))
+        )
+        self.assertFalse(space.is_coupled("a", "b"))
+        self.assertEqual(space.edge_vector("a", "b"), (0.01, 0.0, 0.0))
+
+    def test_chain_and_polygon_graph_support(self):
+        space = self.triangle()
+        self.assertTrue(space.chain_is_supported_by_graph(space.chains[0]))
+        self.assertTrue(space.polygon_is_supported_by_graph(space.polygons[0]))
+
+    def test_polygon_area_and_perimeter_in_3d(self):
+        space = self.triangle()
+        polygon = space.polygons[0]
+        self.assertAlmostEqual(space.polygon_area(polygon), 0.5)
+        self.assertAlmostEqual(space.polygon_perimeter(polygon), 2 + 2 ** 0.5)
+
+    def test_polygon_rejected_when_boundary_not_coupled(self):
+        space = LaffitaSpace(
+            (LaffitaNode("a", 0, 0, 1), LaffitaNode("b", 1, 0, 1),
+             LaffitaNode("c", 0, 1, 1)),
+            (LaffitaCoupling("a", "b"), LaffitaCoupling("b", "c")),
+            polygons=(LaffitaPolygon("p", ("a", "b", "c")),),
+        )
+        with self.assertRaises(ValueError):
+            space.polygon_area(space.polygons[0])
+
+    def test_fock_adapter_uses_explicit_observables_and_couplings(self):
+        lattice = {
+            "nodes": [
+                {"id": "00", "amplitude": {"real": 1, "imag": 0},
+                 "observables": {"x": 0, "y": 1}, "occupation": [],
+                 "particle_number": 0},
+                {"id": "10", "amplitude": {"real": 0, "imag": 1},
+                 "observables": {"x": 1, "y": 0}, "occupation": [0],
+                 "particle_number": 1},
+            ],
+            "couplings": [
+                {"source": "00", "target": "10",
+                 "value": {"real": 0, "imag": -2}, "label": "H"}
+            ],
+        }
+        space = from_fermionic_fock_lattice(
+            lattice, x_observable="x", y_observable="y"
+        )
+        self.assertEqual(len(space.nodes), 2)
+        self.assertTrue(space.is_coupled("00", "10"))
+        self.assertAlmostEqual(space.couplings[0].magnitude, 2)
+        self.assertAlmostEqual(space.nodes[1].probability, 1)
+
+
+if __name__ == "__main__":
+    unittest.main()
