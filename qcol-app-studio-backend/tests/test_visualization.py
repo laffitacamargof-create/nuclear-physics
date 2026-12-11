@@ -186,7 +186,8 @@ class TestWavefunctionBasisRepresentations(unittest.TestCase):
         self.assertAlmostEqual(empty["energy"], 1.0)
         self.assertAlmostEqual(occupied["momentum"], -2.0)
         self.assertAlmostEqual(occupied["amplitude"]["real"], 1.0)
-        self.assertEqual(payload["state_representations"][0]["id"], "position")
+        self.assertEqual(payload["state_representations"][0]["id"], "occupation")
+        self.assertEqual(payload["default_state_space"], "occupation")
         self.assertEqual(payload["state_representations"][0]["nodes"][0]["id"], "10")
 
     def test_openfermion_sparse_operator_uses_mode_zero_as_most_significant_bit(self):
