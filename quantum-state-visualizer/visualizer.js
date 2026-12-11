@@ -172,7 +172,7 @@
       state_representations:geometry.representations,
       default_state_space:geometry.default_representation||"mode",
       coordinate_spaces:geometry.coordinate_spaces,
-      state_observable_spaces:geometry.coordinate_spaces?.x||[],
+      state_observable_spaces:[],
       basisLabel:defaultGeometry.label,
       vertex_semantics:geometry.vertex_semantics,
       z_semantics:geometry.z_semantics,
