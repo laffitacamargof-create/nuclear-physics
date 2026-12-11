@@ -51,7 +51,7 @@ class LaffitaQuantumGeometryTests(unittest.TestCase):
         states = [
             np.asarray([1, 0], dtype=complex),
             np.asarray([1, 1], dtype=complex) / np.sqrt(2),
-            np.asarray([0, 1], dtype=complex),
+            np.asarray([1, 1j], dtype=complex) / np.sqrt(2),
         ]
         phase = pancharatnam_berry_phase(states, closed=True)
         self.assertTrue(np.isfinite(phase))
