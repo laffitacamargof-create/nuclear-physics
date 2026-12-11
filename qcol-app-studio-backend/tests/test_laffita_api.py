@@ -128,6 +128,26 @@ class LaffitaApiTests(unittest.TestCase):
         self.assertAlmostEqual(result["physical_invariants"]["state_norm"], 1.0)
         self.assertEqual(len(result["space"]["nodes"]), 2)
 
+    def test_nontrivial_basis_change_preserves_quantum_invariants(self):
+        H = [[0, 0, 0, 0], [0, 1, 0, 0], [0, 0, 2, 0], [0, 0, 0, 3]]
+        result = change_basis({
+            "n_modes": 2,
+            "one_particle_basis_matrix": [[0, 1], [1, 0]],
+            "statevector": [0, 1, 0, 0],
+            "hamiltonian": H,
+            "observable_matrices": {
+                "x": {"matrix": H, "label": "X"},
+                "y": {"matrix": [[0, 0, 0, 0], [0, 2, 0, 0], [0, 0, 1, 0], [0, 0, 0, 3]], "label": "Y"},
+            },
+            "x_observable": "x",
+            "y_observable": "y",
+        })
+        self.assertEqual(result["statevector"][2], {"real": 1.0, "imag": 0.0})
+        self.assertLess(result["basis_covariance"]["one_body_correlation_frobenius_residual"], 1e-9)
+        self.assertAlmostEqual(result["basis_covariance"]["energy_expectation_difference"], 0.0)
+        self.assertTrue(result["basis_covariance"]["natural_occupation_spectrum_preserved"])
+        self.assertTrue(result["basis_covariance"]["fock_hamiltonian_spectrum_preserved"])
+
     def test_change_basis_endpoint_builds_energy_eigenbasis(self):
         result = change_basis({
             "n_modes": 1,
