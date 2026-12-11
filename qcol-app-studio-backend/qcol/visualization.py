@@ -26,8 +26,9 @@ def _cirq_statevector_index(occupation: tuple[int, ...]) -> int:
 
 
 def _openfermion_matrix_index(occupation: tuple[int, ...]) -> int:
-    """OpenFermion JW sparse-matrix convention: mode 0 is the least-significant bit."""
-    return int(sum(int(value) << mode for mode, value in enumerate(occupation)))
+    """OpenFermion get_sparse_operator convention: qubit/mode 0 is most significant."""
+    n_modes = len(occupation)
+    return int(sum(int(value) << (n_modes - 1 - mode) for mode, value in enumerate(occupation)))
 
 
 def _complex_json(value: complex) -> Dict[str, float]:
