@@ -269,6 +269,8 @@ def build_fermionic_occupation_lattice(
     ]
     indices = [_index(occupied, n_modes) for occupied in configurations]
     specs = dict(observable_matrices or {})
+    reference_amplitude = next((psi[index] for index in indices if abs(psi[index]) > TOL), 1.0 + 0.0j)
+    reference_phase = float(np.angle(reference_amplitude))
     nodes = []
     for position, (occupied, basis_index) in enumerate(zip(configurations, indices)):
         bitstring = "".join("1" if mode in occupied else "0" for mode in range(n_modes))
@@ -295,7 +297,10 @@ def build_fermionic_occupation_lattice(
             "observables": observables,
             "energy": energy,
             "momentum": observables.get("momentum"),
-            "relative_phase": float(np.angle(amplitude)) if abs(amplitude) > TOL else None,
+            "relative_phase": (
+                float(np.angle(np.exp(1j * (np.angle(amplitude) - reference_phase))))
+                if abs(amplitude) > TOL else None
+            ),
         })
 
     couplings = []
