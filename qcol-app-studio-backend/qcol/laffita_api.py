@@ -49,6 +49,8 @@ def evolve(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
         n_modes = int(payload["n_modes"])
         initial = _complex_array(payload["initial_state"], name="initial_state")
         times = payload["times"]
+        if not isinstance(times, list) or not times:
+            raise ValueError("times must be a non-empty JSON array.")
         x_observable = str(payload["x_observable"])
         y_observable = str(payload["y_observable"])
         hbar = float(payload.get("hbar", 1.0))
