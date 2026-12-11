@@ -56,6 +56,18 @@ class LaffitaInvariantComparisonTests(unittest.TestCase):
         self.assertEqual(report["topological"]["hyperedge_count"]["status"], "invariant")
         self.assertEqual(report["topological"]["input_port_count"]["status"], "invariant")
 
+    def test_natural_occupation_spectrum_is_compared_componentwise(self):
+        report = compare_laffita_snapshots([
+            {"quantum_invariants": {"natural_occupation_spectrum": [0.0, 1.0]}},
+            {"quantum_invariants": {"natural_occupation_spectrum": [0.0, 1.0]}},
+        ])
+        self.assertEqual(report["quantum"]["natural_occupation_spectrum"]["status"], "invariant")
+        variant = compare_laffita_snapshots([
+            {"quantum_invariants": {"natural_occupation_spectrum": [0.0, 1.0]}},
+            {"quantum_invariants": {"natural_occupation_spectrum": [0.2, 0.8]}},
+        ])
+        self.assertEqual(variant["quantum"]["natural_occupation_spectrum"]["status"], "variant")
+
     def test_planar_and_nonplanar_area_metrics_are_not_conflated(self):
         report = compare_laffita_snapshots([
             {"geometric_invariants": {"polygons": [
