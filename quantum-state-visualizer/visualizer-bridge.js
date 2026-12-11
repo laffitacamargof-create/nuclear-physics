@@ -1,47 +1,68 @@
-/* Quantum App visual bridge.
- * Loaded by the existing ecosystem HTML connector/host page.
- * It fetches the canonical run snapshot from the Python API and forwards it
- * unchanged to the independent visualizer iframe. It never runs physics.
+/* Embedded Quantum App -> visualizer bridge.
+ * Uses the existing compiler transport (QNP/pyCall/qapi). No REST server,
+ * external API base, or second physics execution is introduced here.
  */
 (() => {
   "use strict";
-  const DEFAULT_API = "https://qcol-quantum-app-studio-connector.onrender.com";
-  let apiBase = window.QCOL_API_BASE || localStorage.getItem("qcol_api_base") || DEFAULT_API;
-  let visualizerFrame = null;
-  const pending = new Map();
+  let frame = null;
+  let targetOrigin = null;
+  let lastRunId = null;
 
   function configure(options = {}) {
-    if (options.apiBase) apiBase = String(options.apiBase).replace(/\/$/, "");
-    if (options.frame) visualizerFrame = options.frame;
-    return { apiBase, frameReady: Boolean(visualizerFrame?.contentWindow) };
+    if (options.frame) frame = typeof options.frame === "string" ? document.querySelector(options.frame) : options.frame;
+    if (options.origin) targetOrigin = String(options.origin);
+    if (!targetOrigin && frame?.src) targetOrigin = new URL(frame.src, location.href).origin;
+    return { frameReady: Boolean(frame?.contentWindow), targetOrigin };
   }
 
-  async function loadRun(runId) {
-    if (!runId) throw new Error("run_id es obligatorio.");
-    const response = await fetch(apiBase + "/runs/" + encodeURIComponent(runId), { cache: "no-store" });
-    if (!response.ok) throw new Error("No se pudo recuperar el run " + runId + ": HTTP " + response.status);
-    const snapshot = await response.json();
-    if (snapshot.run_id !== runId) throw new Error("El backend devolvió un run_id diferente; se cancela la transferencia.");
-    return snapshot;
+  function transfer(pack) {
+    if (!pack || typeof pack !== "object") throw new Error("El paquete de ejecución Python no es válido.");
+    const runId = String(pack.run_id || pack.snapshot?.run_id || "");
+    if (!runId || pack.snapshot?.run_id !== runId) throw new Error("run_id ausente o inconsistente; se cancela la transferencia.");
+    if (!frame?.contentWindow) throw new Error("Configura el iframe del visualizador antes de transferir resultados.");
+
+    const projection = pack.visualization && pack.visualization.run_id === runId
+      ? pack.visualization
+      : {
+          schema_version: "qsv-physics/1.0", run_id: runId, available: false,
+          status: pack.snapshot?.status || "unknown",
+          reason: "El conector Python todavía no ha generado la proyección física de este run.",
+          backendSnapshot: pack.snapshot, nodes: [], couplings: []
+        };
+
+    frame.contentWindow.postMessage({ type: "QCOL_STATE_DATA", payload: projection },
+      targetOrigin || new URL(frame.src, location.href).origin);
+    lastRunId = runId;
+    window.dispatchEvent(new CustomEvent("qsv:run-transferred", {
+      detail: { run_id: runId, available: projection.available === true }
+    }));
+    return { run_id: runId, available: projection.available === true, transferred: true };
   }
 
-  async function ingestRun(runId, frame) {
-    if (frame) visualizerFrame = frame;
-    if (!visualizerFrame?.contentWindow) throw new Error("El iframe del motor visual no está configurado.");
-    const snapshot = await loadRun(runId);
-    const targetOrigin = new URL(visualizerFrame.src, location.href).origin;
-    visualizerFrame.contentWindow.postMessage({ type: "QCOL_STATE_DATA", payload: snapshot }, targetOrigin);
-    return { run_id: snapshot.run_id, status: snapshot.status, transferred: true };
+  function hookTransport() {
+    if (typeof window.pyq !== "function" || window.pyq.__qsvWrapped) return false;
+    const original = window.pyq;
+    const wrapped = async function(method, path, body, ctx) {
+      const result = await original.apply(this, arguments);
+      if (String(method).toUpperCase() === "POST" && path === "/runs") {
+        window.dispatchEvent(new CustomEvent("qsv:python-run-completed", { detail: result }));
+        if (frame?.contentWindow) transfer(result);
+      }
+      return result;
+    };
+    wrapped.__qsvWrapped = true;
+    wrapped.__qsvOriginal = original;
+    window.pyq = wrapped;
+    return true;
   }
 
-  window.QuantumAppVisualBridge = { configure, loadRun, ingestRun };
-  window.addEventListener("message", event => {
-    if (event.origin !== location.origin) return;
-    const data = event.data || {};
-    if (data.type === "QCOL_RUN_COMPLETED" && data.run_id) {
-      ingestRun(String(data.run_id)).catch(error => {
-        window.dispatchEvent(new CustomEvent("qsv:bridge-error", { detail: { run_id: data.run_id, message: error.message } }));
-      });
+  window.QuantumAppVisualBridge = { configure, transfer, hookTransport, get lastRunId() { return lastRunId; } };
+  hookTransport();
+  window.addEventListener("qsv:python-run-completed", event => {
+    if (!frame?.contentWindow) return;
+    try { transfer(event.detail); }
+    catch (error) {
+      window.dispatchEvent(new CustomEvent("qsv:bridge-error", { detail: { message: error.message } }));
     }
   });
 })();
