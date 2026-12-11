@@ -146,6 +146,41 @@ def test_model_declared_hermitian_observable_is_exposed_as_basis_coordinate():
 
 
 class TestWavefunctionBasisRepresentations(unittest.TestCase):
+    def test_full_vqe_projection_keeps_state_energy_and_observable_indices_consistent(self):
+        q0, q1 = cirq.LineQubit.range(2)
+        artifact = SimpleNamespace(
+            artifact_id="artifact-unittest",
+            model_id="fermion.general_spin_orbital",
+            mapping="jordan_wigner.v1",
+            n_qubits=2,
+            parameter_symbols=(),
+            ansatz_template=cirq.Circuit(cirq.X(q0)),
+            hamiltonian_payload=QubitOperator("Z0", 1.0),
+            units={"energy": "MeV"},
+            provenance={"quantum_realization": {
+                "initial_state": {"occupied_indices": [0]},
+                "mapping_metadata": {"mode_labels": [
+                    {"index": 0, "metadata": {"momentum": -2.0}},
+                    {"index": 1, "metadata": {"momentum": 3.0}},
+                ], "momentum_unit": "MeV/c"},
+            }},
+            crosscheck_payloads={"visualization_observables": {
+                "spin_projection": {"operator": QubitOperator("Z0", 1.0), "label": "Spin", "unit": "hbar"},
+            }},
+        )
+        result = SimpleNamespace(task_id="ground_state_energy", final_parameters=(), reconstructed_energy=-1.0)
+        record = SimpleNamespace(run_id="basis-order-run", status="completed", artifact=artifact, result=result)
+        payload = build_visualization_payload(record)
+        self.assertTrue(payload["available"])
+        occupied = next(node for node in payload["nodes"] if node["bitstring"] == "10")
+        empty = next(node for node in payload["nodes"] if node["bitstring"] == "01")
+        self.assertAlmostEqual(occupied["energy"], -1.0)
+        self.assertAlmostEqual(empty["energy"], 1.0)
+        self.assertAlmostEqual(occupied["momentum"], -2.0)
+        self.assertAlmostEqual(occupied["amplitude"]["real"], 1.0)
+        self.assertEqual(payload["state_representations"][0]["id"], "position")
+        self.assertEqual(payload["state_representations"][0]["nodes"][0]["id"], "10")
+
     def test_openfermion_sparse_operator_uses_mode_zero_as_most_significant_bit(self):
         matrices = _declared_observable_matrices(
             SimpleNamespace(visualization_observables={"z0": QubitOperator("Z0", 1.0)}),
