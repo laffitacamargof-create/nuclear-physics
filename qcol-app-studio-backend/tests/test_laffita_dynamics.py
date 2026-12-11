@@ -42,6 +42,8 @@ class LaffitaDynamicsTests(unittest.TestCase):
         self.assertEqual(len(snapshots), 3)
         self.assertNotIn("reconfiguration_from_previous", snapshots[0])
         self.assertIn("reconfiguration_from_previous", snapshots[1])
+        self.assertIn("quantum_invariants", snapshots[0])
+        self.assertIn("fubini_study_segment_distance", snapshots[1]["quantum_invariants"])
         for snapshot in snapshots:
             self.assertAlmostEqual(snapshot["physical_invariants"]["state_norm"], 1.0, places=9)
             self.assertAlmostEqual(snapshot["physical_invariants"]["energy_expectation"], 0.0, places=9)
