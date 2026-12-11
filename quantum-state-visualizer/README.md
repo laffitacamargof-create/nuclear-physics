@@ -94,7 +94,7 @@ For the general spin-orbital representation, a mode can carry explicit momentum 
 }
 ```
 
-The total momentum assigned to a fixed-occupation basis configuration is the sum of the momenta of its occupied modes. This is emitted only if every mode declares a finite numeric momentum. The unit can be supplied as mapping metadata momentum_unit.
+The total momentum assigned to a fixed-occupation basis configuration is the sum of the momenta of its occupied modes. This is emitted only if every mode declares a finite numeric momentum. The shared unit can be supplied with the general spin-orbital model parameter momentum_unit (for example, MeV/c or fm^-1); mapping metadata is used as a fallback.
 
 Model plugins may additionally expose artifact.visualization_observables as a mapping of observable id to an OpenFermion-compatible Hermitian operator, or to an object containing operator, label, and unit. The projection materializes the operator in the mapped register, checks its dimension and Hermiticity, and exports each basis state's diagonal matrix element as nodes[].observables[id]. These operators become selectable on either X or Y. They are coordinates ⟨i|O|i⟩ in the declared occupation basis, not eigenvalues unless that basis diagonalizes O.
 
