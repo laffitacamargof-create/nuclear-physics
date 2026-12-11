@@ -67,6 +67,8 @@
       ["Estado",node.label||node.id],["Momento p",fmt(node.momentum)],["Energía diagonal",fmt(node.energy)],["Amplitud |cᵢ|",fmt(node.amplitude)],["Probabilidad",fmt((Number(node.amplitude)||0)**2)],["Fase",fmt(node.phase)]
     ].map(([k,v])=>'<div class="detail-line"><span>'+escapeHtml(k)+'</span><strong>'+escapeHtml(v)+'</strong></div>').join(""):'<span class="muted">Selecciona un vértice.</span>';
     const edges=d.couplings||[];$("couplingList").innerHTML=edges.length?edges.map(c=>'<div class="coupling-line"><span>'+escapeHtml(c.source+' ↔ '+c.target)+'</span><strong>'+escapeHtml(c.label||fmt(c.value))+'</strong></div>').join(""):'<span class="muted">No se recibieron acoplamientos.</span>';
+    const levels=state.baseData?.stationaryStates||[];
+    $("levelsList").innerHTML=levels.length?levels.map((level,i)=>'<button class="level-button" type="button" data-level="'+i+'" aria-pressed="'+(d.stateKind==="stationary"&&d.stationaryId===level.id)+'"><span>'+(escapeHtml(level.label||level.id||("Estado propio "+(i+1))))+'</span><strong>'+escapeHtml(fmt(level.energy??level.eigenenergy))+'</strong></button>').join(""):'<span class="muted">El backend aún no ha enviado el espectro.</span>';
     $("emptyState").hidden=Boolean(d.nodes?.length);
     $("timeControls").hidden=!(d.frames?.length);
     const s=$("stateSelect");s.querySelector('[value="stationary"]').disabled=!(d.stationaryStates?.length);s.querySelector('[value="temporal"]').disabled=!(d.frames?.length);
@@ -84,13 +86,19 @@
   $("playButton").addEventListener("click",()=>{if(state.playing){stop();return;}if(!state.data?.frames?.length)return;state.playing=true;$("playButton").textContent="Pausar";state.timer=setInterval(()=>{const next=(state.frame+1)%state.data.frames.length;applyFrame(next);},450);});
   $("timeSlider").addEventListener("input",e=>{stop();applyFrame(Number(e.target.value));});
   $("viewSelect").addEventListener("change",draw);
+  $("levelsList").addEventListener("click",e=>{
+    const button=e.target.closest("[data-level]");if(!button||!state.baseData)return;
+    const item=state.baseData.stationaryStates?.[Number(button.dataset.level)];if(!item)return;
+    stop();state.data={...state.baseData,...item,stateKind:"stationary",stationaryId:item.id,energy:item.energy??item.eigenenergy??state.baseData.energy};
+    state.selected=state.data.nodes?.[0]?.id??null;$("stateSelect").value="stationary";renderDetails();draw();
+  });
   $("stateSelect").addEventListener("change",e=>{
     const kind=e.target.value,base=state.baseData;if(!base)return;
     stop();
     if(kind==="ground"){state.data=structuredClone(base);state.data.stateKind="ground";state.selected=state.data.nodes[0]?.id??null;renderDetails();draw();return;}
     if(kind==="stationary"){
       const item=base.stationaryStates?.[0];if(!item)return;
-      state.data={...base,...item,stateKind:"stationary",energy:item.energy??item.eigenenergy??base.energy};
+      state.data={...base,...item,stateKind:"stationary",stationaryId:item.id,energy:item.energy??item.eigenenergy??base.energy};
       state.selected=state.data.nodes?.[0]?.id??null;renderDetails();draw();return;
     }
     if(kind==="temporal"){if(base.frames?.length)applyFrame(0);}
