@@ -30,7 +30,8 @@
     if(Object.prototype.hasOwnProperty.call(node.observables||{},axis))return Number(node.observables[axis]);
     return Number(node[axis]);
   }
-  function configureAxes(payload){
+  function configureAxes(payload,preserveSelection=false){
+    const previousX=state.axisX,previousY=state.axisY;
     const declared=payload.state_observable_spaces||[];
     const spaces=declared.length?{
       x:declared,y:declared,
@@ -41,7 +42,8 @@
     const xsel=$("axisXSelect"),ysel=$("axisYSelect");
     const fill=(sel,items)=>{sel.innerHTML="";items.forEach(item=>{const o=document.createElement("option");o.value=item.id;o.textContent=item.label+(item.unit&&item.unit!=="unspecified"?" ("+item.unit+")":"");sel.appendChild(o);});};
     fill(xsel,xs.length?xs:[{id:"basis_index",label:"Índice de base",unit:""}]);fill(ysel,ys.length?ys:[{id:"energy",label:"Energía",unit:""}]);
-    state.axisX=spaces.default_x||xsel.options[0]?.value||"basis_index";state.axisY=spaces.default_y||ysel.options[0]?.value||"energy";
+    state.axisX=preserveSelection&&xs.some(v=>v.id===previousX)?previousX:(spaces.default_x||xsel.options[0]?.value||"basis_index");
+    state.axisY=preserveSelection&&ys.some(v=>v.id===previousY)?previousY:(spaces.default_y||ysel.options[0]?.value||"energy");
     xsel.value=state.axisX;ysel.value=state.axisY;
     $("axisXLegend").textContent="X · "+(xsel.selectedOptions[0]?.textContent||state.axisX);
     $("axisYLegend").textContent="Y · "+(ysel.selectedOptions[0]?.textContent||state.axisY);
@@ -60,7 +62,7 @@
     if(!rep)return;
     state.data={...base,nodes:structuredClone(rep.nodes),couplings:[],basisLabel:rep.label,current_state_space:rep.id};
     state.selected=state.data.nodes[0]?.id??null;
-    configureAxes(state.data);
+    configureAxes(state.data,true);
     $("axisZLegend").textContent="Z · amplitud en "+rep.label;
     renderDetails();draw();
   }
