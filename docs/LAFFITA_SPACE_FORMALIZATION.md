@@ -67,6 +67,14 @@ Define las transiciones entre configuraciones con identidad, inversa y
 composición. Registra desplazamientos exactos ΔO₁, ΔO₂ y ΔA complejo, además
 de altas/bajas de acoplamientos e hiperaristas.
 
+### qcol/laffita_quantum_geometry.py
+Calcula fidelidad, distancia y métrica de Fubini–Study, fase geométrica
+discreta de Pancharatnam–Berry, matriz de correlación de un cuerpo y espectro
+de ocupaciones naturales. También obtiene invariantes espectrales de
+Hamiltonianos hermíticos. La evolución adjunta distancias proyectivas y
+pureza de ocupaciones naturales a cada frame; estas magnitudes se distinguen
+de los invariantes físicos y topológicos.
+
 ### qcol/laffita_api.py
 Expone evolución temporal, cambio de base, reconfiguración, comparación de
 invariantes y topología mediante rutas HTTP bajo /laffita.
