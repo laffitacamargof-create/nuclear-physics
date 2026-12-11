@@ -151,11 +151,15 @@ def evolve(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
                 previous_space = _space_from_payload({
                     "nodes": frames[index - 1]["nodes"],
                     "couplings": frames[index - 1]["couplings"],
+                    "chains": frames[index - 1]["chains"],
+                    "polygons": frames[index - 1]["polygons"],
                     "hyperedges": frames[index - 1]["hyperedges"],
                 })
                 current_space = _space_from_payload({
                     "nodes": frames[index]["nodes"],
                     "couplings": frames[index]["couplings"],
+                    "chains": frames[index]["chains"],
+                    "polygons": frames[index]["polygons"],
                     "hyperedges": frames[index]["hyperedges"],
                 })
                 frames[index]["reconfiguration_from_previous"] = reconfigure_space(
