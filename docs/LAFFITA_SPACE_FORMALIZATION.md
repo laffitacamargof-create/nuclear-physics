@@ -132,6 +132,14 @@ entre muestras; el método y sus límites quedan declarados en la respuesta.
 2. Identificar y contrastar invariantes geométricos con invariantes cuánticos, fermiónicos y físicos; formular teoremas.
 3. Formalizar y verificar los resultados en Lean.
 
+## Integración con Quantum App
+
+El puente de visualización expone `QuantumAppVisualBridge.requestLaffita(operation, payload)`.
+Invoca el motor mediante el transporte Python existente y transfiere al
+visualizador las respuestas que contienen nodos. Las operaciones permitidas
+son evolución, cambio de base, reconfiguración, topología, geometría cuántica
+y comparación de invariantes.
+
 ## Estado de implementación
 
 El núcleo de datos, grafos e hipergrafos, cadenas y ciclos, desplazamientos complejos, álgebra de reconfiguración, cambios de base fermiónicos, evolución con Hamiltonianos estáticos y dependientes del tiempo, comparación de invariantes y rutas HTTP están implementados en esta rama. El visualizador permite inspeccionar amplitud compleja, probabilidad y fase; dibuja acoplamientos binarios e hiperaristas con puertos de entrada/salida y admite frames temporales. La verificación integral en CI y la formalización/prueba de teoremas en Lean siguen pendientes. No se han modificado los cambios de main.
