@@ -10,7 +10,7 @@ class TestLaffitaSpace(unittest.TestCase):
     def triangle(self):
         nodes = (
             LaffitaNode("a", 0, 0, 1),
-            LaffitaNode("b", 1, 0, 1j),
+            LaffitaNode("b", 1, 0, 0, 1),
             LaffitaNode("c", 0, 1, -1),
         )
         edges = (
