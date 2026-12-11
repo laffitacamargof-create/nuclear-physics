@@ -21,7 +21,7 @@ from qcol.visualization import (
 def test_cirq_and_openfermion_basis_indices_are_converted_explicitly():
     occupation = (1, 0, 1, 0)
     assert _cirq_statevector_index(occupation) == 10
-    assert _openfermion_matrix_index(occupation) == 5
+    assert _openfermion_matrix_index(occupation) == 10
 
 
 def test_visualization_projection_uses_vqe_circuit_and_mapped_hamiltonian():
@@ -146,6 +146,17 @@ def test_model_declared_hermitian_observable_is_exposed_as_basis_coordinate():
 
 
 class TestWavefunctionBasisRepresentations(unittest.TestCase):
+    def test_openfermion_sparse_operator_uses_mode_zero_as_most_significant_bit(self):
+        matrices = _declared_observable_matrices(
+            SimpleNamespace(visualization_observables={"z0": QubitOperator("Z0", 1.0)}),
+            2,
+        )
+        matrix = matrices["z0"]["matrix"]
+        self.assertAlmostEqual(matrix[2, 2].real, -1.0)
+        self.assertAlmostEqual(matrix[1, 1].real, 1.0)
+        self.assertEqual(_openfermion_matrix_index((1, 0)), 2)
+        self.assertEqual(_cirq_statevector_index((1, 0)), 2)
+
     def test_general_fermion_mode_metadata_builds_momentum_position_and_spin_operators(self):
         modes = (
             SimpleNamespace(index=0, projection="orbital-a", metadata={"momentum": -1.0, "position": 0.0, "spin_projection": "+1/2"}),
