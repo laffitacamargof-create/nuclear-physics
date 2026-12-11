@@ -44,6 +44,24 @@ class LaffitaDynamicsTests(unittest.TestCase):
             self.assertAlmostEqual(snapshot["physical_invariants"]["state_norm"], 1.0, places=9)
             self.assertAlmostEqual(snapshot["physical_invariants"]["energy_expectation"], 0.0, places=9)
 
+    def test_mode_graph_keeps_vacuum_modes_at_origin_and_separate_semantics(self):
+        from qcol.laffita_dynamics import build_laffita_mode_snapshot
+
+        n = 3
+        vacuum = np.zeros(1 << n, dtype=complex)
+        vacuum[0] = 1.0
+        H = np.zeros((1 << n, 1 << n), dtype=complex)
+        space, diagnostics = build_laffita_mode_snapshot(
+            vacuum, H, n,
+            x_observable="momentum", y_observable="energy",
+            mode_momenta=(-1.0, 0.0, 1.0),
+        )
+        self.assertEqual(len(space.nodes), n)
+        for node in space.nodes:
+            self.assertEqual(node.position3d, (0.0, 0.0, 0.0))
+            self.assertEqual(node.metadata["vertex_semantics"], "independent_fermionic_field_mode")
+        self.assertAlmostEqual(diagnostics["physical_invariants"]["state_norm"], 1.0)
+
     def test_non_hermitian_hamiltonian_is_rejected(self):
         with self.assertRaises(ValueError):
             evolve_laffita_fermionic_state(
