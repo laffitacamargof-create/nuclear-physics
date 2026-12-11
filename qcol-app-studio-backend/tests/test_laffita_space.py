@@ -134,6 +134,10 @@ class TestLaffitaSpace(unittest.TestCase):
                 {"source": "00", "target": "10",
                  "value": {"real": 0, "imag": -2}, "label": "H"}
             ],
+            "hyperedges": [{
+                "id": "process", "vertices": ["00", "10"],
+                "inputs": ["00"], "outputs": ["10"],
+            }],
         }
         space = from_fermionic_fock_lattice(
             lattice, x_observable="x", y_observable="y"
@@ -142,6 +146,7 @@ class TestLaffitaSpace(unittest.TestCase):
         self.assertTrue(space.is_coupled("00", "10"))
         self.assertAlmostEqual(space.couplings[0].magnitude, 2)
         self.assertAlmostEqual(space.nodes[1].probability, 1)
+        self.assertEqual(space.hyperedges[0].port_semantics, "directed")
 
 
 if __name__ == "__main__":
