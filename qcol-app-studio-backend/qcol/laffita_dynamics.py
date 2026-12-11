@@ -230,10 +230,18 @@ def build_laffita_mode_snapshot(
             id=str(raw["id"]),
             o1=value_for(raw, x_observable),
             o2=value_for(raw, y_observable),
-            amplitude_real=float(raw["amplitude"]["real"]),
-            amplitude_imag=float(raw["amplitude"].get("imag", 0.0)),
+            amplitude_real=float((
+                abs(complex(raw["amplitude"]["real"], raw["amplitude"].get("imag", 0.0)))
+                * np.exp(1j * float(raw["relative_phase"] or 0.0))
+            ).real),
+            amplitude_imag=float((
+                abs(complex(raw["amplitude"]["real"], raw["amplitude"].get("imag", 0.0)))
+                * np.exp(1j * float(raw["relative_phase"] or 0.0))
+            ).imag),
             metadata={
                 "mode_index": raw.get("mode_index"),
+                "amplitude_kind": raw.get("amplitude_kind", "sqrt_mode_occupation"),
+                "amplitude_phase_gauge": "relative_to_reference_mode",
                 "occupation_probability": raw.get("occupation_probability"),
                 "relative_phase": raw.get("relative_phase"),
                 "coherence_row": raw.get("coherence_row", []),
