@@ -25,8 +25,9 @@ class LaffitaDynamicsTests(unittest.TestCase):
         )
         self.assertEqual(len(space.nodes), 4)
         self.assertAlmostEqual(sum(node.probability for node in space.nodes), 1.0)
-        self.assertEqual(space.node_index["10"].o1, 1.0)
-        self.assertEqual(space.node_index["10"].o2, 2.0)
+        # In this bit convention, |10> occupies mode 0 and has basis index 2.
+        self.assertEqual(space.node_index["10"].o1, 2.0)
+        self.assertEqual(space.node_index["10"].o2, 1.0)
         self.assertAlmostEqual(space.node_index["01"].phase, np.pi / 2)
         self.assertAlmostEqual(diagnostics["physical_invariants"]["state_norm"], 1.0)
 
