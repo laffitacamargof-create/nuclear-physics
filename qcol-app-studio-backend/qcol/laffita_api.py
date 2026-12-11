@@ -597,6 +597,7 @@ def apply_operators(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
             ],
             "expanded_operations": expanded_operations,
             "operator_norm_factors": norm_factors,
+            "total_operator_norm_factor": float(np.prod(norm_factors)) if norm_factors else 1.0,
             "reconfiguration": transition,
             "source_physical_invariants": source_diagnostics["physical_invariants"],
             "source_geometric_invariants": source_diagnostics["geometric_invariants"],
