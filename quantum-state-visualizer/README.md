@@ -74,7 +74,7 @@ Each backend `run_id` is stored as a separate browser session and appears in the
 
 ## Embedded Quantum App connector
 
-The existing ecosystem connectors remain in place. The backend exposes a `visualization_url` in `POST /runs`; after completion, the connector can retrieve the physical projection from `GET /runs/{run_id}/visualization`. The optional iframe bridge is only needed when the host renders the visualizer in a separate iframe. See [ecosystem-integration.md](./ecosystem-integration.md) for the API contract and optional iframe setup.
+The existing ecosystem connectors remain in place. On completion, the backend caches the projection in the normal run snapshot as `snapshot.visualization`, so the existing result pack can carry it without connector changes. A dedicated `GET /runs/{run_id}/visualization` endpoint is also available. The optional iframe bridge is only needed when the host renders the visualizer in a separate iframe. See [ecosystem-integration.md](./ecosystem-integration.md) for the API contract and optional iframe setup.
 
 
 ## Observable spaces and axes (schema qsv-physics/1.1)
