@@ -102,6 +102,7 @@ def evolve(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
         }
         if graph_type == "mode":
             common["mode_labels"] = payload.get("mode_labels")
+            common["basis_id"] = str(payload.get("basis_id", "independent_fermionic_modes"))
         observable_matrices = payload.get("observable_matrices")
         if observable_matrices:
             common["observable_matrices"] = {
