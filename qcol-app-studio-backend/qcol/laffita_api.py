@@ -1,0 +1,119 @@
+"""HTTP endpoints for the independent Espacio de Laffita engine."""
+from __future__ import annotations
+
+from typing import Any
+
+import numpy as np
+from fastapi import APIRouter, Body, HTTPException
+
+router = APIRouter(prefix="/laffita", tags=["Espacio de Laffita"])
+
+
+def _complex_value(value: Any) -> complex:
+    if isinstance(value, bool):
+        raise ValueError("Boolean values are not valid complex amplitudes.")
+    if isinstance(value, (int, float)):
+        return complex(value)
+    if isinstance(value, (list, tuple)) and len(value) == 2:
+        return complex(float(value[0]), float(value[1]))
+    if isinstance(value, dict) and "real" in value:
+        return complex(float(value["real"]), float(value.get("imag", 0.0)))
+    raise ValueError("Complex entries must be numbers, [real, imag], or {real, imag}.")
+
+
+def _complex_array(value: Any, *, name: str) -> np.ndarray:
+    try:
+        if not isinstance(value, list):
+            raise ValueError(f"{name} must be a JSON array.")
+        if value and isinstance(value[0], list) and value[0] and isinstance(value[0][0], (list, tuple, dict)):
+            return np.asarray([[_complex_value(item) for item in row] for row in value], dtype=np.complex128)
+        return np.asarray([_complex_value(item) for item in value], dtype=np.complex128)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError(f"Invalid {name}: {exc}") from exc
+
+
+@router.post("/evolve")
+def evolve(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
+    """Generate a time series of basis-resolved Laffita-space configurations.
+
+    Static input: hamiltonian = complex matrix.
+    Time-dependent input: hamiltonian_samples = [{time, matrix}, ...], linearly
+    interpolated at the midpoint of each integration interval.
+    """
+    try:
+        from .laffita_dynamics import (
+            evolve_laffita_fermionic_state,
+            evolve_laffita_time_dependent_state,
+        )
+
+        n_modes = int(payload["n_modes"])
+        initial = _complex_array(payload["initial_state"], name="initial_state")
+        times = payload["times"]
+        x_observable = str(payload["x_observable"])
+        y_observable = str(payload["y_observable"])
+        hbar = float(payload.get("hbar", 1.0))
+        common = {
+            "x_observable": x_observable,
+            "y_observable": y_observable,
+            "hbar": hbar,
+            "mode_momenta": payload.get("mode_momenta"),
+            "units": payload.get("units"),
+        }
+        observable_matrices = payload.get("observable_matrices")
+        if observable_matrices:
+            common["observable_matrices"] = {
+                key: {
+                    **{k: v for k, v in spec.items() if k != "matrix"},
+                    "matrix": _complex_array(spec["matrix"], name=f"observable_matrices.{key}.matrix"),
+                }
+                for key, spec in observable_matrices.items()
+            }
+
+        samples = payload.get("hamiltonian_samples")
+        if samples:
+            parsed = sorted(
+                [(float(item["time"]), _complex_array(item["matrix"], name="hamiltonian_samples.matrix"))
+                 for item in samples],
+                key=lambda item: item[0],
+            )
+            if len(parsed) < 2:
+                raise ValueError("Time-dependent evolution requires at least two Hamiltonian samples.")
+            sample_times = [item[0] for item in parsed]
+            if any(b <= a for a, b in zip(sample_times, sample_times[1:])):
+                raise ValueError("Hamiltonian sample times must be strictly increasing.")
+            if float(times[0]) < sample_times[0] or float(times[-1]) > sample_times[-1]:
+                raise ValueError("Hamiltonian samples must cover the complete requested time interval.")
+
+            def hamiltonian_at(t: float) -> np.ndarray:
+                for index in range(len(parsed) - 1):
+                    t0, h0 = parsed[index]
+                    t1, h1 = parsed[index + 1]
+                    if t0 <= t <= t1:
+                        alpha = (t - t0) / (t1 - t0)
+                        return (1.0 - alpha) * h0 + alpha * h1
+                return parsed[-1][1]
+
+            frames = evolve_laffita_time_dependent_state(
+                initial, hamiltonian_at, n_modes, times, **common
+            )
+            method = "midpoint_exponential_with_linear_H_interpolation"
+        else:
+            hamiltonian = _complex_array(payload["hamiltonian"], name="hamiltonian")
+            frames = evolve_laffita_fermionic_state(
+                initial, hamiltonian, n_modes, times, **common
+            )
+            method = "exact_exponential_for_static_H"
+
+        return {
+            "schema_version": "laffita-evolution/1.0",
+            "engine": "Espacio de Laffita",
+            "frame_count": len(frames),
+            "dynamics_method": method,
+            "vertex_semantics": "complete_fermionic_fock_configurations",
+            "amplitude_semantics": "complex_probability_amplitude_in_selected_basis",
+            "frames": frames,
+        }
+    except KeyError as exc:
+        raise HTTPException(status_code=422, detail={"code": "missing_laffita_input", "field": str(exc)}) from exc
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise HTTPException(status_code=422, detail={"code": "invalid_laffita_input", "message": str(exc)}) from exc
