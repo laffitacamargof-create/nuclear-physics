@@ -90,6 +90,13 @@ def test_visualization_projection_uses_vqe_circuit_and_mapped_hamiltonian():
     assert np.isclose(sum(abs(node["amplitude"]["real"] + 1j * node["amplitude"]["imag"]) ** 2 for node in momentum_nodes), 1.0)
     assert max(abs(node["amplitude"]["real"] + 1j * node["amplitude"]["imag"]) for node in momentum_nodes) > 0.999
     assert any(item["id"] == "spin_projection" for item in payload["state_observable_spaces"])
+    for representation in payload["state_representations"]:
+        probabilities = [
+            abs(node["amplitude"]["real"] + 1j * node["amplitude"]["imag"]) ** 2
+            for node in representation["nodes"]
+        ]
+        assert np.isclose(sum(probabilities), 1.0)
+    assert payload["default_state_space"] == "position"
 
 
 def test_declared_mode_momenta_are_summed_only_from_explicit_metadata():
