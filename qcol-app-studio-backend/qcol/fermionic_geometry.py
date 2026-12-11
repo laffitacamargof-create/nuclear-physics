@@ -475,5 +475,5 @@ def build_fermionic_mode_geometry(
                               "default_x": "momentum" if any(x["id"] == "momentum" for x in available) else (available[0]["id"] if available else None),
                               "default_y": "energy" if any(x["id"] == "energy" for x in available) else (available[0]["id"] if available else None)},
         "representations": representations,
-        "default_representation": "mode",
+        "default_representation": "position" if "position" in operators else "mode",
     }
