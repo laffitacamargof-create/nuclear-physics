@@ -137,18 +137,18 @@ def _build_state_representations(
         "unit": position_spec["unit"] if position_spec is not None else "configuración",
         "matrix": position_matrix,
     }]
-    if mode_momenta is not None:
-        # matrix_indices follows the same combinations() order as the sector basis.
-        particle_number = int(matrix_indices[0]).bit_count()
-        occupations = tuple(combinations(range(len(mode_momenta)), particle_number))
-        pdiag = np.asarray([_occupation_momentum(occ, mode_momenta) for occ in occupations], dtype=float)
-        bases.append({"id": "momentum", "label": "Momento", "unit": momentum_unit, "matrix": np.diag(pdiag)})
-    elif "momentum" in observable_matrices:
+    if "momentum" in observable_matrices:
         momentum_spec = observable_matrices["momentum"]
         bases.append({
             "id": "momentum", "label": momentum_spec["label"], "unit": momentum_spec["unit"],
             "matrix": momentum_spec["matrix"][np.ix_(matrix_indices, matrix_indices)],
         })
+    elif mode_momenta is not None:
+        # matrix_indices follows the same combinations() order as the sector basis.
+        particle_number = int(matrix_indices[0]).bit_count()
+        occupations = tuple(combinations(range(len(mode_momenta)), particle_number))
+        pdiag = np.asarray([_occupation_momentum(occ, mode_momenta) for occ in occupations], dtype=float)
+        bases.append({"id": "momentum", "label": "Momento", "unit": momentum_unit, "matrix": np.diag(pdiag)})
     if np.allclose(sector_h, sector_h.conj().T, atol=1e-9):
         bases.append({"id": "energy", "label": "Energía", "unit": energy_unit, "matrix": sector_h})
     for key, spec in observable_matrices.items():
@@ -174,7 +174,7 @@ def _build_state_representations(
         {"id": "energy", "label": "Energía", "unit": energy_unit, "available": True},
         *[
             {"id": key, "label": spec["label"], "unit": spec["unit"], "available": True}
-            for key, spec in observable_matrices.items() if key not in {"energy", "position"}
+            for key, spec in observable_matrices.items() if key != "energy"
         ],
     ]
     if mode_momenta is not None and "momentum" not in observable_ops:
