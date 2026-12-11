@@ -2,6 +2,24 @@ import Mathlib
 
 namespace Laffita
 
+/-- A binary connection keeps incidence separate from arrow orientation. -/
+structure BinaryConnection (V : Type) where
+  source : V
+  target : V
+
+def BinaryConnection.reverse {V : Type} (edge : BinaryConnection V) : BinaryConnection V :=
+  ⟨edge.target, edge.source⟩
+
+def BinaryConnection.incidenceVertices {V : Type} [DecidableEq V]
+    (edge : BinaryConnection V) : Finset V :=
+  {edge.source, edge.target}
+
+theorem reversing_arrow_preserves_incidence {V : Type} [DecidableEq V]
+    (edge : BinaryConnection V) :
+    edge.reverse.incidenceVertices = edge.incidenceVertices := by
+  ext vertex
+  simp [BinaryConnection.reverse, BinaryConnection.incidenceVertices, or_comm]
+
 inductive PortSemantics where
   | bidirectional
   | inputOnly
