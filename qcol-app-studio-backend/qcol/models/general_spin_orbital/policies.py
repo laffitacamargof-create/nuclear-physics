@@ -11,6 +11,7 @@ the controller; these policies only build model-specific scientific artifacts.
 """
 from __future__ import annotations
 
+from fractions import Fraction
 from math import comb
 from typing import Any, Mapping
 
@@ -139,8 +140,11 @@ def _visualization_observables(spin_instance, plugin):
                     if raw is not None:
                         break
             try:
-                value = float(raw)
-            except (TypeError, ValueError):
+                if isinstance(raw, str) and "/" in raw:
+                    value = float(Fraction(raw.strip()))
+                else:
+                    value = float(raw)
+            except (TypeError, ValueError, ZeroDivisionError):
                 return None
             if not np.isfinite(value):
                 return None
