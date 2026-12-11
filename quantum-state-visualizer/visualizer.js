@@ -60,7 +60,7 @@
     const base=state.baseData;if(!base)return;
     const rep=(base.state_representations||[]).find(item=>item.id===id);
     if(!rep)return;
-    state.data={...base,nodes:structuredClone(rep.nodes),couplings:[],basisLabel:rep.label,current_state_space:rep.id};
+    state.data={...base,nodes:structuredClone(rep.nodes),couplings:structuredClone(rep.couplings||[]),basisLabel:rep.label,current_state_space:rep.id,geometryCycles:structuredClone(rep.cycles||[])};
     state.selected=state.data.nodes[0]?.id??null;
     configureAxes(state.data,true);
     $("axisZLegend").textContent="Z · amplitud en "+rep.label;
@@ -92,7 +92,9 @@
     const zBasis=$("stateSpaceSelect").selectedOptions[0]?.textContent||state.data.current_state_space||state.data.default_state_space||"posición";
     const xLabel=$("axisXSelect").selectedOptions[0]?.textContent||state.axisX;
     const yLabel=$("axisYSelect").selectedOptions[0]?.textContent||state.axisY;
-    $("dataNotice").textContent="Z: coeficientes de la función de onda en la base de "+zBasis+" (altura seleccionable: amplitud, probabilidad o fase). X: "+xLabel+". Y: "+yLabel+". Los valores son expectativas calculadas en cada estado de esa base; los observables no declarados no se inventan.";
+    $("dataNotice").textContent=state.data.vertex_semantics==="independent_fermionic_field_modes"
+      ?"Vértices: modos independientes del campo fermiónico. Z: amplitud de modo √qᵢ; la fase y coherencia se conservan en la matriz de densidad de un cuerpo. X: "+xLabel+". Y: "+yLabel+". Aristas: acoplamientos del Hamiltoniano, no proximidad geométrica."
+      :"Z: coeficientes de la función de onda en la base de "+zBasis+" (altura seleccionable: amplitud, probabilidad o fase). X: "+xLabel+". Y: "+yLabel+". Los valores son expectativas calculadas en cada estado de esa base; los observables no declarados no se inventan.";
   }
   function drawAxes(w,h){
     const o={x:w*.17,y:h*.8},len=Math.min(w,h)*.22;
@@ -117,7 +119,7 @@
     $("basisCaption").textContent=d.basisLabel||"Base declarada por el modelo";
     const node=(d.nodes||[]).find(n=>n.id===state.selected);
     const nodeRows=node?[
-      ["Estado",node.label||node.id],["Autovalor de la base",fmt(node.basis_eigenvalue)],["Momento total p",fmt(node.momentum)],["Energía diagonal",fmt(node.energy)],["Amplitud |cᵢ|",fmt(complexMagnitude(node.amplitude))],["Probabilidad",fmt(complexMagnitude(node.amplitude)**2)],["Fase",fmt(complexPhase(node.amplitude,node.phase))],
+      ["Modo",node.label||node.id],["Índice del modo",fmt(node.mode_index??node.basis_index)],["Ocupación qᵢ",fmt(node.occupation_probability)],["Amplitud del modo √qᵢ",fmt(complexMagnitude(node.amplitude))],["Grupo de coherencia",fmt(node.superposition_group)],["Momento / contribución",fmt(node.momentum)],["Energía / contribución",fmt(node.energy)],["Fase",fmt(complexPhase(node.amplitude,node.phase))],
       ...Object.entries(node.observables||{}).map(([key,value])=>["Observable · "+key,fmt(value)])
     ]:[];
     $("nodeDetails").innerHTML=node?nodeRows.map(([k,v])=>'<div class="detail-line"><span>'+escapeHtml(k)+'</span><strong>'+escapeHtml(v)+'</strong></div>').join(""):'<span class="muted">Selecciona un vértice.</span>';
@@ -161,16 +163,34 @@
     if(Number.isFinite(qubits)&&(qubits<1||qubits>8))throw new Error("El motor visual admite de 1 a 8 qubits; recibido: "+qubits+".");
     if(Array.isArray(payload.nodes)&&payload.nodes.length>256)throw new Error("Un máximo de 256 configuraciones de base (8 qubits) puede representarse en una sesión.");
     state.sessionId=persist?saveSession(payload):stableId(payload);
-    if(!Array.isArray(payload.nodes)) {
+    const geometry=payload.fermionic_mode_geometry;
+    const defaultGeometry=(geometry?.representations||[]).find(item=>item.id===(geometry.default_representation||"mode"));
+    const displayPayload=geometry?.available&&defaultGeometry?{
+      ...payload,
+      nodes:defaultGeometry.nodes,
+      couplings:defaultGeometry.couplings||[],
+      state_representations:geometry.representations,
+      default_state_space:geometry.default_representation||"mode",
+      coordinate_spaces:geometry.coordinate_spaces,
+      state_observable_spaces:geometry.coordinate_spaces?.x||[],
+      basisLabel:defaultGeometry.label,
+      vertex_semantics:geometry.vertex_semantics,
+      z_semantics:geometry.z_semantics,
+      free_hamiltonian_verified:geometry.free_hamiltonian_verified
+    }:payload;
+    if(!Array.isArray(displayPayload.nodes)) {
       state.data=null;state.baseData=null;renderDetails();
       setStatus("Sesión almacenada · falta adaptador de magnitudes visuales",true);
       $("dataNotice").textContent="Se conservó el resultado completo de Python. No se generaron nodos porque el backend todavía no entregó una representación visual con estados, momento, energía y amplitudes.";
       $("emptyState").hidden=false;draw();refreshSessionList();return;
     }
     state.data=structuredClone(payload);state.baseData=structuredClone(payload);state.selected=payload.nodes[0]?.id??null;state.frame=0;configureStateSpaces(payload);configureAxes(payload);$("stateSelect").value=payload.stateKind==="temporal"?"temporal":payload.stateKind==="stationary"?"stationary":"ground";
-    if((payload.state_representations||[]).length)applyStateSpace(payload.default_state_space||"position");
+    if((displayPayload.state_representations||[]).length)applyStateSpace(displayPayload.default_state_space||"mode");
     $("presetSelect").value=payload.presetId||$("presetSelect").value;
-    renderDetails();setStatus("Sesión "+state.sessionId+" · "+payload.nodes.length+" estados · "+(Number.isFinite(qubits)?qubits+" qubits":"qubits no declarados"),true);draw();refreshSessionList();
+    renderDetails();
+    const vertexLabel=displayPayload.vertex_semantics==="independent_fermionic_field_modes"?"modos fermiónicos":"estados";
+    setStatus("Sesión "+state.sessionId+" · "+displayPayload.nodes.length+" "+vertexLabel+" · "+(Number.isFinite(qubits)?qubits+" modos":"modos no declarados"),true);
+    draw();refreshSessionList();
   }
   function setData(payload){applyPayload(payload,true);}
   function listSessions(){
