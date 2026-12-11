@@ -99,3 +99,14 @@ The total momentum assigned to a fixed-occupation basis configuration is the sum
 Model plugins may additionally expose artifact.visualization_observables as a mapping of observable id to an OpenFermion-compatible Hermitian operator, or to an object containing operator, label, and unit. The projection materializes the operator in the mapped register, checks its dimension and Hermiticity, and exports each basis state's diagonal matrix element as nodes[].observables[id]. These operators become selectable on either X or Y. They are coordinates ⟨i|O|i⟩ in the declared occupation basis, not eigenvalues unless that basis diagonalizes O.
 
 This keeps the visualizer independent of particle species. A neutrino, electron, proton, or another fermion model can expose its own operators and units without hardcoding particle-specific axes in the renderer.
+
+
+## Wavefunction representation selector (Z axis)
+
+The Z-axis selector chooses the basis in which the same optimized quantum state is expanded. The default is the computational configuration basis (the position representation when the model defines its modes as position modes). The backend also constructs momentum, energy, and any model-declared Hermitian observable eigenbases.
+
+For a selected basis operator O, the backend restricts O to the fixed-particle sector, verifies Hermiticity, diagonalizes it, and calculates coefficients cₐ = ⟨oₐ|ψ⟩. Z displays |cₐ|, |cₐ|², or arg(cₐ). These are coefficients of the same state in a different basis, not a new physical simulation.
+
+X and Y remain independently selectable observables. For each basis vector |oₐ⟩, the backend supplies the expectation values ⟨oₐ|A|oₐ⟩ and ⟨oₐ|B|oₐ⟩. Energy, momentum, and model-declared spin or other operators can therefore be chosen on either horizontal axis when defined. A missing operator is not fabricated. In a degenerate eigenspace, the numerical eigensolver chooses an orthonormal basis within that subspace; individual coefficients there depend on that convention, while total probability in the degenerate subspace is invariant.
+
+The current fermionic computational basis is an occupation/configuration basis. It is called a physical position representation only when the model's mode definitions actually represent position modes. For a true continuous-space wavefunction, the model must provide the corresponding discretized position operator/basis.
