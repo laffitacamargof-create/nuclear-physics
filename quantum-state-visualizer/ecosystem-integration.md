@@ -31,7 +31,7 @@ Add an iframe in the microfrontend markup where the visualizer should appear:
 
 ```html
 <iframe id="quantumStateVisualizerFrame"
-  src="YOUR_DEPLOYED_VISUALIZER_URL"
+  src="YOUR_DEPLOYED_VISUALIZER_URL?parentOrigin=URL_ENCODED_CONNECTOR_ORIGIN"
   title="Quantum State Visualizer"
   loading="lazy"
   style="width:100%;min-height:720px;border:0"></iframe>
@@ -46,7 +46,7 @@ window.QuantumAppVisualBridge.configure({
 window.QuantumAppVisualBridge.hookTransport();
 ```
 
-The visualizer iframe must allow messages from the HTML connector's origin. Configure its `allowedOrigin` to that exact origin; do not use wildcard origin in production.
+The visualizer iframe reads `parentOrigin` from its URL and uses it as the exact allowed sender origin. Set it to the HTML connector's origin, URL-encoded; do not use wildcard origin in production. The bridge sends to the iframe's own origin.
 
 ## Data integrity and multiple runs
 
