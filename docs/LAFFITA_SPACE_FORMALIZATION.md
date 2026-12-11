@@ -149,6 +149,21 @@ visualizador las respuestas que contienen nodos. Las operaciones permitidas
 son evolución, aplicación de operadores fermiónicos, cambio de base,
 reconfiguración, topología, geometría cuántica y comparación de invariantes.
 
+## Primera capa formal en Lean
+
+El proyecto `formalization/lean` contiene una primera formalización verificable:
+- `Laffita.Algebra`: amplitud compleja, no negatividad de la probabilidad,
+  expansión normalizada, desplazamientos nodales y leyes de identidad,
+  composición asociativa e inversa de la reconfiguración.
+- `Laffita.Hypergraph`: conjuntos de entradas/salidas independientes,
+  clasificación de los cuatro casos y demostración de que una misma entidad
+  puede pertenecer simultáneamente a entradas y salidas.
+
+La capa Lean no pretende todavía demostrar conservación de área/perímetro,
+invariancia de Fubini–Study ni teoremas espectrales. Esas afirmaciones siguen
+siendo objetivos de formalización; los tests numéricos no se presentan como
+pruebas matemáticas generales.
+
 ## Estado de implementación
 
 El motor operativo está implementado en esta rama: nodos con amplitudes complejas, grafos e hipergrafos, cadenas y ciclos, geometría planarity-aware, álgebra de reconfiguración, cambios de base, evolución estática y dependiente del tiempo, operadores fermiónicos, geometría cuántica, comparación de invariantes y endpoints HTTP integrados al puente de Quantum App. El visualizador inspecciona amplitud, probabilidad y fase; representa los dos tipos de grafo, hiperaristas, frames temporales y reconfiguraciones. La regresión CI del commit 05bec12e1ac95c999c5f5fbdc3b86264ad699d3e terminó correctamente: 105 pruebas pasaron y la comprobación de sintaxis JavaScript también pasó. La formalización de los teoremas en Lean queda como fase de verificación matemática posterior; no se ha afirmado que los resultados numéricos sean teoremas. No se han modificado los cambios de main.
