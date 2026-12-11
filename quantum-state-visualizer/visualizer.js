@@ -51,7 +51,7 @@
   }
   function drawAxes(w,h){
     const o={x:w*.17,y:h*.8},len=Math.min(w,h)*.22;
-    const axes=[{x:len,y:0,c:"#59a9ff",t:"X · p"},{x:0,y:-len,c:"#50d6a0",t:"Y · E"},{x:len*.5,y:-len*.55,c:"#f1bd62",t:"Z · |cᵢ|"}];
+    const axes=[{x:len,y:0,c:"#59a9ff",t:"X · p"},{x:0,y:-len,c:"#50d6a0",t:"Y · E"},{x:len*.5,y:-len*.55,c:"#f1bd62",t:"Z · "+($("viewSelect").value==="probability"?"|cᵢ|²":$("viewSelect").value==="phase"?"arg(cᵢ)":"|cᵢ|")}];
     axes.forEach(a=>{ctx.beginPath();ctx.moveTo(o.x,o.y);ctx.lineTo(o.x+a.x,o.y+a.y);ctx.strokeStyle=a.c;ctx.lineWidth=2;ctx.stroke();ctx.fillStyle=a.c;ctx.font="12px system-ui";ctx.fillText(a.t,o.x+a.x+5,o.y+a.y-5);});
   }
   function amplitude(n){const a=Number(n.amplitude)||0;if($("viewSelect").value==="probability")return a*a;if($("viewSelect").value==="phase")return Number(n.phase)||0;return a;}
@@ -77,7 +77,7 @@
   function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
   function setData(payload){
     if(!payload||!Array.isArray(payload.nodes))throw new Error("Payload inválido: se requiere nodes[].");
-    state.data=structuredClone(payload);state.baseData=structuredClone(payload);state.selected=payload.nodes[0]?.id??null;state.frame=0;
+    state.data=structuredClone(payload);state.baseData=structuredClone(payload);state.selected=payload.nodes[0]?.id??null;state.frame=0;$("stateSelect").value=payload.stateKind==="temporal"?"temporal":payload.stateKind==="stationary"?"stationary":"ground";
     $("presetSelect").value=payload.presetId||$("presetSelect").value;
     renderDetails();setStatus("Resultado recibido · "+payload.nodes.length+" estados",true);draw();
   }
