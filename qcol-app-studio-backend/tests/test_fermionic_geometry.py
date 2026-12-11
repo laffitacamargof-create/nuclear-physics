@@ -270,7 +270,9 @@ class FermionicModeGeometryTests(unittest.TestCase):
         self.assertEqual(rep["geometric_invariants"]["cycle_count"], 1)
         self.assertEqual(len(rep["cycles"][0]["vertices"]), 3)
         self.assertGreater(rep["cycles"][0]["reference_perimeter"], 0.0)
-        self.assertGreater(rep["cycles"][0]["reference_area_vector_norm"], 0.0)
+        # The selected reference coordinates are collinear in this fixture;
+        # a valid graph cycle does not imply a nonzero Euclidean area.
+        self.assertAlmostEqual(rep["cycles"][0]["reference_area_vector_norm"], 0.0, places=10)
 
 
 if __name__ == "__main__":
