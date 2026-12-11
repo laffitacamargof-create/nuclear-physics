@@ -6,7 +6,7 @@ Standalone HTML/CSS/JS visualization module for Quantum App Nuclear Physics.
 
 Serve this directory from the same trusted origin as the host app where possible. Embed `index.html` in an iframe. The visualizer exposes `window.QuantumStateVisualizer` inside its own document and accepts data from the parent through `postMessage`.
 
-Parent example:
+Parent example when embedding index.html directly:
 
 ```js
 const frame = document.querySelector("#quantum-state-visualizer");
@@ -31,7 +31,7 @@ frame.contentWindow.postMessage({
 }, window.location.origin);
 ```
 
-The values in this example are illustrative except for the preset reference energy. The host must send actual measured/optimized results. The visualizer never claims to run VQE.
+When embedding connector.html as the iframe URL instead, the parent can call `connectorFrame.contentWindow.QuantumAppVisualizer.send(result)` after the connector iframe has loaded.\n\nThe values in this example are illustrative except for the preset reference energy. The host must send actual measured/optimized results. The visualizer never claims to run VQE.
 
 ## Payload contract
 
