@@ -1,6 +1,7 @@
 import unittest
 import numpy as np
 
+from qcol.laffita_quantum_geometry import fubini_study_distance
 from qcol.laffita_basis import (
     exterior_power_matrix,
     fock_basis_transform,
@@ -54,6 +55,17 @@ class LaffitaBasisTransformationTests(unittest.TestCase):
         O = np.diag([1, 2]).astype(complex)
         transformed = transform_one_body_operator_basis(O, U)
         self.assertTrue(np.allclose(transformed, np.diag([2, 1])))
+
+    def test_fubini_study_distance_is_invariant_under_common_basis_change(self):
+        U = np.asarray([[0, 1], [1, 0]], dtype=complex)
+        psi = np.asarray([0, 1, 0, 0], dtype=complex)
+        phi = np.asarray([0, 0, 1, 0], dtype=complex)
+        psi_new = transform_fock_state_basis(psi, U, 2)
+        phi_new = transform_fock_state_basis(phi, U, 2)
+        self.assertAlmostEqual(
+            fubini_study_distance(psi, phi),
+            fubini_study_distance(psi_new, phi_new),
+        )
 
     def test_non_unitary_transform_is_rejected(self):
         with self.assertRaises(ValueError):
