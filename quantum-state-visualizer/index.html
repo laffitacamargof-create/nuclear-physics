@@ -106,6 +106,27 @@
           <div id="couplingList" class="coupling-list"><span class="muted">Sin matriz recibida.</span></div>
         </section>
         <section class="panel">
+          <div class="panel-heading compact"><div><h2>Operadores fermiónicos</h2><p>Reconfigurar el estado y reconstruir la geometría</p></div></div>
+          <label>Operación
+            <select id="operatorTypeSelect">
+              <option value="create">Crear · aᵢ†</option>
+              <option value="annihilate">Aniquilar · aᵢ</option>
+              <option value="transfer">Transferir · aⱼ†aᵢ</option>
+              <option value="pair_create">Crear par · aᵢ†aⱼ†</option>
+              <option value="pair_annihilate">Aniquilar par · aⱼaᵢ</option>
+            </select>
+          </label>
+          <div class="operator-mode-grid">
+            <label>Modo i<select id="operatorModeI"></select></label>
+            <label id="operatorModeJLabel">Modo j<select id="operatorModeJ"></select></label>
+          </div>
+          <div class="operator-actions">
+            <button id="applyOperatorButton" type="button" disabled>Aplicar operador</button>
+            <button id="resetOperatorButton" type="button" disabled>Restaurar estado VQE</button>
+          </div>
+          <div id="operatorStatus" class="muted">Selecciona una ejecución para habilitar los operadores.</div>
+        </section>
+        <section class="panel">
           <div class="panel-heading compact"><div><h2>Geometría del retículo</h2><p>Ciclos reales del grafo de acoplamientos</p></div></div>
           <div id="geometryDetails" class="geometry-details"><span class="muted">No hay ciclos cerrados declarados.</span></div>
         </section>
