@@ -21,11 +21,11 @@ def _complex_value(value: Any) -> complex:
     raise ValueError("Complex entries must be numbers, [real, imag], or {real, imag}.")
 
 
-def _complex_array(value: Any, *, name: str) -> np.ndarray:
+def _complex_array(value: Any, *, name: str, matrix: bool = False) -> np.ndarray:
     try:
         if not isinstance(value, list):
             raise ValueError(f"{name} must be a JSON array.")
-        if value and isinstance(value[0], list) and value[0] and isinstance(value[0][0], (list, tuple, dict)):
+        if matrix:
             return np.asarray([[_complex_value(item) for item in row] for row in value], dtype=np.complex128)
         return np.asarray([_complex_value(item) for item in value], dtype=np.complex128)
     except (TypeError, ValueError, OverflowError) as exc:
@@ -64,7 +64,7 @@ def evolve(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
             common["observable_matrices"] = {
                 key: {
                     **{k: v for k, v in spec.items() if k != "matrix"},
-                    "matrix": _complex_array(spec["matrix"], name=f"observable_matrices.{key}.matrix"),
+                    "matrix": _complex_array(spec["matrix"], name=f"observable_matrices.{key}.matrix", matrix=True),
                 }
                 for key, spec in observable_matrices.items()
             }
@@ -72,7 +72,7 @@ def evolve(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
         samples = payload.get("hamiltonian_samples")
         if samples:
             parsed = sorted(
-                [(float(item["time"]), _complex_array(item["matrix"], name="hamiltonian_samples.matrix"))
+                [(float(item["time"]), _complex_array(item["matrix"], name="hamiltonian_samples.matrix", matrix=True))
                  for item in samples],
                 key=lambda item: item[0],
             )
@@ -98,7 +98,7 @@ def evolve(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
             )
             method = "midpoint_exponential_with_linear_H_interpolation"
         else:
-            hamiltonian = _complex_array(payload["hamiltonian"], name="hamiltonian")
+            hamiltonian = _complex_array(payload["hamiltonian"], name="hamiltonian", matrix=True)
             frames = evolve_laffita_fermionic_state(
                 initial, hamiltonian, n_modes, times, **common
             )
