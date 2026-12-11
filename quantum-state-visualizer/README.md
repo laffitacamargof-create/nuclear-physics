@@ -140,3 +140,18 @@ Fock configurations remain available as an internal diagnostic (fock_configurati
 The operator panel submits ordered transformations to POST /runs/{run_id}/visualization/operator through the existing pyq connector transport. Supported actions are single-mode creation and annihilation, mode transfer \(a_j^\dagger a_i\), reversed order \(a_i a_j^\dagger\), pair creation \(a_i^\dagger a_j^\dagger\), and pair annihilation \(a_j a_i\).
 
 Every ladder step applies the canonical sign \((-1)^{\#\text{ occupied modes below }i}\). Pauli-forbidden actions produce a clear zero-state error. Each nonzero operator result is normalized before the next requested operator; the product of the squared action norms is reported as the cumulative success probability. The geometry is rebuilt from the transformed state, not moved by hand. The operator sequence can be reset to the original optimized VQE state.
+
+
+## Primary representation: fermionic occupation lattice
+
+The primary vertices are complete Fock configurations \(|\mathbf n\rangle\), with \(n_i\in\{0,1\}\), not individual particles and not one-body mode occupations. For the optimized state
+\[
+|\Psi\rangle=\sum_{\mathbf n} C_{\mathbf n}|\mathbf n\rangle,
+\]
+each vertex carries the complex coefficient \(C_{\mathbf n}\), its plotted height is \(Z_{\mathbf n}=|C_{\mathbf n}|\), and its probability is \(P_{\mathbf n}=|C_{\mathbf n}|^2\). The phase \(\arg C_{\mathbf n}\) is retained in the complex amplitude and shown in the vertex details. The sum of probabilities is checked against state normalization.
+
+The graph includes all configurations in particle-number sectors supported by the state, including zero-amplitude configurations. An edge exists only when the mapped Hamiltonian has a nonzero matrix element between its endpoint configurations. The edge stores the complex matrix element, including its phase; it is not created by spatial proximity. Creation, annihilation, pair operations, and transfers act on the state with canonical anticommutation signs and rebuild the Fock graph from the transformed state.
+
+The X and Y selectors use declared physical observables. Their values at a Fock vertex are diagonal matrix elements in that configuration. These two coordinate values define an embedding; if the corresponding operators do not commute, the pair must not be interpreted as a joint measurement or joint probability distribution. The vacuum is the unique zero-particle Fock configuration; its amplitude is one for the vacuum state. The separate mode-level one-body density graph remains available as a diagnostic layer and must not be confused with the configuration-amplitude lattice.
+
+The Euclidean perimeter and area of a polygon in this embedding are geometric descriptors, not universal fermionic invariants. The invariant checks are kept separate: state norm, particle-number-sector weights and expectation, and energy expectation where the Hamiltonian is available. A basis change must transform the state and operators together; it preserves the physical quantities implied by the unitary transformation, but need not preserve the graph's visual connectivity or its Euclidean polygon measures.
