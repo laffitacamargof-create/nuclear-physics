@@ -7,11 +7,17 @@
   let frame = null;
   let targetOrigin = null;
   let lastRunId = null;
+  let lastPack = null;
 
   function configure(options = {}) {
     if (options.frame) frame = typeof options.frame === "string" ? document.querySelector(options.frame) : options.frame;
     if (options.origin) targetOrigin = String(options.origin);
     if (!targetOrigin && frame?.src) targetOrigin = new URL(frame.src, location.href).origin;
+    if (frame && !frame.__qsvLoadHook) {
+      frame.addEventListener("load", () => { if (lastPack) transfer(lastPack); });
+      frame.__qsvLoadHook = true;
+    }
+    if (lastPack && frame?.contentWindow) transfer(lastPack);
     return { frameReady: Boolean(frame?.contentWindow), targetOrigin };
   }
 
@@ -45,8 +51,8 @@
     const wrapped = async function(method, path, body, ctx) {
       const result = await original.apply(this, arguments);
       if (String(method).toUpperCase() === "POST" && path === "/runs") {
+        lastPack = result;
         window.dispatchEvent(new CustomEvent("qsv:python-run-completed", { detail: result }));
-        if (frame?.contentWindow) transfer(result);
       }
       return result;
     };
