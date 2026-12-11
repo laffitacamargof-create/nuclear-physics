@@ -29,6 +29,10 @@ class TestLaffitaSpace(unittest.TestCase):
         self.assertEqual(node.position3d, (2.0, 3.0, 1.0))
         self.assertAlmostEqual(node.probability, 1.0)
         self.assertAlmostEqual(node.phase, 1.57079632679, places=8)
+        serialized = LaffitaSpace((node,)).to_dict()["nodes"][0]
+        self.assertEqual(serialized["R"][2], {"real": 0.0, "imag": 1.0})
+        self.assertEqual(serialized["R_components"]["A"]["imag"], 1.0)
+        self.assertAlmostEqual(serialized["probability"], 1.0)
 
     def test_edges_are_explicit_not_proximity_inferred(self):
         space = LaffitaSpace(
