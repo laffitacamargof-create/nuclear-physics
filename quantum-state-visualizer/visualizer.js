@@ -92,8 +92,12 @@
     const zBasis=$("stateSpaceSelect").selectedOptions[0]?.textContent||state.data.current_state_space||state.data.default_state_space||"posición";
     const xLabel=$("axisXSelect").selectedOptions[0]?.textContent||state.axisX;
     const yLabel=$("axisYSelect").selectedOptions[0]?.textContent||state.axisY;
+    const basisId=state.data.current_state_space||state.data.default_state_space||"occupation";
+    const vertexDescription=basisId==="occupation"
+      ?"Vértices: configuraciones completas de Fock |n⟩, con nᵢ∈{0,1}."
+      :"Vértices: estados propios de la base "+zBasis+".";
     $("dataNotice").textContent=state.data.vertex_semantics==="complete_fermionic_fock_configurations"
-      ?"Vértices: configuraciones completas de Fock |n⟩ con nᵢ∈{0,1}. Z = |Cₙ|, magnitud de la amplitud compleja; Pₙ = |Cₙ|². La fase se conserva en Cₙ. X: "+xLabel+". Y: "+yLabel+". Aristas: elementos no nulos del Hamiltoniano entre configuraciones. "+(state.data.geometryWarning||"")
+      ?vertexDescription+" Z = |C|, magnitud de la amplitud compleja en esta base; P = |C|². La fase se conserva en C. X: "+xLabel+". Y: "+yLabel+". Aristas: elementos no nulos del Hamiltoniano transformado entre los estados de esta base. "+(state.data.geometryWarning||"")
       :"Z: amplitud de probabilidad. X: "+xLabel+". Y: "+yLabel+". No se inventan observables ni distribuciones conjuntas.";
   }
   function drawAxes(w,h){
