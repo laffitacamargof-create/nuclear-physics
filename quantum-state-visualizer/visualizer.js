@@ -107,7 +107,7 @@
   }
   function complexMagnitude(value){const z=complexParts(value);return Math.hypot(z.real,z.imag);}
   function complexPhase(value,fallback){const z=complexParts(value);return (z.real!==0||z.imag!==0)?Math.atan2(z.imag,z.real):(Number(fallback)||0);}
-  function amplitude(n){const a=complexMagnitude(n.amplitude);if($("viewSelect").value==="probability")return a*a;if($("viewSelect").value==="phase")return complexPhase(n.amplitude,n.phase);return a;}
+  function amplitude(n){const a=complexMagnitude(n.amplitude);if($("viewSelect").value==="probability")return a*a;if($("viewSelect").value==="phase")return Number.isFinite(n.relative_phase)?n.relative_phase:0;return a;}
   function renderDetails(){
     const d=state.data;if(!d)return;
     $("totalEnergy").textContent=Number.isFinite(d.energy)?Number(d.energy).toPrecision(7):"—";
@@ -119,7 +119,7 @@
     $("basisCaption").textContent=d.basisLabel||"Base declarada por el modelo";
     const node=(d.nodes||[]).find(n=>n.id===state.selected);
     const nodeRows=node?[
-      ["Modo",node.label||node.id],["Índice del modo",fmt(node.mode_index??node.basis_index)],["Ocupación qᵢ",fmt(node.occupation_probability)],["Amplitud del modo √qᵢ",fmt(complexMagnitude(node.amplitude))],["Grupo de coherencia",fmt(node.superposition_group)],["Momento / contribución",fmt(node.momentum)],["Energía / contribución",fmt(node.energy)],["Fase",fmt(complexPhase(node.amplitude,node.phase))],
+      ["Modo",node.label||node.id],["Índice del modo",fmt(node.mode_index??node.basis_index)],["Ocupación qᵢ",fmt(node.occupation_probability)],["Amplitud del modo √qᵢ",fmt(complexMagnitude(node.amplitude))],["Grupo de coherencia",fmt(node.superposition_group)],["Momento / contribución",fmt(node.momentum)],["Energía / contribución",fmt(node.energy)],["Fase relativa",fmt(node.relative_phase)],
       ...Object.entries(node.observables||{}).map(([key,value])=>["Observable · "+key,fmt(value)])
     ]:[];
     $("nodeDetails").innerHTML=node?nodeRows.map(([k,v])=>'<div class="detail-line"><span>'+escapeHtml(k)+'</span><strong>'+escapeHtml(v)+'</strong></div>').join(""):'<span class="muted">Selecciona un vértice.</span>';
@@ -135,7 +135,19 @@
       return '<div class="coupling-line"><span>'+escapeHtml(c.source+' ↔ '+c.target)+'<br><small>ΔR = ('+vector.map(v=>Number(v).toPrecision(3)).join(', ')+')</small></span><strong>'+escapeHtml(c.label||fmt(c.value))+'</strong></div>';
     }).join(""):'<span class="muted">No se recibieron acoplamientos.</span>';
     const cycles=d.geometryCycles||[];
-    $("geometryDetails").innerHTML=cycles.length?cycles.map((cycle,i)=>'<div class="geometry-cycle"><strong>Ciclo '+(i+1)+' · '+escapeHtml((cycle.vertices||[]).join(" → "))+'</strong><span>Perímetro: '+fmt(cycle.perimeter)+'</span><span>Área vectorial: '+fmt(cycle.area_vector_norm)+'</span></div>').join(""):'<span class="muted">No hay ciclos cerrados en el grafo de acoplamientos. No se calcula área ni perímetro de un polígono inexistente.</span>';
+    $("geometryDetails").innerHTML=cycles.length?cycles.map((cycle,i)=>{
+      const points=(cycle.vertices||[]).map(index=>allNodes.find((n,k)=>Number(n.basis_index??k)===Number(index))).filter(Boolean);
+      if(points.length<3)return "";
+      const coords=points.map(n=>[axisValue(n,allNodes.indexOf(n),state.axisX),axisValue(n,allNodes.indexOf(n),state.axisY),amplitude(n)]);
+      let perimeter=0,area=[0,0,0];
+      for(let k=0;k<coords.length;k++){
+        const a=coords[k],b=coords[(k+1)%coords.length];
+        perimeter+=Math.hypot(b[0]-a[0],b[1]-a[1],b[2]-a[2]);
+        area[0]+=a[1]*b[2]-a[2]*b[1];area[1]+=a[2]*b[0]-a[0]*b[2];area[2]+=a[0]*b[1]-a[1]*b[0];
+      }
+      const areaNorm=.5*Math.hypot(...area);
+      return '<div class="geometry-cycle"><strong>Ciclo '+(i+1)+' · '+escapeHtml((cycle.vertices||[]).join(" → "))+'</strong><span>Perímetro (X,Y,Z actuales): '+fmt(perimeter)+'</span><span>Área vectorial: '+fmt(areaNorm)+'</span></div>';
+    }).join(""):'<span class="muted">No hay ciclos cerrados en el grafo de acoplamientos. No se calcula área ni perímetro de un polígono inexistente.</span>';
     const levels=state.baseData?.stationaryStates||[];
     $("levelsList").innerHTML=levels.length?levels.map((level,i)=>'<button class="level-button" type="button" data-level="'+i+'" aria-pressed="'+(d.stateKind==="stationary"&&d.stationaryId===level.id)+'"><span>'+(escapeHtml(level.label||level.id||("Estado propio "+(i+1))))+'</span><strong>'+escapeHtml(fmt(level.energy??level.eigenenergy))+'</strong></button>').join(""):'<span class="muted">El backend aún no ha enviado el espectro.</span>';
     $("emptyState").hidden=Boolean(d.nodes?.length);
