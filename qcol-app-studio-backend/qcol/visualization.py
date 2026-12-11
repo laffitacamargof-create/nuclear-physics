@@ -628,6 +628,12 @@ def build_operator_visualization_payload(record: Any, operations: list[Mapping[s
         "particle_number_before": particle_number_before,
         "particle_number_after": geometry["particle_number_expectation"],
         "particle_number_change": geometry["particle_number_expectation"] - particle_number_before,
+        "fermion_parity_before": base["fock_occupation_lattice"]["physical_invariants"]["fermion_parity_expectation"],
+        "fermion_parity_after": occupation_lattice["physical_invariants"]["fermion_parity_expectation"],
+        "fermion_parity_change": (
+            occupation_lattice["physical_invariants"]["fermion_parity_expectation"]
+            - base["fock_occupation_lattice"]["physical_invariants"]["fermion_parity_expectation"]
+        ),
         "operators_applied": len(applied_sequence),
         "normalization": "Each nonzero operator result is normalized before the next operator.",
     }
