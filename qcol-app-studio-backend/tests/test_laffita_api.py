@@ -120,6 +120,7 @@ class LaffitaApiTests(unittest.TestCase):
             "y_observable": "y",
         })
         self.assertEqual(result["schema_version"], "laffita-basis-transform/1.0")
+        self.assertEqual(result["space"]["metadata"]["basis_id"], result["basis_id"])
         self.assertAlmostEqual(result["physical_invariants"]["state_norm"], 1.0)
         self.assertEqual(len(result["space"]["nodes"]), 2)
 
