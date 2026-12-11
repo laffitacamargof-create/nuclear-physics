@@ -139,8 +139,8 @@ entre muestras; el método y sus límites quedan declarados en la respuesta.
 El puente de visualización expone `QuantumAppVisualBridge.requestLaffita(operation, payload)`.
 Invoca el motor mediante el transporte Python existente y transfiere al
 visualizador las respuestas que contienen nodos. Las operaciones permitidas
-son evolución, cambio de base, reconfiguración, topología, geometría cuántica
-y comparación de invariantes.
+son evolución, aplicación de operadores fermiónicos, cambio de base,
+reconfiguración, topología, geometría cuántica y comparación de invariantes.
 
 ## Estado de implementación
 
