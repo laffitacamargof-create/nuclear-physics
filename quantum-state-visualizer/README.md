@@ -38,8 +38,8 @@ When embedding connector.html as the iframe URL instead, the parent can call `co
 - `nodes[].id`, `label`: stable basis-state identity.
 - `nodes[].momentum`: X coordinate, only when the selected basis makes this value well-defined or the host has computed a declared per-node projection.
 - `nodes[].energy`: Y coordinate, such as a diagonal Hamiltonian element in the declared basis. It is not automatically the total energy.
-- `nodes[].amplitude`: nonnegative magnitude |cᵢ| for Z.
-- `nodes[].phase`: optional phase in radians.
+- `nodes[].amplitude`: real magnitude or complex value `{real, imag}`; Z uses the magnitude.
+- `nodes[].phase`: optional phase in radians; for complex amplitudes it is derived from the real/imaginary components.
 - `couplings[]`: off-diagonal Hamiltonian matrix elements. Edges are created from these values, never from geometric proximity.
 - `energy`: total expectation/optimized energy reported by the backend.
 - `frames[]`: optional time-dependent node/coupling snapshots with `time` and `nodes`; used for temporal playback.
@@ -53,7 +53,7 @@ The selector includes the currently implemented bounded Jordan–Wigner ground-s
 - `two_modes_one_particle`
 - `four_modes_two_particles`
 
-Selecting a preset configures the model context. Actual state geometry appears when the host sends a compatible VQE result. Temporal evolution and arbitrary Hamiltonian catalogs are prepared as extension points, not represented as implemented backend capabilities.
+Selecting a preset configures the model context. The Python projection in `qcol.visualization` reconstructs the ideal Cirq state of the optimized JW ansatz and derives diagonal energies and off-diagonal couplings from the mapped Hamiltonian. The exact classical reference vector is not labelled as the VQE state. Momentum remains absent until supplied by the physical model. Temporal evolution and QAE are extension points, not implemented backend capabilities.
 
 ## Security
 
@@ -70,3 +70,8 @@ Complex amplitudes serialized as `{real, imag}` are rendered by magnitude and ph
 ## Session preservation
 
 Each backend `run_id` is stored as a separate browser session. Identical replayed snapshots are ignored; changed snapshots for the same run are appended as revisions. Loading a session does not append another revision. The prototype currently uses localStorage, so very long frame histories should migrate to IndexedDB before production. No old run is automatically evicted or replaced.
+
+
+## Embedded Quantum App connector
+
+The Python connector must add `visualization: _visualization(rec)` to its `_pack()` result and pin the backend commit documented in [python-connector-patch.py](./python-connector-patch.py). The HTML connector loads `visualizer-bridge.js` after `transport.js`. The bridge wraps the existing `pyq` call and transfers the already-completed result; it never submits another physical run. See [ecosystem-integration.md](./ecosystem-integration.md) for the exact host changes and origin configuration.
