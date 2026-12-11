@@ -113,6 +113,8 @@ def test_declared_mode_momenta_are_summed_only_from_explicit_metadata():
     }
     values = _declared_mode_momenta(metadata, 3)
     assert values == (-1.5, 0.25, 2.0)
+    shuffled = {"mode_labels": list(reversed(metadata["mode_labels"]))}
+    assert _declared_mode_momenta(shuffled, 3) == values
     assert np.isclose(_occupation_momentum((0, 2), values), 0.5)
 
 
