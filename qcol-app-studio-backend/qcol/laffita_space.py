@@ -260,7 +260,7 @@ class LaffitaSpace:
             } for n in self.nodes],
             "couplings": [{
                 "source": e.source, "target": e.target,
-                "weight": [e.weight.real, e.weight.imag],
+                "weight": {"real": e.weight.real, "imag": e.weight.imag},
                 "magnitude": e.magnitude, "phase": e.phase,
                 "directed": e.directed, "label": e.label,
                 "displacement": [
