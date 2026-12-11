@@ -216,7 +216,9 @@
       ]:[0,0,0];
       const weight=complexParts(c.value??c.weight),phase=Math.atan2(weight.imag,weight.real);
       const complexLabel=fmt(weight.real)+(weight.imag>=0?" + ":" − ")+fmt(Math.abs(weight.imag))+"i";
-      return '<div class="coupling-line"><span>'+escapeHtml(c.source+' ↔ '+c.target)+'<br><small>ΔR visual = ('+vector.map(v=>Number(v).toPrecision(3)).join(', ')+')</small><br><small>φ(w) = '+escapeHtml(fmt(phase))+' rad</small></span><strong>'+escapeHtml(complexLabel)+'<br><small>|w| = '+escapeHtml(fmt(c.magnitude??Math.hypot(weight.real,weight.imag)))+'</small></strong></div>';
+      const ampA=complexParts(a?.amplitude),ampB=complexParts(b?.amplitude);
+      const deltaA={real:ampB.real-ampA.real,imag:ampB.imag-ampA.imag};
+      return '<div class="coupling-line"><span>'+escapeHtml(c.source+' ↔ '+c.target)+'<br><small>ΔR visual = ('+vector.map(v=>Number(v).toPrecision(3)).join(', ')+')</small><br><small>ΔA exact = '+escapeHtml(formatComplex(deltaA))+'</small><br><small>φ(w) = '+escapeHtml(fmt(phase))+' rad</small></span><strong>'+escapeHtml(complexLabel)+'<br><small>|w| = '+escapeHtml(fmt(c.magnitude??Math.hypot(weight.real,weight.imag)))+'</small></strong></div>';
     }).join("");
     const hyperMarkup=hyperedges.map(edge=>{
       const semantics=edge.port_semantics||"bidirectional";
