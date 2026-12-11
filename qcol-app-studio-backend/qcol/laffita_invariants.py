@@ -23,6 +23,34 @@ def _number(value: Any) -> float | None:
     return result if math.isfinite(result) else None
 
 
+
+def collect_from_sources(
+    snapshots: Sequence[Mapping[str, Any]], section: str,
+    keys: Sequence[str], atol: float, rtol: float
+) -> dict[str, Any]:
+    report = {}
+    for key in keys:
+        values = [
+            _number(snapshot.get(section, {}).get(key))
+            if isinstance(snapshot.get(section, {}), Mapping) else None
+            for snapshot in snapshots
+        ]
+        complete_values = [value for value in values if value is not None]
+        complete = len(complete_values) == len(snapshots)
+        report[key] = {
+            "values": complete_values,
+            "status": (
+                "invariant" if complete and _close(complete_values, atol, rtol)
+                else "variant" if complete
+                else "insufficient_data"
+            ),
+            "max_abs_deviation": (
+                max(abs(value - complete_values[0]) for value in complete_values)
+                if complete and complete_values else None
+            ),
+        }
+    return report
+
 def compare_laffita_snapshots(
     snapshots: Sequence[Mapping[str, Any]], *, atol: float = 1e-9, rtol: float = 1e-7
 ) -> dict[str, Any]:
@@ -66,7 +94,14 @@ def compare_laffita_snapshots(
         return report
 
     physical = collect("physical_invariants", physical_keys)
-    topology = collect("topology_invariants", topology_keys)
+    topology_snapshots = []
+    for snapshot in snapshots:
+        top = snapshot.get("topology_invariants")
+        if not isinstance(top, Mapping):
+            geometry = snapshot.get("geometric_invariants", {})
+            top = geometry.get("topology", {}) if isinstance(geometry, Mapping) else {}
+        topology_snapshots.append({"topology_invariants": top})
+    topology = collect_from_sources(topology_snapshots, "topology_invariants", topology_keys, atol, rtol)
 
     area_values, perimeter_values = [], []
     for snapshot in snapshots:
