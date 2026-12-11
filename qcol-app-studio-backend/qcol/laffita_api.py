@@ -3,6 +3,8 @@ from __future__ import annotations
 
 from typing import Any
 
+import hashlib
+
 import numpy as np
 from fastapi import APIRouter, Body, HTTPException
 
@@ -359,6 +361,9 @@ def change_basis(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
             for key, spec in raw_observables.items()
         }
         x_name, y_name = str(payload["x_observable"]), str(payload["y_observable"])
+        basis_id = str(payload.get("basis_id") or (
+            basis_kind + ":" + hashlib.sha256(U.tobytes()).hexdigest()[:16]
+        ))
         space, diagnostics = build_laffita_fermionic_snapshot(
             transformed_state,
             transformed_hamiltonian,
@@ -367,6 +372,7 @@ def change_basis(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
             y_observable=y_name,
             observable_matrices=transformed_observables,
             units=payload.get("units"),
+            basis_id=basis_id,
         )
         serialized_space = space.to_dict()
         return {
@@ -376,6 +382,7 @@ def change_basis(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
             "vertex_semantics": "complete_fermionic_fock_configurations",
             "basis_convention": "c_new=U†c_old; O_new=U†OU",
             "basis_kind": basis_kind,
+            "basis_id": basis_id,
             "basis_matrix": [
                 [{"real": float(value.real), "imag": float(value.imag)} for value in row]
                 for row in U
