@@ -74,7 +74,7 @@ class TestLaffitaSpace(unittest.TestCase):
 
     def test_complex_geometry_serialization_is_json_safe(self):
         space = LaffitaSpace(
-            (LaffitaNode("a", 0, 0, 1), LaffitaNode("b", 1, 0, 1j)),
+            (LaffitaNode("a", 0, 0, 1), LaffitaNode("b", 1, 0, 0, 1)),
             (LaffitaCoupling("a", "b", 1, 1),),
         )
         encoded = json.dumps(space.to_dict())
