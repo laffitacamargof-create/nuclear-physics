@@ -1,7 +1,8 @@
-"""Mode-level geometric projection for a free fermionic field.
+"""Geometric projections for fermionic Fock configurations and field modes.
 
-The geometric vertices are independent field modes, never Fock configurations.
-Fock amplitudes are used internally to compute the one-body density matrix.
+The primary visualization is the Fock occupation lattice whose vertices carry
+complete complex configuration amplitudes. A separate mode-level projection
+provides one-body density and coherence diagnostics.
 """
 from __future__ import annotations
 
@@ -283,7 +284,7 @@ def build_fermionic_occupation_lattice(
         amplitude = complex(psi[basis_index])
         nodes.append({
             "id": bitstring,
-            "basis_index": position,
+            "vertex_index": position,
             "label": "|" + bitstring + "⟩",
             "bitstring": bitstring,
             "occupation": list(occupied),
