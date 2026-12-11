@@ -2,7 +2,8 @@
   "use strict";
   const $ = (id) => document.getElementById(id);
   const canvas = $("stateCanvas"), ctx = canvas.getContext("2d");
-  const state = { data:null, baseData:null, selected:null, sessionId:null, yaw:-0.65, pitch:0.42, zoom:1, drag:null, frame:0, playing:false, timer:null, allowedOrigin:location.origin };
+  const parentOrigin=new URLSearchParams(location.search).get("parentOrigin");
+  const state = { data:null, baseData:null, selected:null, sessionId:null, yaw:-0.65, pitch:0.42, zoom:1, drag:null, frame:0, playing:false, timer:null, allowedOrigin:parentOrigin||location.origin };
   const catalog = {
     jw_ground_state: {
       label:"Fermiones · General spin-orbital · Jordan–Wigner",
