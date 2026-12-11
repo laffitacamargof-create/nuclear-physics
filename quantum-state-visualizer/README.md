@@ -74,7 +74,7 @@ Each backend `run_id` is stored as a separate browser session and appears in the
 
 ## Embedded Quantum App connector
 
-The Python connector must add `visualization: _visualization(rec)` to its `_pack()` result and pin the backend commit documented in [python-connector-patch.py](./python-connector-patch.py). The HTML connector loads `visualizer-bridge.js` after `transport.js`. The bridge wraps the existing `pyq` call and transfers the already-completed result; it never submits another physical run. See [ecosystem-integration.md](./ecosystem-integration.md) for the exact host changes and origin configuration.
+The existing ecosystem connectors remain in place. The backend exposes a `visualization_url` in `POST /runs`; after completion, the connector can retrieve the physical projection from `GET /runs/{run_id}/visualization`. The optional iframe bridge is only needed when the host renders the visualizer in a separate iframe. See [ecosystem-integration.md](./ecosystem-integration.md) for the API contract and optional iframe setup.
 
 
 ## Observable spaces and axes (schema qsv-physics/1.1)
