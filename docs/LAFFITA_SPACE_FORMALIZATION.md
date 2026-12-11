@@ -113,7 +113,9 @@ c' = U†c y O' = U†OU. En el espacio fermiónico, la transformación inducida
 construye cada potencia exterior mediante determinantes de menores, conserva
 los sectores de número de partículas y verifica la unitariedad/norma. La API
 POST /laffita/change-basis devuelve el estado, los operadores y la nueva
-proyección de Laffita. El cambio de base no se confunde con una reconfiguración
+proyección de Laffita; además contrasta la covariancia de la matriz de
+correlación de un cuerpo, el espectro de ocupaciones naturales, la energía
+esperada y el espectro del Hamiltoniano. El cambio de base no se confunde con una reconfiguración
 que mantenga fijos los identificadores de la base.
 
 ## Dinámica
