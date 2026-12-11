@@ -148,8 +148,8 @@ def test_model_declared_hermitian_observable_is_exposed_as_basis_coordinate():
 class TestWavefunctionBasisRepresentations(unittest.TestCase):
     def test_general_fermion_mode_metadata_builds_momentum_position_and_spin_operators(self):
         modes = (
-            SimpleNamespace(index=0, projection="+1/2", metadata={"momentum": -1.0, "position": 0.0}),
-            SimpleNamespace(index=1, projection="-1/2", metadata={"momentum": 1.0, "position": 1.0}),
+            SimpleNamespace(index=0, projection="orbital-a", metadata={"momentum": -1.0, "position": 0.0, "spin_projection": "+1/2"}),
+            SimpleNamespace(index=1, projection="orbital-b", metadata={"momentum": 1.0, "position": 1.0, "spin_projection": "-1/2"}),
         )
         spin_instance = SimpleNamespace(mode_labels=modes, n_modes=2)
         operators = _visualization_observables(
