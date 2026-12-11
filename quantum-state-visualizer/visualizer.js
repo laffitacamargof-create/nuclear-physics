@@ -245,8 +245,15 @@
         area[0]+=a[1]*b[2]-a[2]*b[1];area[1]+=a[2]*b[0]-a[0]*b[2];area[2]+=a[0]*b[1]-a[1]*b[0];
       }
       const areaNorm=.5*Math.hypot(...area);
-      return '<div class="geometry-cycle"><strong>Ciclo '+(i+1)+' · '+escapeHtml((cycle.vertices||[]).join(" → "))+'</strong><span>Perímetro (X,Y,Z actuales): '+fmt(perimeter)+'</span><span>Área vectorial: '+fmt(areaNorm)+'</span></div>';
+      const planarity=cycle.is_planar===true?"plano":cycle.is_planar===false?"no plano":"no declarado";
+      const backendArea=Number.isFinite(Number(cycle.area))?'<span>Área del motor: '+fmt(cycle.area)+' · '+escapeHtml(cycle.area_kind||"tipo no declarado")+'</span>':"";
+      return '<div class="geometry-cycle"><strong>Ciclo '+(i+1)+' · '+escapeHtml((cycle.vertices||[]).join(" → "))+'</strong><span>Perímetro visual (X,Y,Z actuales): '+fmt(perimeter)+'</span><span>Área vectorial visual: '+fmt(areaNorm)+'</span>'+backendArea+'<span>Planaridad: '+planarity+' · residuo '+fmt(cycle.planarity_residual)+'</span></div>';
     }).join(""):'<span class="muted">No hay ciclos cerrados en el grafo de acoplamientos. No se calcula área ni perímetro de un polígono inexistente.</span>';
+    const transition=d.reconfiguration_from_previous;
+    if(transition){
+      const changed=(transition.node_maps||[]).filter(item=>item.delta_O1!==0||item.delta_O2!==0||item.delta_A?.real!==0||item.delta_A?.imag!==0).length;
+      $("geometryDetails").innerHTML+='<div class="geometry-cycle"><strong>Reconfiguración desde el frame anterior</strong><span>Nodos modificados: '+changed+' / '+(transition.node_count||0)+'</span><span>Altas/bajas de acoplamientos: '+(transition.added_couplings||[]).length+' / '+(transition.removed_couplings||[]).length+'</span><span>Cambios de orientación/peso: '+(transition.coupling_direction_changes||[]).length+' / '+(transition.coupling_weight_changes||[]).length+'</span><span>Puertos de hiperaristas modificados: '+(transition.hyperedge_port_changes||[]).length+'</span><span>Topología de incidencia preservada: '+(transition.topology_preserving?"sí":"no")+'</span></div>';
+    }
     const lattice=d.fock_occupation_lattice||state.baseData?.fock_occupation_lattice||{};
     const physical=lattice.physical_invariants||{};
     const modePhysical=d.fermionic_mode_geometry?.physical_invariants||{};
