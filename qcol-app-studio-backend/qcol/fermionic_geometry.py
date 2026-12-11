@@ -178,7 +178,8 @@ def build_fermionic_mode_geometry(
         raise ValueError("The mapped Hamiltonian must be Hermitian.")
 
     one_indices = [_index({i}, n_modes) for i in range(n_modes)]
-    one_body = hamiltonian[np.ix_(one_indices, one_indices)]
+    vacuum_energy = complex(hamiltonian[0, 0])
+    one_body = hamiltonian[np.ix_(one_indices, one_indices)] - vacuum_energy * np.eye(n_modes)
     density = one_body_density_matrix(psi, n_modes)
     free_verified = _is_free_quadratic(hamiltonian, one_body)
     specs = dict(observable_matrices or {})
