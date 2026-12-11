@@ -123,3 +123,78 @@ def evolve(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
         raise HTTPException(status_code=422, detail={"code": "missing_laffita_input", "field": str(exc)}) from exc
     except (TypeError, ValueError, OverflowError) as exc:
         raise HTTPException(status_code=422, detail={"code": "invalid_laffita_input", "message": str(exc)}) from exc
+
+
+def _space_from_payload(data: dict[str, Any]):
+    from .laffita_space import (
+        LaffitaChain, LaffitaCoupling, LaffitaNode, LaffitaPolygon, LaffitaSpace,
+    )
+
+    nodes = []
+    for item in data.get("nodes", []):
+        amplitude = item.get("amplitude", {})
+        amp = _complex_value(amplitude)
+        nodes.append(LaffitaNode(
+            id=str(item["id"]),
+            o1=float(item.get("o1", item.get("O1"))),
+            o2=float(item.get("o2", item.get("O2"))),
+            amplitude_real=amp.real,
+            amplitude_imag=amp.imag,
+            metadata=dict(item.get("metadata", {})),
+        ))
+    couplings = []
+    for item in data.get("couplings", []):
+        weight = _complex_value(item.get("weight", item.get("value", 1)))
+        couplings.append(LaffitaCoupling(
+            source=str(item["source"]),
+            target=str(item["target"]),
+            weight_real=weight.real,
+            weight_imag=weight.imag,
+            label=str(item.get("label", "coupling")),
+            directed=bool(item.get("directed", False)),
+            metadata=dict(item.get("metadata", {})),
+        ))
+    chains = tuple(
+        LaffitaChain(str(item.get("id", f"chain_{i+1}")), tuple(map(str, item["nodes"])))
+        for i, item in enumerate(data.get("chains", []))
+    )
+    polygons = tuple(
+        LaffitaPolygon(str(item.get("id", f"polygon_{i+1}")), tuple(map(str, item["vertices"])))
+        for i, item in enumerate(data.get("polygons", []))
+    )
+    return LaffitaSpace(
+        nodes=tuple(nodes), couplings=tuple(couplings),
+        chains=chains, polygons=polygons,
+        name=str(data.get("name", "Espacio de Laffita")),
+        metadata=dict(data.get("metadata", {})),
+    )
+
+
+@router.post("/reconfigure")
+def reconfigure(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
+    """Return the algebraic transition between two configurations."""
+    try:
+        from .laffita_reconfiguration import reconfigure_space
+        source = _space_from_payload(payload["source"])
+        target = _space_from_payload(payload["target"])
+        return reconfigure_space(source, target).to_dict()
+    except KeyError as exc:
+        raise HTTPException(status_code=422, detail={"code": "missing_reconfiguration_input", "field": str(exc)}) from exc
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise HTTPException(status_code=422, detail={"code": "invalid_reconfiguration", "message": str(exc)}) from exc
+
+
+@router.post("/invariants/compare")
+def compare_invariants(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
+    """Compare physical, topological and geometric invariants across frames."""
+    try:
+        from .laffita_invariants import compare_laffita_snapshots
+        return compare_laffita_snapshots(
+            payload["snapshots"],
+            atol=float(payload.get("atol", 1e-9)),
+            rtol=float(payload.get("rtol", 1e-7)),
+        )
+    except KeyError as exc:
+        raise HTTPException(status_code=422, detail={"code": "missing_invariant_input", "field": str(exc)}) from exc
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise HTTPException(status_code=422, detail={"code": "invalid_invariant_input", "message": str(exc)}) from exc
