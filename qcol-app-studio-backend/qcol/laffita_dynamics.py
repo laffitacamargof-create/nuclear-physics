@@ -294,16 +294,7 @@ def build_laffita_mode_snapshot(
         "physical_invariants": geometry.get("physical_invariants", {}),
         "geometric_invariants": {
             "topology": topology_invariants(space),
-            "polygons": [
-                {
-                    "id": polygon.id,
-                    "vertices": list(polygon.vertices),
-                    "area": space.polygon_area(polygon),
-                    "area_vector": list(space.polygon_area_vector(polygon)),
-                    "perimeter": space.polygon_perimeter(polygon),
-                }
-                for polygon in polygons
-            ],
+            "polygons": space.to_dict()["polygons"],
         },
     }
 
