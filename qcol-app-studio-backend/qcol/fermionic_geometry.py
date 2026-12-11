@@ -427,8 +427,8 @@ def build_fermionic_mode_geometry(
                 "edge_count": len(couplings),
                 "cycle_count": len(cycle_metrics),
                 "total_edge_length": float(sum(edge_lengths)),
-                "cycle_perimeters": [item["perimeter"] for item in cycle_metrics],
-                "cycle_area_vector_norms": [item["area_vector_norm"] for item in cycle_metrics],
+                "reference_cycle_perimeters": [item["reference_perimeter"] for item in cycle_metrics],
+                "reference_cycle_area_vector_norms": [item["reference_area_vector_norm"] for item in cycle_metrics],
                 "universally_conserved": False,
             },
             "one_body_density_matrix": [
