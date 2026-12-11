@@ -16,6 +16,7 @@ from typing import Any, Mapping
 
 import cirq
 import numpy as np
+from openfermion import FermionOperator
 
 from ...mappings import get_mapping_plugin
 from ...measurement import build_qwc_measurement_plan
@@ -123,6 +124,57 @@ def general_spin_orbital_sector_policy(
     )
 
 
+def _visualization_observables(spin_instance, plugin):
+    """Map mode observables only when their physical values are explicitly declared."""
+    declared = {}
+    mode_labels = tuple(spin_instance.mode_labels)
+
+    def numeric_mode_values(metadata_keys, projection_field=False):
+        values = []
+        for mode in mode_labels:
+            raw = mode.projection if projection_field else None
+            if raw in (None, ""):
+                for key in metadata_keys:
+                    raw = mode.metadata.get(key)
+                    if raw is not None:
+                        break
+            try:
+                value = float(raw)
+            except (TypeError, ValueError):
+                return None
+            if not np.isfinite(value):
+                return None
+            values.append(value)
+        return values if values else None
+
+    specs = [
+        ("momentum", ("momentum", "p"), False, "Momento total", "unspecified"),
+        ("position", ("position", "x"), False, "Posición", "unspecified"),
+        ("spin_projection", ("spin_projection", "m_s", "spin_z"), True, "Proyección total de espín", "hbar"),
+    ]
+    for observable_id, keys, projection_field, label, unit in specs:
+        values = numeric_mode_values(keys, projection_field=projection_field)
+        if values is None:
+            continue
+        fermion_operator = FermionOperator()
+        for mode, coefficient in zip(mode_labels, values):
+            if coefficient:
+                fermion_operator += FermionOperator(
+                    ((int(mode.index), 1), (int(mode.index), 0)),
+                    coefficient,
+                )
+        mapped_operator = plugin.transform_observable(
+            fermion_operator,
+            n_modes=spin_instance.n_modes,
+        )
+        declared[observable_id] = {
+            "operator": mapped_operator,
+            "label": label,
+            "unit": unit,
+        }
+    return declared
+
+
 def general_spin_orbital_primary_jw_mapping_policy(
     context: ModelBuildContext,
     hamiltonian: HamiltonianBuildResult,
@@ -189,6 +241,7 @@ def general_spin_orbital_primary_jw_mapping_policy(
             for mode in spin_instance.mode_labels
         },
         preserved_symmetries=tuple(spin_instance.declared_symmetries),
+        visualization_observables=_visualization_observables(spin_instance, plugin),
         crosscheck_payloads={
             "fermion_operator": hamiltonian.domain_hamiltonian,
             "particle_number_operator": particle_number_operator,
