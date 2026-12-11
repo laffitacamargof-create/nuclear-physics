@@ -76,6 +76,16 @@
     const range={x:maxAbs(nodes,"_x"),y:maxAbs(nodes,"_y"),z:Math.max(1,...nodes.map(n=>Math.abs(n._amp)))};
     const points=new Map(nodes.map(n=>[n.id,{...project(n,w,h,range),node:n}]));
     drawAxes(w,h);
+    (data.geometryCycles||[]).forEach(cycle=>{
+      const polygon=(cycle.vertices||[]).map(index=>points.get(nodes[Number(index)]?.id)).filter(Boolean);
+      if(polygon.length<3)return;
+      ctx.beginPath();ctx.moveTo(polygon[0].x,polygon[0].y);
+      polygon.slice(1).forEach(point=>ctx.lineTo(point.x,point.y));
+      ctx.closePath();
+      ctx.fillStyle="rgba(89,169,255,.12)";
+      ctx.strokeStyle="rgba(89,169,255,.52)";
+      ctx.lineWidth=1.2;ctx.fill();ctx.stroke();
+    });
     (data.couplings||[]).forEach(c=>{
       const a=points.get(c.source),b=points.get(c.target);if(!a||!b)return;
       const cv=complexParts(c.value),strength=Number.isFinite(Number(c.magnitude))?Math.abs(Number(c.magnitude)):complexMagnitude(c.value),width=1+Math.min(5,strength*3);
@@ -142,7 +152,14 @@
     $("geometryDetails").innerHTML=cycles.length?cycles.map((cycle,i)=>{
       const points=(cycle.vertices||[]).map(index=>allNodes.find((n,k)=>Number(n.vertex_index??k)===Number(index))).filter(Boolean);
       if(points.length<3)return "";
-      const coords=points.map(n=>[axisValue(n,allNodes.indexOf(n),state.axisX),axisValue(n,allNodes.indexOf(n),state.axisY),amplitude(n)]);
+      const maxAxis=(axis)=>Math.max(1e-9,...allNodes.map((n,k)=>Math.abs(Number(axisValue(n,k,axis))||0)));
+      const rangeX=maxAxis(state.axisX),rangeY=maxAxis(state.axisY);
+      const rangeZ=Math.max(1,...allNodes.map(n=>Math.abs(amplitude(n))));
+      const coords=points.map(n=>[
+        axisValue(n,allNodes.indexOf(n),state.axisX)/rangeX,
+        axisValue(n,allNodes.indexOf(n),state.axisY)/rangeY,
+        amplitude(n)/rangeZ
+      ]);
       let perimeter=0,area=[0,0,0];
       for(let k=0;k<coords.length;k++){
         const a=coords[k],b=coords[(k+1)%coords.length];
@@ -152,6 +169,20 @@
       const areaNorm=.5*Math.hypot(...area);
       return '<div class="geometry-cycle"><strong>Ciclo '+(i+1)+' · '+escapeHtml((cycle.vertices||[]).join(" → "))+'</strong><span>Perímetro (X,Y,Z actuales): '+fmt(perimeter)+'</span><span>Área vectorial: '+fmt(areaNorm)+'</span></div>';
     }).join(""):'<span class="muted">No hay ciclos cerrados en el grafo de acoplamientos. No se calcula área ni perímetro de un polígono inexistente.</span>';
+    const lattice=d.fock_occupation_lattice||state.baseData?.fock_occupation_lattice||{};
+    const physical=lattice.physical_invariants||{};
+    const modePhysical=d.fermionic_mode_geometry?.physical_invariants||{};
+    const invariantRows=[
+      ["Norma del estado",physical.state_norm],
+      ["Número esperado de fermiones",physical.particle_number_expectation],
+      ["Energía esperada",physical.energy_expectation],
+      ["Suma de probabilidades Fock",physical.configuration_probability_sum],
+      ["Espectro de ocupaciones naturales",Array.isArray(modePhysical.natural_occupation_spectrum)?modePhysical.natural_occupation_spectrum.map(x=>Number(x).toPrecision(4)).join(", "):null],
+      ["Sectores de número activos",Array.isArray(lattice.active_particle_sectors)?lattice.active_particle_sectors.join(", "):null]
+    ];
+    $("physicalInvariants").innerHTML=invariantRows.map(([key,value])=>
+      '<div class="detail-line"><span>'+escapeHtml(key)+'</span><strong>'+escapeHtml(Array.isArray(value)?value.join(", "):fmt(value))+'</strong></div>'
+    ).join("");
     const levels=state.baseData?.stationaryStates||[];
     $("levelsList").innerHTML=levels.length?levels.map((level,i)=>'<button class="level-button" type="button" data-level="'+i+'" aria-pressed="'+(d.stateKind==="stationary"&&d.stationaryId===level.id)+'"><span>'+(escapeHtml(level.label||level.id||("Estado propio "+(i+1))))+'</span><strong>'+escapeHtml(fmt(level.energy??level.eigenenergy))+'</strong></button>').join(""):'<span class="muted">El backend aún no ha enviado el espectro.</span>';
     $("emptyState").hidden=Boolean(d.nodes?.length);
