@@ -242,12 +242,33 @@ def _build_state_representations(
                     "occupation": list(occupation),
                 })
             nodes.append(node)
+        transformed_hamiltonian = eigenvectors.conj().T @ sector_h @ eigenvectors
+        adjacency = {i: set() for i in range(dim)}
+        couplings = []
+        for left in range(dim):
+            for right in range(left + 1, dim):
+                value = complex(transformed_hamiltonian[left, right])
+                if abs(value) <= MATRIX_TOLERANCE:
+                    continue
+                adjacency[left].add(right)
+                adjacency[right].add(left)
+                couplings.append({
+                    "source": nodes[left]["id"],
+                    "target": nodes[right]["id"],
+                    "source_index": left,
+                    "target_index": right,
+                    "value": _complex_json(value),
+                    "magnitude": float(abs(value)),
+                    "label": f"H({left},{right})",
+                })
         representations.append({
             "id": basis["id"],
             "label": basis["label"],
             "unit": basis["unit"],
             "basis_dimension": dim,
             "nodes": nodes,
+            "couplings": couplings,
+            "cycles": [{"vertices": cycle} for cycle in _cycles(adjacency)],
         })
     return representations, spaces
 
