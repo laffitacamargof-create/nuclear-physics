@@ -164,6 +164,7 @@ def evolve(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
                     "chains": frames[index - 1]["chains"],
                     "polygons": frames[index - 1]["polygons"],
                     "hyperedges": frames[index - 1]["hyperedges"],
+                    "metadata": frames[index - 1].get("metadata", {}),
                 })
                 current_space = _space_from_payload({
                     "nodes": frames[index]["nodes"],
@@ -171,6 +172,7 @@ def evolve(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
                     "chains": frames[index]["chains"],
                     "polygons": frames[index]["polygons"],
                     "hyperedges": frames[index]["hyperedges"],
+                    "metadata": frames[index].get("metadata", {}),
                 })
                 frames[index]["reconfiguration_from_previous"] = reconfigure_space(
                     previous_space, current_space
