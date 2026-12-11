@@ -148,7 +148,7 @@ def _build_state_representations(
         "id": "position" if position_spec is not None else "occupation",
         "label": (
             position_spec["label"] if position_spec is not None
-            else "Posición / configuración (base computacional; según definición de modos)"
+            else "Configuración de Fock (base ocupacional; no se presupone posición)"
         ),
         "unit": position_spec["unit"] if position_spec is not None else "configuración",
         "matrix": position_matrix,
