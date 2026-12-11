@@ -89,14 +89,25 @@ GENERAL_SPIN_ORBITAL_MODEL_CONTRACT = ModelContract(
             "mode_labels", "Mode labels", "any",
             default=DEFAULT_MODE_LABELS, order=30,
             help_text=(
-                "One line per mode: species|orbital|projection. For physical "
-                "momentum coordinates, use JSON mode objects with metadata.momentum."
+                "One line per mode: species|orbital|projection. The generic "
+                "projection is not assumed to mean spin. Use JSON mode objects "
+                "with metadata.momentum, metadata.position and metadata.spin_projection."
             ),
         ),
         ParameterSpec(
             "momentum_unit", "Momentum unit", "text",
             default="unspecified", order=35,
             help_text="Unit shared by all declared mode momenta, e.g. MeV/c or fm^-1.",
+        ),
+        ParameterSpec(
+            "position_unit", "Position unit", "text",
+            default="unspecified", order=36,
+            help_text="Unit shared by all declared mode positions, e.g. fm.",
+        ),
+        ParameterSpec(
+            "spin_projection_unit", "Spin projection unit", "text",
+            default="hbar", order=37,
+            help_text="Unit for explicit spin-projection metadata; default is hbar.",
         ),
         ParameterSpec(
             "one_body_terms", "One-body terms h[p,q]", "any",
