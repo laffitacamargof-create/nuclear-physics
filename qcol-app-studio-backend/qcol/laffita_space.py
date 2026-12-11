@@ -235,7 +235,27 @@ class LaffitaSpace:
             az += p[0] * q[1] - p[1] * q[0]
         return (0.5 * ax, 0.5 * ay, 0.5 * az)
 
+    def polygon_planarity_residual(self, polygon: LaffitaPolygon) -> float:
+        points = np.asarray([self.node_index[key].position3d for key in polygon.vertices], dtype=float)
+        if len(points) < 4:
+            return 0.0
+        origin = points[0]
+        normal = None
+        for i in range(1, len(points) - 1):
+            candidate = np.cross(points[i] - origin, points[i + 1] - origin)
+            norm = float(np.linalg.norm(candidate))
+            if norm > 1e-12:
+                normal = candidate / norm
+                break
+        if normal is None:
+            return 0.0
+        return float(np.max(np.abs((points - origin) @ normal)))
+
+    def polygon_is_planar(self, polygon: LaffitaPolygon, *, atol: float = 1e-9) -> bool:
+        return self.polygon_planarity_residual(polygon) <= atol
+
     def polygon_area(self, polygon: LaffitaPolygon) -> float:
+        """Norm of oriented vector area; it equals planar area only for planar cycles."""
         x, y, z = self.polygon_area_vector(polygon)
         return sqrt(x*x + y*y + z*z)
 
@@ -285,6 +305,12 @@ class LaffitaSpace:
                 "id": p.id, "vertices": list(p.vertices),
                 "graph_supported": self.polygon_is_supported_by_graph(p),
                 "area": self.polygon_area(p) if self.polygon_is_supported_by_graph(p) else None,
+                "area_kind": (
+                    "planar_polygon_area" if self.polygon_is_planar(p)
+                    else "oriented_vector_area_norm_for_nonplanar_cycle"
+                ) if self.polygon_is_supported_by_graph(p) else None,
+                "is_planar": self.polygon_is_planar(p) if self.polygon_is_supported_by_graph(p) else None,
+                "planarity_residual": self.polygon_planarity_residual(p) if self.polygon_is_supported_by_graph(p) else None,
                 "area_vector": list(self.polygon_area_vector(p)) if self.polygon_is_supported_by_graph(p) else None,
                 "perimeter": self.polygon_perimeter(p) if self.polygon_is_supported_by_graph(p) else None,
             } for p in self.polygons],
