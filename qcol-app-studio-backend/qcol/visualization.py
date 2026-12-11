@@ -240,7 +240,7 @@ def _build_state_representations(
                 "energy": values.get("energy"),
                 "momentum": values.get("momentum"),
             }
-            if basis["id"] == "position" and position_spec is None:
+            if basis["id"] == "occupation":
                 occupation = occupations[index]
                 bitstring = "".join("1" if mode in occupation else "0" for mode in range(n_qubits))
                 node.update({
