@@ -64,9 +64,18 @@ class LaffitaReconfigurationTests(unittest.TestCase):
             hyperedges=(LaffitaHyperedge("process", ("a", "b"), inputs=("a",), outputs=("b",)),),
         )
         transition = reconfigure_space(source, target)
-        self.assertFalse(transition.topology_preserving)
-        self.assertEqual(len(transition.added_hyperedges), 1)
-        self.assertEqual(len(transition.removed_hyperedges), 1)
+        self.assertTrue(transition.topology_preserving)
+        self.assertEqual(len(transition.added_hyperedges), 0)
+        self.assertEqual(len(transition.removed_hyperedges), 0)
+        self.assertEqual(len(transition.hyperedge_port_changes), 1)
+
+    def test_edge_orientation_change_does_not_change_incidence_topology(self):
+        nodes = (LaffitaNode("a", 0, 0, 1), LaffitaNode("b", 1, 0, 0))
+        source = LaffitaSpace(nodes, (LaffitaCoupling("a", "b", directed=True),))
+        target = LaffitaSpace(nodes, (LaffitaCoupling("b", "a", directed=True),))
+        transition = reconfigure_space(source, target)
+        self.assertTrue(transition.topology_preserving)
+        self.assertEqual(len(transition.coupling_direction_changes), 1)
 
     def test_composition_rejects_nonmatching_intermediate_space(self):
         first = reconfigure_space(self.s0, self.s1)
