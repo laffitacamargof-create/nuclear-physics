@@ -230,6 +230,133 @@ def _cycles(adjacency):
     return [list(item) for item in found]
 
 
+def build_fermionic_occupation_lattice(
+    statevector: np.ndarray,
+    hamiltonian: np.ndarray,
+    n_modes: int,
+    observable_matrices: Mapping[str, Any] | None = None,
+    mode_momenta: tuple[float, ...] | None = None,
+    units: Mapping[str, str] | None = None,
+) -> dict[str, Any]:
+    """Build the primary Fock occupation graph: vertices carry full-state amplitudes.
+
+    Only particle-number sectors with nonzero state support are included, but all
+    configurations in each such sector are retained, including zero-amplitude nodes.
+    Edges are nonzero Hamiltonian matrix elements between those configurations.
+    """
+    psi = np.asarray(statevector, dtype=np.complex128).reshape(-1)
+    H = np.asarray(hamiltonian, dtype=np.complex128)
+    dimension = 1 << n_modes
+    if psi.size != dimension or H.shape != (dimension, dimension):
+        raise ValueError("Fock state and Hamiltonian dimensions do not agree.")
+    norm = float(np.vdot(psi, psi).real)
+    if not np.isfinite(norm) or abs(norm - 1.0) > 1e-7:
+        raise ValueError("The Fock state must be normalized.")
+    if not np.allclose(H, H.conj().T, atol=1e-9):
+        raise ValueError("The Fock Hamiltonian must be Hermitian.")
+
+    sector_weights = {}
+    for index, amplitude in enumerate(psi):
+        number = len(_occupied(index, n_modes))
+        sector_weights[number] = sector_weights.get(number, 0.0) + float(abs(amplitude) ** 2)
+    active_sectors = [number for number, weight in sector_weights.items() if weight > TOL]
+    configurations = [
+        occupied
+        for number in sorted(active_sectors)
+        for occupied in __import__("itertools").combinations(range(n_modes), number)
+    ]
+    indices = [_index(occupied, n_modes) for occupied in configurations]
+    specs = dict(observable_matrices or {})
+    nodes = []
+    for position, (occupied, basis_index) in enumerate(zip(configurations, indices)):
+        bitstring = "".join("1" if mode in occupied else "0" for mode in range(n_modes))
+        observables = {
+            key: float(np.real(np.asarray(spec["matrix"])[basis_index, basis_index]))
+            for key, spec in specs.items()
+            if np.asarray(spec["matrix"]).shape == (dimension, dimension)
+        }
+        if mode_momenta is not None and len(mode_momenta) == n_modes and "momentum" not in observables:
+            observables["momentum"] = float(sum(mode_momenta[mode] for mode in occupied))
+        energy = float(np.real(H[basis_index, basis_index]))
+        observables["energy"] = energy
+        amplitude = complex(psi[basis_index])
+        nodes.append({
+            "id": bitstring,
+            "label": "|" + bitstring + "⟩",
+            "bitstring": bitstring,
+            "occupation": list(occupied),
+            "particle_number": len(occupied),
+            "basis_index": basis_index,
+            "amplitude": {"real": float(amplitude.real), "imag": float(amplitude.imag)},
+            "probability": float(abs(amplitude) ** 2),
+            "observables": observables,
+            "energy": energy,
+            "momentum": observables.get("momentum"),
+            "relative_phase": float(np.angle(amplitude)) if abs(amplitude) > TOL else None,
+        })
+
+    couplings = []
+    adjacency = {i: set() for i in range(len(nodes))}
+    for left in range(len(nodes)):
+        for right in range(left + 1, len(nodes)):
+            value = complex(H[indices[left], indices[right]])
+            if abs(value) <= TOL:
+                continue
+            adjacency[left].add(right)
+            adjacency[right].add(left)
+            couplings.append({
+                "source": nodes[left]["id"],
+                "target": nodes[right]["id"],
+                "source_index": left,
+                "target_index": right,
+                "value": {"real": float(value.real), "imag": float(value.imag)},
+                "magnitude": float(abs(value)),
+                "label": f"H({nodes[left]['bitstring']},{nodes[right]['bitstring']})",
+            })
+
+    cycles = _cycles(adjacency)
+    default_x = "momentum" if any("momentum" in node["observables"] for node in nodes) else "basis_index"
+    available = [
+        {"id": default_x, "label": "Momento total" if default_x == "momentum" else "Índice de configuración",
+         "unit": (units or {}).get("momentum", "unspecified") if default_x == "momentum" else "índice",
+         "available": True},
+        {"id": "energy", "label": "Energía diagonal ⟨n|H|n⟩",
+         "unit": (units or {}).get("energy", "unspecified"), "available": True},
+    ]
+    for key, spec in specs.items():
+        if key in {"momentum", "energy"}:
+            continue
+        if any(key in node["observables"] for node in nodes):
+            available.append({"id": "observable:" + key,
+                              "label": str(spec.get("label", key)) + " · ⟨n|O|n⟩",
+                              "unit": spec.get("unit", "unspecified"), "available": True})
+    particle_number = sum(number * weight for number, weight in sector_weights.items())
+    energy_expectation = float(np.vdot(psi, H @ psi).real)
+    return {
+        "schema_version": "qsv-fock-lattice-1.0",
+        "vertex_semantics": "complete_fermionic_fock_configurations",
+        "z_semantics": "complex_fock_probability_amplitude_magnitude",
+        "nodes": nodes,
+        "couplings": couplings,
+        "cycles": [{"vertices": cycle} for cycle in cycles],
+        "coordinate_spaces": {"x": available, "y": available,
+                              "default_x": default_x, "default_y": "energy"},
+        "active_particle_sectors": active_sectors,
+        "sector_probabilities": {str(k): v for k, v in sorted(sector_weights.items())},
+        "physical_invariants": {
+            "state_norm": norm,
+            "particle_number_expectation": float(particle_number),
+            "energy_expectation": energy_expectation,
+            "configuration_probability_sum": float(sum(node["probability"] for node in nodes)),
+        },
+        "geometry_warning": (
+            "X and Y are diagonal expectation values on each Fock configuration, not a joint "
+            "measurement distribution. If their operators do not commute, the plotted pair is "
+            "a coordinate embedding only; no joint probability is implied."
+        ),
+    }
+
+
 def build_fermionic_mode_geometry(
     statevector: np.ndarray,
     hamiltonian: np.ndarray,
