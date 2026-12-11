@@ -30,7 +30,13 @@
     return Number(node[axis]);
   }
   function configureAxes(payload){
-    const spaces=payload.coordinate_spaces||{},xs=(spaces.x||[]).filter(v=>v.available),ys=(spaces.y||[]).filter(v=>v.available);
+    const declared=payload.state_observable_spaces||[];
+    const spaces=declared.length?{
+      x:declared,y:declared,
+      default_x:declared.some(v=>v.id==="momentum")?"momentum":(declared.some(v=>v.id==="position")?"position":"energy"),
+      default_y:declared.some(v=>v.id==="energy")?"energy":declared[0]?.id
+    }:(payload.coordinate_spaces||{});
+    const xs=(spaces.x||[]).filter(v=>v.available),ys=(spaces.y||[]).filter(v=>v.available);
     const xsel=$("axisXSelect"),ysel=$("axisYSelect");
     const fill=(sel,items)=>{sel.innerHTML="";items.forEach(item=>{const o=document.createElement("option");o.value=item.id;o.textContent=item.label+(item.unit&&item.unit!=="unspecified"?" ("+item.unit+")":"");sel.appendChild(o);});};
     fill(xsel,xs.length?xs:[{id:"basis_index",label:"Índice de base",unit:""}]);fill(ysel,ys.length?ys:[{id:"energy",label:"Energía",unit:""}]);
@@ -38,6 +44,24 @@
     xsel.value=state.axisX;ysel.value=state.axisY;
     $("axisXLegend").textContent="X · "+(xsel.selectedOptions[0]?.textContent||state.axisX);
     $("axisYLegend").textContent="Y · "+(ysel.selectedOptions[0]?.textContent||state.axisY);
+  }
+  function configureStateSpaces(payload){
+    const select=$("stateSpaceSelect"),items=payload.state_representations||[];
+    select.innerHTML="";
+    items.forEach(item=>{const option=document.createElement("option");option.value=item.id;option.textContent=item.label;select.appendChild(option);});
+    if(!items.length){const option=document.createElement("option");option.value="position";option.textContent="Posición / configuración";select.appendChild(option);}
+    select.value=payload.default_state_space||"position";
+    $("axisZLegend").textContent="Z · amplitud en "+(select.selectedOptions[0]?.textContent||"posición");
+  }
+  function applyStateSpace(id){
+    const base=state.baseData;if(!base)return;
+    const rep=(base.state_representations||[]).find(item=>item.id===id);
+    if(!rep)return;
+    state.data={...base,nodes:structuredClone(rep.nodes),couplings:[],basisLabel:rep.label,current_state_space:rep.id};
+    state.selected=state.data.nodes[0]?.id??null;
+    configureAxes(state.data);
+    $("axisZLegend").textContent="Z · amplitud en "+rep.label;
+    renderDetails();draw();
   }
   function draw(){
     const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;
@@ -140,7 +164,8 @@
       $("dataNotice").textContent="Se conservó el resultado completo de Python. No se generaron nodos porque el backend todavía no entregó una representación visual con estados, momento, energía y amplitudes.";
       $("emptyState").hidden=false;draw();refreshSessionList();return;
     }
-    state.data=structuredClone(payload);state.baseData=structuredClone(payload);state.selected=payload.nodes[0]?.id??null;state.frame=0;configureAxes(payload);$("stateSelect").value=payload.stateKind==="temporal"?"temporal":payload.stateKind==="stationary"?"stationary":"ground";
+    state.data=structuredClone(payload);state.baseData=structuredClone(payload);state.selected=payload.nodes[0]?.id??null;state.frame=0;configureStateSpaces(payload);configureAxes(payload);$("stateSelect").value=payload.stateKind==="temporal"?"temporal":payload.stateKind==="stationary"?"stationary":"ground";
+    if((payload.state_representations||[]).length)applyStateSpace(payload.default_state_space||"position");
     $("presetSelect").value=payload.presetId||$("presetSelect").value;
     renderDetails();setStatus("Sesión "+state.sessionId+" · "+payload.nodes.length+" estados · "+(Number.isFinite(qubits)?qubits+" qubits":"qubits no declarados"),true);draw();refreshSessionList();
   }
@@ -176,6 +201,7 @@
   $("sessionSelect").addEventListener("change",()=>{$("loadSessionButton").disabled=!$("sessionSelect").value;});
   $("loadSessionButton").addEventListener("click",()=>{const id=$("sessionSelect").value;if(!id)return;try{const entry=loadSession(id);setStatus("Ejecución recuperada · "+id+" · revisión "+entry.revision,true);}catch(err){setStatus("No se pudo cargar: "+err.message);}});
   $("viewSelect").addEventListener("change",draw);
+  $("stateSpaceSelect").addEventListener("change",e=>applyStateSpace(e.target.value));
   $("axisXSelect").addEventListener("change",e=>{state.axisX=e.target.value;$("axisXLegend").textContent="X · "+e.target.selectedOptions[0].textContent;draw();});
   $("axisYSelect").addEventListener("change",e=>{state.axisY=e.target.value;$("axisYLegend").textContent="Y · "+e.target.selectedOptions[0].textContent;draw();});
   $("levelsList").addEventListener("click",e=>{
