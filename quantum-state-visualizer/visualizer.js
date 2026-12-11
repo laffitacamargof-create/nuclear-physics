@@ -92,9 +92,9 @@
     const zBasis=$("stateSpaceSelect").selectedOptions[0]?.textContent||state.data.current_state_space||state.data.default_state_space||"posición";
     const xLabel=$("axisXSelect").selectedOptions[0]?.textContent||state.axisX;
     const yLabel=$("axisYSelect").selectedOptions[0]?.textContent||state.axisY;
-    $("dataNotice").textContent=state.data.vertex_semantics==="independent_fermionic_field_modes"
-      ?"Vértices: modos independientes del campo fermiónico. Z: amplitud de modo √qᵢ; la fase y coherencia se conservan en la matriz de densidad de un cuerpo. X: "+xLabel+". Y: "+yLabel+". Aristas: acoplamientos del Hamiltoniano, no proximidad geométrica."
-      :"Z: coeficientes de la función de onda en la base de "+zBasis+" (altura seleccionable: amplitud, probabilidad o fase). X: "+xLabel+". Y: "+yLabel+". Los valores son expectativas calculadas en cada estado de esa base; los observables no declarados no se inventan.";
+    $("dataNotice").textContent=state.data.vertex_semantics==="complete_fermionic_fock_configurations"
+      ?"Vértices: configuraciones completas de Fock |n⟩ con nᵢ∈{0,1}. Z = |Cₙ|, magnitud de la amplitud compleja; Pₙ = |Cₙ|². La fase se conserva en Cₙ. X: "+xLabel+". Y: "+yLabel+". Aristas: elementos no nulos del Hamiltoniano entre configuraciones. "+(state.data.geometryWarning||"")
+      :"Z: amplitud de probabilidad. X: "+xLabel+". Y: "+yLabel+". No se inventan observables ni distribuciones conjuntas.";
   }
   function drawAxes(w,h){
     const o={x:w*.17,y:h*.8},len=Math.min(w,h)*.22;
@@ -119,7 +119,7 @@
     $("basisCaption").textContent=d.basisLabel||"Base declarada por el modelo";
     const node=(d.nodes||[]).find(n=>n.id===state.selected);
     const nodeRows=node?[
-      ["Modo",node.label||node.id],["Índice del modo",fmt(node.mode_index??node.basis_index)],["Ocupación qᵢ",fmt(node.occupation_probability)],["Amplitud del modo √qᵢ",fmt(complexMagnitude(node.amplitude))],["Grupo de coherencia",fmt(node.superposition_group)],["Momento / contribución",fmt(node.momentum)],["Energía / contribución",fmt(node.energy)],["Fase relativa",fmt(node.relative_phase)],
+      ["Configuración de Fock",node.label||node.id],["Modos ocupados",(node.occupation||[]).join(", ")||"Vacío"],["Número de fermiones",fmt(node.particle_number)],["Amplitud compleja Cₙ",fmt(complexMagnitude(node.amplitude))],["Probabilidad |Cₙ|²",fmt(node.probability)],["Fase arg(Cₙ)",fmt(node.relative_phase)],["Momento",fmt(node.momentum)],["Energía diagonal",fmt(node.energy)],
       ...Object.entries(node.observables||{}).map(([key,value])=>["Observable · "+key,fmt(value)])
     ]:[];
     $("nodeDetails").innerHTML=node?nodeRows.map(([k,v])=>'<div class="detail-line"><span>'+escapeHtml(k)+'</span><strong>'+escapeHtml(v)+'</strong></div>').join(""):'<span class="muted">Selecciona un vértice.</span>';
@@ -218,21 +218,27 @@
     if(Array.isArray(payload.nodes)&&payload.nodes.length>256)throw new Error("Un máximo de 256 configuraciones de base (8 qubits) puede representarse en una sesión.");
     state.sessionId=persist?saveSession(payload):stableId(payload);
     const geometry=payload.fermionic_mode_geometry;
-    const defaultGeometry=(geometry?.representations||[]).find(item=>item.id===(geometry.default_representation||"mode"));
-    const displayPayload=geometry?.available&&defaultGeometry?{
+    const lattice=payload.fock_occupation_lattice;
+    const displayPayload=lattice?.nodes?{
       ...payload,
-      nodes:defaultGeometry.nodes,
-      couplings:defaultGeometry.couplings||[],
-      state_representations:geometry.representations,
-      default_state_space:geometry.default_representation||"mode",
-      coordinate_spaces:geometry.coordinate_spaces,
+      nodes:structuredClone(lattice.nodes),
+      couplings:structuredClone(lattice.couplings||[]),
+      state_representations:[{
+        id:"occupation",
+        label:"Retículo de ocupaciones fermiónicas",
+        nodes:structuredClone(lattice.nodes),
+        couplings:structuredClone(lattice.couplings||[]),
+        cycles:structuredClone(lattice.cycles||[])
+      }],
+      default_state_space:"occupation",
+      coordinate_spaces:lattice.coordinate_spaces,
       state_observable_spaces:[],
-      basisLabel:defaultGeometry.label,
-      vertex_semantics:geometry.vertex_semantics,
-      z_semantics:geometry.z_semantics,
-      free_hamiltonian_verified:geometry.free_hamiltonian_verified,
-      geometryCycles:defaultGeometry.cycles||[],
-      mode_count:geometry.mode_count
+      basisLabel:"Retículo de configuraciones de Fock",
+      vertex_semantics:lattice.vertex_semantics,
+      z_semantics:lattice.z_semantics,
+      geometryCycles:lattice.cycles||[],
+      geometryWarning:lattice.geometry_warning,
+      mode_count:geometry?.mode_count||payload.n_qubits
     }:payload;
     if(!Array.isArray(displayPayload.nodes)) {
       state.data=null;state.baseData=null;renderDetails();
@@ -245,7 +251,7 @@
     configureOperatorControls(displayPayload);
     $("presetSelect").value=payload.presetId||$("presetSelect").value;
     renderDetails();
-    const vertexLabel=displayPayload.vertex_semantics==="independent_fermionic_field_modes"?"modos fermiónicos":"estados";
+    const vertexLabel=displayPayload.vertex_semantics==="complete_fermionic_fock_configurations"?"configuraciones de Fock":"estados";
     setStatus("Sesión "+state.sessionId+" · "+displayPayload.nodes.length+" "+vertexLabel+" · "+(Number.isFinite(qubits)?qubits+" modos":"modos no declarados"),true);
     draw();refreshSessionList();
   }
