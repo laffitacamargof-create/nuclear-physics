@@ -45,18 +45,18 @@ La álgebra se expone mediante POST /laffita/reconfigure.
 Define nodos con amplitud compleja, acoplamientos con pesos complejos, cadenas y polígonos; valida identificadores y referencias; calcula desplazamientos, área vectorial orientada, área y perímetro. La topología no se infiere de distancias.
 
 ### qcol/laffita_topology.py
-Construye cadenas desde caminos declarados y polígonos desde ciclos del grafo de acoplamiento. Calcula componentes conexos, rango cíclico (eta_1=E-V+\beta_0) y característica de Euler. La enumeración de todos los ciclos simples puede crecer exponencialmente y por eso tiene un límite configurable.
+Construye cadenas desde caminos declarados y polígonos desde ciclos del grafo de acoplamiento. Calcula componentes conexos, rango cíclico (β₁ = E − V + β₀) y característica de Euler. La enumeración de todos los ciclos simples puede crecer exponencialmente y por eso tiene un límite configurable.
 
 ### qcol/laffita_dynamics.py
 Ofrece dos proyecciones que permanecen separadas:
 - build_laffita_mode_snapshot: nodos que representan modos fermiónicos independientes.
 - build_laffita_fermionic_snapshot: nodos que representan configuraciones completas de Fock.
 
-También implementa evolución unitaria exacta para Hamiltonianos hermíticos independientes del tiempo:
+También implementa evolución unitaria exacta para Hamiltonianos hermíticos independientes del tiempo y propagación de punto medio para Hamiltonianos dependientes del tiempo:
 \[
 |\Psi(t)\rangle=e^{-iH(t-t_0)/\hbar}|\Psi(t_0)\rangle.
 \]
-Cada instante genera una instantánea con nodos, amplitudes, acoplamientos, cadenas/polígonos e invariantes físicos y geométricos. Esta versión no pretende resolver todavía Hamiltonianos dependientes del tiempo.
+Cada instante genera una instantánea con nodos, amplitudes, acoplamientos, cadenas/polígonos, invariantes físicos, geométricos y cuánticos, además de la reconfiguración respecto al instante anterior.
 
 ### qcol/laffita_basis.py
 Construye las potencias exteriores Λᴹ(U), la representación inducida en Fock
@@ -66,8 +66,10 @@ Fourier (momento) y la base propia de un Hamiltoniano hermítico (energía).
 
 ### qcol/laffita_reconfiguration.py
 Define las transiciones entre configuraciones con identidad, inversa y
-composición. Registra desplazamientos exactos ΔO₁, ΔO₂ y ΔA complejo, además
-de altas/bajas de acoplamientos e hiperaristas.
+composición. Registra desplazamientos exactos ΔO₁, ΔO₂ y ΔA complejo; altas y
+bajas de incidencias; cambios de orientación y peso; y cambios de puertos de
+hiperaristas. La orientación y los roles de puerto no se confunden con la
+topología de incidencia.
 
 ### qcol/laffita_quantum_geometry.py
 Calcula fidelidad, distancia y métrica de Fubini–Study, fase geométrica
@@ -92,9 +94,11 @@ normalizada en una base ortonormal, Σ_i |A_i|² = 1. La serialización
 representa R_i=(O1_i,O2_i,A_i) con A_i como par real/imaginario, sin
 convertirlo en probabilidad.
 
-La incrustación cartesiana actual usa Z_i=|A_i| sólo como proyección de
-visualización. El motor conserva Re(A_i), Im(A_i), módulo y fase. La interfaz
-inspecciona ahora el coeficiente complejo y la probabilidad por separado.
+La incrustación cartesiana puede proyectar Z_i como |A_i|, |A_i|² o arg(A_i).
+La opción activa se declara en el visualizador; ninguna de estas proyecciones
+reemplaza el A_i complejo almacenado. El motor conserva Re(A_i), Im(A_i),
+módulo y fase. La interfaz inspecciona el coeficiente complejo y la
+probabilidad por separado.
 
 ## Cambios de base
 
