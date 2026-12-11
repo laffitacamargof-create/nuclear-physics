@@ -282,6 +282,7 @@ def build_fermionic_occupation_lattice(
         amplitude = complex(psi[basis_index])
         nodes.append({
             "id": bitstring,
+            "basis_index": position,
             "label": "|" + bitstring + "⟩",
             "bitstring": bitstring,
             "occupation": list(occupied),
