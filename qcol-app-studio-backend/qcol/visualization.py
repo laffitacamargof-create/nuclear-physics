@@ -65,6 +65,40 @@ def _occupation_momentum(occupation: tuple[int, ...], mode_momenta):
         return None
     return float(sum(mode_momenta[index] for index in occupation))
 
+def _declared_observable_matrices(artifact: Any, n_qubits: int):
+    """Materialize optional model-supplied Hermitian observables for this basis.
+
+    Plugins may expose artifact.visualization_observables as
+    {id: operator} or {id: {operator, label, unit}}. Operators must be
+    OpenFermion-compatible and act on the mapped qubit register.
+    """
+    declared = getattr(artifact, "visualization_observables", {}) or {}
+    if not isinstance(declared, Mapping):
+        return {}
+    matrices = {}
+    for raw_id, raw_spec in declared.items():
+        observable_id = str(raw_id).strip()
+        if not observable_id or observable_id in {"energy", "basis_index"}:
+            continue
+        spec = raw_spec if isinstance(raw_spec, Mapping) and "operator" in raw_spec else {"operator": raw_spec}
+        try:
+            matrix = np.asarray(
+                get_sparse_operator(spec["operator"], n_qubits=n_qubits).toarray(),
+                dtype=np.complex128,
+            )
+        except Exception:
+            continue
+        if matrix.shape != (1 << n_qubits, 1 << n_qubits):
+            continue
+        if not np.allclose(matrix, matrix.conj().T, atol=1e-9):
+            continue
+        matrices[observable_id] = {
+            "matrix": matrix,
+            "label": str(spec.get("label", observable_id)),
+            "unit": str(spec.get("unit", "unspecified")),
+        }
+    return matrices
+
 
 def _unavailable(run_id: str, reason: str) -> Dict[str, Any]:
     return {
@@ -150,6 +184,7 @@ def build_visualization_payload(record: Any) -> Dict[str, Any]:
     if not isinstance(mapping_metadata, Mapping):
         mapping_metadata = {}
     mode_momenta = _declared_mode_momenta(mapping_metadata, n_qubits)
+    observable_matrices = _declared_observable_matrices(artifact, n_qubits)
     occupations = tuple(combinations(range(n_qubits), particle_number))
     cirq_indices = tuple(_cirq_statevector_index(item) for item in occupations)
     matrix_indices = tuple(_openfermion_matrix_index(item) for item in occupations)
@@ -167,9 +202,17 @@ def build_visualization_payload(record: Any) -> Dict[str, Any]:
             "label": "|" + "".join(str(bit) for bit in occupation) + "⟩",
             "bitstring": "".join(str(bit) for bit in occupation),
             "occupation": list(occupation),
-            "momentum": _occupation_momentum(occupation, mode_momenta),
+            "momentum": (
+                float(np.real(observable_matrices["momentum"]["matrix"][matrix_index, matrix_index]))
+                if "momentum" in observable_matrices
+                else _occupation_momentum(occupation, mode_momenta)
+            ),
             "energy": float(np.real(hamiltonian[matrix_index, matrix_index])),
             "amplitude": _complex_json(amplitude),
+            "observables": {
+                key: float(np.real(spec["matrix"][matrix_index, matrix_index]))
+                for key, spec in observable_matrices.items()
+            },
         })
 
     couplings = []
@@ -212,11 +255,19 @@ def build_visualization_payload(record: Any) -> Dict[str, Any]:
         "basisLabel": f"Base JW de ocupación · N={particle_number} · {n_qubits} qubits",
         "coordinate_spaces": {
             "x": [
-                {"id": "momentum", "label": "Momento total p", "unit": mapping_metadata.get("momentum_unit", "unidad de momento"), "available": mode_momenta is not None},
+                {"id": "momentum", "label": "Momento total p", "unit": mapping_metadata.get("momentum_unit", "unidad de momento"), "available": mode_momenta is not None or "momentum" in observable_matrices},
                 {"id": "basis_index", "label": "Índice de base", "unit": "índice", "available": True},
+                *[
+                    {"id": "observable:" + key, "label": spec["label"] + " · ⟨i|O|i⟩", "unit": spec["unit"], "available": True}
+                    for key, spec in observable_matrices.items() if key != "momentum"
+                ],
             ],
             "y": [
                 {"id": "energy", "label": "Energía diagonal ⟨i|H|i⟩", "unit": (getattr(artifact, "units", {}) or {}).get("energy", "unspecified"), "available": True},
+                *[
+                    {"id": "observable:" + key, "label": spec["label"] + " · ⟨i|O|i⟩", "unit": spec["unit"], "available": True}
+                    for key, spec in observable_matrices.items() if key != "momentum"
+                ],
             ],
             "z": {"id": "amplitude", "label": "Amplitud de probabilidad", "available": True},
             "default_x": "momentum" if mode_momenta is not None else "basis_index",
@@ -231,9 +282,9 @@ def build_visualization_payload(record: Any) -> Dict[str, Any]:
             "task_id": str(result.task_id),
             "state_is_exact_reference": False,
             "state_is_ideal_simulation_of_optimized_ansatz": True,
-            "momentum_available": mode_momenta is not None,
+            "momentum_available": mode_momenta is not None or "momentum" in observable_matrices,
             "diagonal_energy_definition": "Re(<i|H_JW|i>)",
             "coupling_definition": "<i|H_JW|j>",
-            "momentum_definition": "sum of explicitly declared occupied-mode momenta" if mode_momenta is not None else None,
+            "momentum_definition": ("diagonal matrix element of the declared momentum operator" if "momentum" in observable_matrices else "sum of explicitly declared occupied-mode momenta") if (mode_momenta is not None or "momentum" in observable_matrices) else None,
         },
     }
