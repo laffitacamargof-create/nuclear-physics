@@ -42,7 +42,9 @@ La álgebra se expone mediante POST /laffita/reconfigure.
 ## Módulos
 
 ### qcol/laffita_space.py
-Define nodos con amplitud compleja, acoplamientos con pesos complejos, cadenas y polígonos; valida identificadores y referencias; calcula desplazamientos, área vectorial orientada, área y perímetro. La topología no se infiere de distancias.
+Define nodos con amplitud compleja, acoplamientos con pesos complejos, cadenas y polígonos; valida identificadores y referencias; calcula desplazamientos complejos, área vectorial orientada, perímetro y
+residuo de planaridad. En ciclos no planos etiqueta la magnitud como norma del
+área vectorial, no como área superficial. La topología no se infiere de distancias.
 
 ### qcol/laffita_topology.py
 Construye cadenas desde caminos declarados y polígonos desde ciclos del grafo de acoplamiento. Calcula componentes conexos, rango cíclico (β₁ = E − V + β₀) y característica de Euler. La enumeración de todos los ciclos simples puede crecer exponencialmente y por eso tiene un límite configurable.
