@@ -54,7 +54,13 @@
     const axes=[{x:len,y:0,c:"#59a9ff",t:"X · p"},{x:0,y:-len,c:"#50d6a0",t:"Y · E"},{x:len*.5,y:-len*.55,c:"#f1bd62",t:"Z · "+($("viewSelect").value==="probability"?"|cᵢ|²":$("viewSelect").value==="phase"?"arg(cᵢ)":"|cᵢ|")}];
     axes.forEach(a=>{ctx.beginPath();ctx.moveTo(o.x,o.y);ctx.lineTo(o.x+a.x,o.y+a.y);ctx.strokeStyle=a.c;ctx.lineWidth=2;ctx.stroke();ctx.fillStyle=a.c;ctx.font="12px system-ui";ctx.fillText(a.t,o.x+a.x+5,o.y+a.y-5);});
   }
-  function amplitude(n){const a=Number(n.amplitude)||0;if($("viewSelect").value==="probability")return a*a;if($("viewSelect").value==="phase")return Number(n.phase)||0;return a;}
+  function complexParts(value){
+    if(value&&typeof value==="object"&&Number.isFinite(Number(value.real)))return {real:Number(value.real),imag:Number(value.imag)||0};
+    return {real:Number(value)||0,imag:0};
+  }
+  function complexMagnitude(value){const z=complexParts(value);return Math.hypot(z.real,z.imag);}
+  function complexPhase(value,fallback){const z=complexParts(value);return (z.real!==0||z.imag!==0)?Math.atan2(z.imag,z.real):(Number(fallback)||0);}
+  function amplitude(n){const a=complexMagnitude(n.amplitude);if($("viewSelect").value==="probability")return a*a;if($("viewSelect").value==="phase")return complexPhase(n.amplitude,n.phase);return a;}
   function renderDetails(){
     const d=state.data;if(!d)return;
     $("totalEnergy").textContent=Number.isFinite(d.energy)?Number(d.energy).toPrecision(7):"—";
@@ -64,7 +70,7 @@
     $("basisCaption").textContent=d.basisLabel||"Base declarada por el modelo";
     const node=(d.nodes||[]).find(n=>n.id===state.selected);
     $("nodeDetails").innerHTML=node?[
-      ["Estado",node.label||node.id],["Momento p",fmt(node.momentum)],["Energía diagonal",fmt(node.energy)],["Amplitud |cᵢ|",fmt(node.amplitude)],["Probabilidad",fmt((Number(node.amplitude)||0)**2)],["Fase",fmt(node.phase)]
+      ["Estado",node.label||node.id],["Momento p",fmt(node.momentum)],["Energía diagonal",fmt(node.energy)],["Amplitud |cᵢ|",fmt(complexMagnitude(node.amplitude))],["Probabilidad",fmt(complexMagnitude(node.amplitude)**2)],["Fase",fmt(complexPhase(node.amplitude,node.phase))]
     ].map(([k,v])=>'<div class="detail-line"><span>'+escapeHtml(k)+'</span><strong>'+escapeHtml(v)+'</strong></div>').join(""):'<span class="muted">Selecciona un vértice.</span>';
     const edges=d.couplings||[];$("couplingList").innerHTML=edges.length?edges.map(c=>'<div class="coupling-line"><span>'+escapeHtml(c.source+' ↔ '+c.target)+'</span><strong>'+escapeHtml(c.label||fmt(c.value))+'</strong></div>').join(""):'<span class="muted">No se recibieron acoplamientos.</span>';
     const levels=state.baseData?.stationaryStates||[];
@@ -82,26 +88,30 @@
   }
   function saveSession(payload){
     const id=stableId(payload),key=STORE_PREFIX+"run:"+id;
-    const previous=localStorage.getItem(key);
-    const entry={schema:"qsv-session/1.0",sessionId:id,runId:payload.run_id||null,
-      savedAt:new Date().toISOString(),model:payload.modelLabel||payload.model_id||"unknown",
-      status:payload.status||"received",source:"Quantum App backend",payload:payload};
-    const serialized=JSON.stringify(entry);
-    if(previous===serialized)return id;
     let history=[];
-    try{history=JSON.parse(previous||"[]");}catch{history=[];}
-    if(!Array.isArray(history))history=[history];
+    try{history=JSON.parse(localStorage.getItem(key)||"[]");}catch{history=[];}
+    if(!Array.isArray(history))history=history?[history]:[];
+    const previous=history[history.length-1];
+    // Replayed SSE snapshots are idempotent: do not append the same payload twice.
+    if(previous&&JSON.stringify(previous.payload)===JSON.stringify(payload))return id;
+    const entry={schema:"qsv-session/1.0",sessionId:id,runId:payload.run_id||null,
+      revision:history.length+1,savedAt:new Date().toISOString(),model:payload.modelLabel||payload.model_id||"unknown",
+      status:payload.status||"received",source:"Quantum App backend",payload:payload};
     history.push(entry);
-    // Never evict or replace earlier runs/revisions automatically.
+    // Append-only history: never replace a previous run or revision automatically.
     localStorage.setItem(key,JSON.stringify(history));
     const indexKey=STORE_PREFIX+"index";
-    const index=JSON.parse(localStorage.getItem(indexKey)||"[]");
+    let index=[];try{index=JSON.parse(localStorage.getItem(indexKey)||"[]");}catch{index=[];}
+    if(!Array.isArray(index))index=[];
     if(!index.includes(id)){index.push(id);localStorage.setItem(indexKey,JSON.stringify(index));}
     return id;
   }
-  function setData(payload){
+  function applyPayload(payload,persist){
     if(!payload||typeof payload!=="object")throw new Error("Payload inválido: se requiere un objeto.");
-    state.sessionId=saveSession(payload);
+    const qubits=Number(payload.n_qubits??payload.nQubits??payload.qubit_count);
+    if(Number.isFinite(qubits)&&(qubits<1||qubits>8))throw new Error("El motor visual admite de 1 a 8 qubits; recibido: "+qubits+".");
+    if(Array.isArray(payload.nodes)&&payload.nodes.length>256)throw new Error("Un máximo de 256 configuraciones de base (8 qubits) puede representarse en una sesión.");
+    state.sessionId=persist?saveSession(payload):stableId(payload);
     if(!Array.isArray(payload.nodes)) {
       state.data=null;state.baseData=null;renderDetails();
       setStatus("Sesión almacenada · falta adaptador de magnitudes visuales",true);
@@ -110,8 +120,9 @@
     }
     state.data=structuredClone(payload);state.baseData=structuredClone(payload);state.selected=payload.nodes[0]?.id??null;state.frame=0;$("stateSelect").value=payload.stateKind==="temporal"?"temporal":payload.stateKind==="stationary"?"stationary":"ground";
     $("presetSelect").value=payload.presetId||$("presetSelect").value;
-    renderDetails();setStatus("Sesión "+state.sessionId+" · "+payload.nodes.length+" estados almacenados",true);draw();
+    renderDetails();setStatus("Sesión "+state.sessionId+" · "+payload.nodes.length+" estados · "+(Number.isFinite(qubits)?qubits+" qubits":"qubits no declarados"),true);draw();
   }
+  function setData(payload){applyPayload(payload,true);}
   function listSessions(){
     const ids=JSON.parse(localStorage.getItem(STORE_PREFIX+"index")||"[]");
     return ids.map(id=>{const history=JSON.parse(localStorage.getItem(STORE_PREFIX+"run:"+id)||"[]");const latest=Array.isArray(history)?history[history.length-1]:history;return {sessionId:id,revisions:Array.isArray(history)?history.length:1,savedAt:latest?.savedAt,model:latest?.model,status:latest?.status};});
@@ -120,7 +131,7 @@
     const history=JSON.parse(localStorage.getItem(STORE_PREFIX+"run:"+id)||"[]");
     const entry=Array.isArray(history)?history[history.length-1]:history;
     if(!entry?.payload)throw new Error("Sesión no encontrada: "+id);
-    setData(entry.payload);return entry;
+    applyPayload(entry.payload,false);return entry;
   }
   function getSessionHistory(id){
     return JSON.parse(localStorage.getItem(STORE_PREFIX+"run:"+id)||"[]");
