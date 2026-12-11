@@ -2,7 +2,7 @@ import unittest
 
 from fastapi import HTTPException
 
-from qcol.laffita_api import change_basis, compare_invariants, evolve, reconfigure, topology
+from qcol.laffita_api import change_basis, compare_invariants, evolve, quantum_geometry, reconfigure, topology
 
 
 class LaffitaApiTests(unittest.TestCase):
@@ -117,6 +117,16 @@ class LaffitaApiTests(unittest.TestCase):
         })
         self.assertEqual(result["invariants"]["hyperedge_count"], 1)
         self.assertEqual(result["invariants"]["directed_hyperedge_count"], 1)
+
+    def test_quantum_geometry_endpoint_returns_projective_invariants(self):
+        result = quantum_geometry({
+            "n_modes": 1,
+            "states": [[1, 0], [0.7071067811865475, 0.7071067811865475]],
+            "hamiltonian": [[0, 0], [0, 1]],
+        })
+        self.assertEqual(result["schema_version"], "laffita-quantum-geometry/1.0")
+        self.assertEqual(result["quantum_geometry"]["snapshot_count"], 2)
+        self.assertEqual(len(result["hamiltonian_spectral_invariants"]["eigenvalues"]), 2)
 
     def test_invalid_input_returns_422(self):
         with self.assertRaises(HTTPException) as raised:
