@@ -963,6 +963,7 @@ def create_run(payload: Dict[str, Any] = Body(...)) -> Dict[str, Any]:
         "status": snapshot["status"],
         "status_url": f"/runs/{record.run_id}",
         "stream_url": f"/runs/{record.run_id}/stream",
+        "visualization_url": f"/runs/{record.run_id}/visualization",
         "cancel_url": f"/runs/{record.run_id}/cancel",
     }
 
@@ -976,6 +977,24 @@ def list_runs() -> Dict[str, Any]:
 @app.get("/runs/{run_id}")
 def get_run(run_id: str) -> Dict[str, Any]:
     return _record(run_id).snapshot()
+
+
+@app.get("/runs/{run_id}/visualization")
+def get_run_visualization(run_id: str) -> Dict[str, Any]:
+    """Return the read-only physical-space projection for a completed run."""
+    record = _record(run_id)
+    if record.status != "completed":
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "code": "visualization_requires_completed_run",
+                "message": "The visualization projection is available after a run completes.",
+                "status": record.status,
+            },
+        )
+    from .visualization import build_visualization_payload
+
+    return build_visualization_payload(record)
 
 
 def _terminal_snapshot_for_advisor(run_id: str) -> Dict[str, Any]:
