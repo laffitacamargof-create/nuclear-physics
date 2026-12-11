@@ -177,6 +177,7 @@ def evolve_laffita_fermionic_state(
             "couplings": payload["couplings"],
             "chains": payload["chains"],
             "polygons": payload["polygons"],
+            "metadata": payload["metadata"],
             "physical_invariants": diagnostics["physical_invariants"],
             "geometric_invariants": diagnostics["geometric_invariants"],
         })
@@ -548,6 +549,7 @@ def evolve_laffita_time_dependent_state(
             "couplings": payload["couplings"],
             "chains": payload["chains"],
             "polygons": payload["polygons"],
+            "metadata": payload["metadata"],
             "physical_invariants": diagnostics["physical_invariants"],
             "geometric_invariants": diagnostics["geometric_invariants"],
             "propagator": "midpoint_exponential",
