@@ -89,7 +89,7 @@
       ctx.strokeStyle=selected?"#59a9ff":"#fff2";ctx.lineWidth=selected?2:1;ctx.stroke();
       ctx.fillStyle="#e8eef6";ctx.font="11px system-ui";ctx.fillText(p.node.label||p.node.id,p.x+10,p.y-10);
     });
-    const zBasis=state.data.current_state_space||state.data.default_state_space||"position";
+    const zBasis=$("stateSpaceSelect").selectedOptions[0]?.textContent||state.data.current_state_space||state.data.default_state_space||"posición";
     const xLabel=$("axisXSelect").selectedOptions[0]?.textContent||state.axisX;
     const yLabel=$("axisYSelect").selectedOptions[0]?.textContent||state.axisY;
     $("dataNotice").textContent="Z: coeficientes de la función de onda en la base de "+zBasis+" (altura seleccionable: amplitud, probabilidad o fase). X: "+xLabel+". Y: "+yLabel+". Los valores son expectativas calculadas en cada estado de esa base; los observables no declarados no se inventan.";
