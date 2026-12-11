@@ -104,13 +104,19 @@ def evolve(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
             )
             method = "exact_exponential_for_static_H"
 
+        first = frames[0]
         return {
             "schema_version": "laffita-evolution/1.0",
             "engine": "Espacio de Laffita",
             "frame_count": len(frames),
             "dynamics_method": method,
+            "stateKind": "temporal",
             "vertex_semantics": "complete_fermionic_fock_configurations",
             "amplitude_semantics": "complex_probability_amplitude_in_selected_basis",
+            "nodes": first["nodes"],
+            "couplings": first["couplings"],
+            "chains": first["chains"],
+            "polygons": first["polygons"],
             "frames": frames,
         }
     except KeyError as exc:
