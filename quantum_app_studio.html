@@ -24,7 +24,7 @@ border:1px solid var(--line);font-size:11px;white-space:pre-wrap}.log{background
 border-radius:10px;padding:12px;min-height:380px;max-height:620px;overflow:auto;font:11px/1.5 monospace;white-space:pre-wrap}
 .card{border:1px solid var(--line);background:#0d1520;border-radius:10px;padding:10px;margin:8px 0}
 .muted{color:var(--muted);font-size:10px;line-height:1.45}.success{color:var(--green)}.danger{color:var(--red)}
-.hidden{display:none!important}.artifact{white-space:pre-wrap;max-height:250px;overflow:auto;font:10px monospace;background:#070b11;padding:8px}
+.hidden{display:none!important}.artifact{white-space:pre-wrap;max-height:250px;overflow:auto;font:10px monospace;background:#070b11;padding:8px}.visualizer-shell{margin-top:14px;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:#0b111b}.visualizer-shell h2{padding:14px 16px;margin:0;border-bottom:1px solid var(--line)}.visualizer-frame{display:block;width:100%;height:850px;border:0;background:#09111b}@media(max-width:700px){.visualizer-frame{height:720px}}
 @media(max-width:1050px){.grid{grid-template-columns:1fr}.top{position:static}}
 </style>
 </head>
@@ -84,8 +84,10 @@ QASM2/PyQASM → ExecutionAdapter → LocalAer → evidence/verification.
 Work: QIntern Project 21. Backend source: laffitacamargof-create/nuclear-physics.
 </div></div>
 </section>
-</div></main>
-
+</div>
+<section class="visualizer-shell"><h2>4 · Quantum State Visual Engine</h2><iframe id="visualizerFrame" class="visualizer-frame" title="Quantum state visual engine" src="quantum-state-visualizer/index.html" loading="lazy"></iframe></section>
+</main>
+<script src="quantum-state-visualizer/visualizer-bridge.js"></script>
 <script>
 /*
 Set this to the public FastAPI URL exposed by Colab.
@@ -168,6 +170,7 @@ function event(type,e){
  $("runStatus").textContent=`Run ${runId}\nStatus: ${d.status||type}`;
  if(type.includes("qasm"))$("artifacts").innerHTML='<span class="success">QASM2 event received.</span><pre class="artifact">'+safe(d)+'</pre>';
  if(type==="verification_complete"||type==="completed")$("verification").innerHTML='<span class="success">Verification event received.</span><pre class="artifact">'+safe(d)+'</pre>';
+ if(type==="completed"&&window.QuantumAppVisualBridge){window.QuantumAppVisualBridge.ingestRun(runId,$("visualizerFrame")).then(x=>log("✓ Visualizer stored run "+x.run_id,"success")).catch(e=>log("Visualizer bridge: "+e.message,"danger"));}
  if(["completed","failed","cancelled"].includes(type)){ $("execute").disabled=false;if(es)es.close(); }
 }
 function safe(x){return JSON.stringify(x,null,2).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;")}
