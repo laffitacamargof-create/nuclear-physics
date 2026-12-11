@@ -119,7 +119,48 @@ def with_generated_polygons(
         nodes=space.nodes, couplings=space.couplings, chains=space.chains,
         polygons=polygons, name=space.name,
         metadata={**dict(space.metadata), "polygon_generation": "declared_coupling_cycles"},
+        hyperedges=space.hyperedges,
     )
+
+
+def hypergraph_invariants(space: LaffitaSpace) -> dict[str, int]:
+    """Betti/Euler diagnostics of the bipartite vertex-hyperedge incidence graph."""
+    hyperedges = list(space.hyperedges)
+    total_vertices = len(space.nodes) + len(hyperedges)
+    incidence_count = sum(len(edge.vertices) for edge in hyperedges)
+    adjacency = {f"v:{node.id}": set() for node in space.nodes}
+    adjacency.update({f"e:{edge.id}": set() for edge in hyperedges})
+    for edge in hyperedges:
+        edge_key = f"e:{edge.id}"
+        for vertex in edge.vertices:
+            vertex_key = f"v:{vertex}"
+            adjacency[edge_key].add(vertex_key)
+            adjacency[vertex_key].add(edge_key)
+    unseen = set(adjacency)
+    components = 0
+    while unseen:
+        components += 1
+        stack = [unseen.pop()]
+        while stack:
+            current = stack.pop()
+            for neighbor in adjacency[current] & unseen:
+                unseen.remove(neighbor)
+                stack.append(neighbor)
+    beta_1 = incidence_count - total_vertices + components
+    return {
+        "hyperedge_count": len(hyperedges),
+        "hyperedge_incidence_count": incidence_count,
+        "hypergraph_component_count": components,
+        "hypergraph_cycle_rank_beta_1": beta_1,
+        "hypergraph_euler_characteristic": total_vertices - incidence_count,
+        "input_port_count": sum(len(edge.inputs) for edge in hyperedges),
+        "output_port_count": sum(len(edge.outputs) for edge in hyperedges),
+        "bidirectional_hyperedge_count": sum(edge.port_semantics == "bidirectional" for edge in hyperedges),
+        "input_only_hyperedge_count": sum(edge.port_semantics == "input_only" for edge in hyperedges),
+        "output_only_hyperedge_count": sum(edge.port_semantics == "output_only" for edge in hyperedges),
+        "directed_hyperedge_count": sum(edge.port_semantics == "directed" for edge in hyperedges),
+        "overlapping_port_vertex_count": sum(bool(edge.overlapping_ports) for edge in hyperedges),
+    }
 
 
 def topology_invariants(space: LaffitaSpace) -> dict[str, int]:
@@ -133,4 +174,5 @@ def topology_invariants(space: LaffitaSpace) -> dict[str, int]:
         "euler_characteristic": len(space.nodes) - len(edges),
         "directed_edge_count": sum(1 for edge in space.couplings if edge.directed),
         "undirected_edge_count": sum(1 for edge in space.couplings if not edge.directed),
+        **hypergraph_invariants(space),
     }
