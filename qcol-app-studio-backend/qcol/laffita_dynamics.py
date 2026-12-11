@@ -277,3 +277,81 @@ def build_laffita_mode_snapshot(
             ],
         },
     }
+
+
+def evolve_laffita_time_dependent_state(
+    initial_state: Sequence[complex],
+    hamiltonian_at: Any,
+    n_modes: int,
+    times: Sequence[float],
+    *,
+    x_observable: str,
+    y_observable: str,
+    hbar: float = 1.0,
+    observable_matrices: Mapping[str, Any] | None = None,
+    mode_momenta: Sequence[float] | None = None,
+    units: Mapping[str, str] | None = None,
+) -> list[dict[str, Any]]:
+    """Evolve under H(t) with a second-order midpoint propagator.
+
+    Each interval uses exp[-i H((t_k+t_{k+1})/2) Δt / ħ]. The propagator
+    is unitary when every sampled Hamiltonian is Hermitian. This is a
+    controlled numerical integrator, not an exact solution for arbitrary H(t).
+    """
+    psi = np.asarray(initial_state, dtype=np.complex128).reshape(-1)
+    dimension = 1 << int(n_modes)
+    if psi.size != dimension:
+        raise ValueError("Initial state dimension does not match n_modes.")
+    if not np.all(np.isfinite(psi.real)) or not np.all(np.isfinite(psi.imag)):
+        raise ValueError("Initial state entries must be finite.")
+    norm = float(np.vdot(psi, psi).real)
+    if abs(norm - 1.0) > 1e-7:
+        raise ValueError("The initial state must be normalized.")
+    if not np.isfinite(hbar) or hbar <= 0:
+        raise ValueError("hbar must be finite and positive.")
+    sample_times = [float(t) for t in times]
+    if len(sample_times) < 1 or not all(np.isfinite(t) for t in sample_times):
+        raise ValueError("Provide at least one finite time.")
+    if any(b <= a for a, b in zip(sample_times, sample_times[1:])):
+        raise ValueError("Time samples must be strictly increasing.")
+
+    def checked_hamiltonian(time: float) -> np.ndarray:
+        matrix = np.asarray(hamiltonian_at(time), dtype=np.complex128)
+        if matrix.shape != (dimension, dimension):
+            raise ValueError(f"Hamiltonian at t={time:g} has an invalid shape.")
+        if not np.all(np.isfinite(matrix.real)) or not np.all(np.isfinite(matrix.imag)):
+            raise ValueError(f"Hamiltonian at t={time:g} contains non-finite entries.")
+        if not np.allclose(matrix, matrix.conj().T, atol=1e-9):
+            raise ValueError(f"Hamiltonian at t={time:g} must be Hermitian.")
+        return matrix
+
+    snapshots: list[dict[str, Any]] = []
+    for index, time in enumerate(sample_times):
+        if index:
+            previous = sample_times[index - 1]
+            midpoint = 0.5 * (previous + time)
+            h_mid = checked_hamiltonian(midpoint)
+            psi = expm((-1j / hbar) * h_mid * (time - previous)) @ psi
+        h_now = checked_hamiltonian(time)
+        space, diagnostics = build_laffita_fermionic_snapshot(
+            psi, h_now, n_modes,
+            x_observable=x_observable,
+            y_observable=y_observable,
+            observable_matrices=observable_matrices,
+            mode_momenta=mode_momenta,
+            units=units,
+            name=f"Espacio de Laffita · t={time:g}",
+        )
+        payload = space.to_dict()
+        snapshots.append({
+            "time": time,
+            "nodes": payload["nodes"],
+            "couplings": payload["couplings"],
+            "chains": payload["chains"],
+            "polygons": payload["polygons"],
+            "physical_invariants": diagnostics["physical_invariants"],
+            "geometric_invariants": diagnostics["geometric_invariants"],
+            "propagator": "midpoint_exponential",
+            "hamiltonian_time_dependent": True,
+        })
+    return snapshots
