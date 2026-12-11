@@ -75,6 +75,8 @@ def evolve(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
     try:
         from .laffita_dynamics import (
             evolve_laffita_fermionic_state,
+            evolve_laffita_mode_state,
+            evolve_laffita_time_dependent_mode_state,
             evolve_laffita_time_dependent_state,
         )
 
@@ -86,6 +88,9 @@ def evolve(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
         x_observable = str(payload["x_observable"])
         y_observable = str(payload["y_observable"])
         hbar = float(payload.get("hbar", 1.0))
+        graph_type = str(payload.get("graph_type", "fock"))
+        if graph_type not in {"fock", "mode"}:
+            raise ValueError("graph_type must be 'fock' or 'mode'.")
         common = {
             "x_observable": x_observable,
             "y_observable": y_observable,
@@ -93,6 +98,8 @@ def evolve(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
             "mode_momenta": payload.get("mode_momenta"),
             "units": payload.get("units"),
         }
+        if graph_type == "mode":
+            common["mode_labels"] = payload.get("mode_labels")
         observable_matrices = payload.get("observable_matrices")
         if observable_matrices:
             common["observable_matrices"] = {
@@ -127,15 +134,16 @@ def evolve(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
                         return (1.0 - alpha) * h0 + alpha * h1
                 return parsed[-1][1]
 
-            frames = evolve_laffita_time_dependent_state(
-                initial, hamiltonian_at, n_modes, times, **common
+            evolve = (
+                evolve_laffita_time_dependent_mode_state
+                if graph_type == "mode" else evolve_laffita_time_dependent_state
             )
+            frames = evolve(initial, hamiltonian_at, n_modes, times, **common)
             method = "midpoint_exponential_with_linear_H_interpolation"
         else:
             hamiltonian = _complex_array(payload["hamiltonian"], name="hamiltonian", matrix=True)
-            frames = evolve_laffita_fermionic_state(
-                initial, hamiltonian, n_modes, times, **common
-            )
+            evolve = evolve_laffita_mode_state if graph_type == "mode" else evolve_laffita_fermionic_state
+            frames = evolve(initial, hamiltonian, n_modes, times, **common)
             method = "exact_exponential_for_static_H"
 
         first = frames[0]
@@ -171,8 +179,17 @@ def evolve(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
             "frame_count": len(frames),
             "dynamics_method": method,
             "stateKind": "temporal",
-            "vertex_semantics": "complete_fermionic_fock_configurations",
-            "amplitude_semantics": "complex_probability_amplitude_in_selected_basis",
+            "vertex_semantics": first.get(
+                "vertex_semantics",
+                "independent_fermionic_field_modes" if graph_type == "mode"
+                else "complete_fermionic_fock_configurations",
+            ),
+            "graph_type": graph_type,
+            "amplitude_semantics": (
+                "complex_mode_amplitude_with_relative_coherence_phase"
+                if graph_type == "mode"
+                else "complex_probability_amplitude_in_selected_basis"
+            ),
             "nodes": first["nodes"],
             "couplings": first["couplings"],
             "chains": first["chains"],
