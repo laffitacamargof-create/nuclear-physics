@@ -13,3 +13,5 @@
 .geometry-details{font-size:11px}.geometry-cycle{padding:8px 0;border-bottom:1px solid #263548}.geometry-cycle:last-child{border-bottom:0}.geometry-cycle strong{display:block;color:var(--text);margin-bottom:4px}.geometry-cycle span{display:block;color:var(--muted);margin-top:2px}
 
 .operator-mode-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:10px}.operator-actions{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}.operator-actions button{font-size:11px}.operator-actions button:disabled{opacity:.45;cursor:not-allowed}#operatorStatus{font-size:10px;line-height:1.5;margin-top:6px}
+
+#physicalInvariants{display:grid;grid-template-columns:1fr 1fr;gap:8px}.geometry-cycle{display:flex;flex-direction:column;gap:4px;padding:8px 0;border-bottom:1px solid var(--line)}.geometry-cycle:last-child{border-bottom:0}
