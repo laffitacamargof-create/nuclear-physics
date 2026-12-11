@@ -146,7 +146,9 @@
         axisValue(b,j,state.axisY)-axisValue(a,i,state.axisY),
         amplitude(b)-amplitude(a)
       ]:[0,0,0];
-      return '<div class="coupling-line"><span>'+escapeHtml(c.source+' ↔ '+c.target)+'<br><small>ΔR = ('+vector.map(v=>Number(v).toPrecision(3)).join(', ')+')</small></span><strong>'+escapeHtml(c.label||fmt(c.value))+'</strong></div>';
+      const weight=complexParts(c.value),phase=Math.atan2(weight.imag,weight.real);
+      const complexLabel=fmt(weight.real)+(weight.imag>=0?" + ":" − ")+fmt(Math.abs(weight.imag))+"i";
+      return '<div class="coupling-line"><span>'+escapeHtml(c.source+' ↔ '+c.target)+'<br><small>ΔR = ('+vector.map(v=>Number(v).toPrecision(3)).join(', ')+')</small><br><small>φ(Hᵢⱼ) = '+escapeHtml(fmt(phase))+' rad</small></span><strong>'+escapeHtml(complexLabel)+'<br><small>|Hᵢⱼ| = '+escapeHtml(fmt(c.magnitude))+'</small></strong></div>';
     }).join(""):'<span class="muted">No se recibieron acoplamientos.</span>';
     const cycles=d.geometryCycles||[];
     $("geometryDetails").innerHTML=cycles.length?cycles.map((cycle,i)=>{
