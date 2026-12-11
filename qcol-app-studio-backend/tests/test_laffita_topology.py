@@ -29,14 +29,15 @@ class LaffitaTopologyTests(unittest.TestCase):
         self.assertEqual(inv["underlying_edge_count"], 5)
         self.assertEqual(inv["cycle_rank_beta_1"], 2)
 
-    def test_enumerates_simple_cycles_from_edges_only(self):
+    def test_enumerates_all_simple_cycles_from_edges_only(self):
         cycles = enumerate_simple_cycles(self.space)
-        self.assertEqual(len(cycles), 2)
+        # The graph contains two triangles and their outer quadrilateral.
+        self.assertEqual(len(cycles), 3)
         self.assertTrue(all(self.space.polygon_is_supported_by_graph(p) for p in cycles))
 
     def test_builds_polygon_copy_without_mutating_original(self):
         generated = with_generated_polygons(self.space)
-        self.assertEqual(len(generated.polygons), 2)
+        self.assertEqual(len(generated.polygons), 3)
         self.assertEqual(len(self.space.polygons), 0)
 
     def test_validates_user_paths(self):
