@@ -84,6 +84,12 @@ def test_visualization_projection_uses_vqe_circuit_and_mapped_hamiltonian():
     assert np.isclose(occupied["observables"]["spin_projection"], -1.0)
     assert payload["coordinate_spaces"]["default_x"] == "momentum"
     assert any(item["id"] == "observable:spin_projection" for item in payload["coordinate_spaces"]["y"])
+    representations = {item["id"]: item for item in payload["state_representations"]}
+    assert {"position", "momentum", "energy", "spin_projection"} <= set(representations)
+    momentum_nodes = representations["momentum"]["nodes"]
+    assert np.isclose(sum(abs(node["amplitude"]["real"] + 1j * node["amplitude"]["imag"]) ** 2 for node in momentum_nodes), 1.0)
+    assert max(abs(node["amplitude"]["real"] + 1j * node["amplitude"]["imag"]) for node in momentum_nodes) > 0.999
+    assert any(item["id"] == "spin_projection" for item in payload["state_observable_spaces"])
 
 
 def test_declared_mode_momenta_are_summed_only_from_explicit_metadata():
