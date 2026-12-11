@@ -56,3 +56,14 @@ Do not persist the full ZIP base64 evidence archive in localStorage. Store the c
 - X and Y can be selected independently from backend-declared observables. Z is reserved for amplitude, probability, or phase. Generic operators are checked for dimension and Hermiticity before they become plot coordinates.
 - The projection currently supports completed Jordan–Wigner ground-state VQE runs. It does not claim QAE or time evolution support.
 - The current validated JW execution composition remains 2–4 modes. The eight-qubit visualization envelope does not promote the Python VQE cell to eight qubits.
+
+
+## Operator transformation bridge
+
+The visualizer's operator panel sends QSV_OPERATOR_REQUEST to its embedding page. The existing visualizer bridge validates that the message came from the configured iframe and forwards it through the already-installed window.pyq transport:
+
+- POST /runs/{run_id}/visualization/operator
+- JSON body: {"operations":[{"type":"transfer","source_mode":0,"target_mode":1}]}
+- Response: the original run projection with a rebuilt fermionic_mode_geometry, operator_sequence, and operator_transition summary.
+
+The connector does not create a second run or rerun VQE. It reconstructs the retained optimized ansatz state, applies the requested fermionic ladder operators with CAR signs, normalizes each nonzero result, and rebuilds the mode geometry. The iframe receives QSV_OPERATOR_RESULT and updates the same run's append-only browser history. Resetting sends an empty operator sequence and restores the original VQE state.
