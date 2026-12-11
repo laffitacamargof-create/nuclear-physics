@@ -186,7 +186,7 @@ def _build_state_representations(
             _occupation_momentum(occ, mode_momenta) for occ in occupations
         ])
     spaces = [
-        {"id": "basis_index", "label": "Índice de estado en la base elegida", "unit": "índice", "available": True},
+        {"id": "basis_index", "label": "Índice de base (auxiliar; no es observable físico)", "unit": "índice", "available": True},
         {"id": "energy", "label": "Energía", "unit": energy_unit, "available": True},
         *[
             {"id": key, "label": spec["label"], "unit": spec["unit"], "available": True}
