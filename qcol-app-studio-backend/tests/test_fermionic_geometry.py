@@ -168,6 +168,43 @@ class FermionicModeGeometryTests(unittest.TestCase):
         self.assertTrue(geometry["free_hamiltonian_verified"])
         self.assertEqual(len(geometry["representations"][0]["couplings"]), 1)
 
+    def test_triangle_coupling_graph_produces_a_polygon_cycle(self):
+        n = 3
+        h = np.asarray([
+            [0.0, 0.2, 0.3],
+            [0.2, 0.0, 0.4],
+            [0.3, 0.4, 0.0],
+        ], dtype=complex)
+        full = np.zeros((1 << n, 1 << n), dtype=complex)
+        for source in range(1 << n):
+            occupied = {i for i in range(n) if source & (1 << (n - 1 - i))}
+            for annihilate in occupied:
+                for create in range(n):
+                    if create in occupied and create != annihilate:
+                        continue
+                    sign = -1 if sum(mode < annihilate for mode in occupied) % 2 else 1
+                    remaining = set(occupied)
+                    remaining.remove(annihilate)
+                    if create in remaining:
+                        continue
+                    if sum(mode < create for mode in remaining) % 2:
+                        sign = -sign
+                    remaining.add(create)
+                    target = sum(1 << (n - 1 - mode) for mode in remaining)
+                    full[target, source] += h[create, annihilate] * sign
+        psi = np.zeros(1 << n, dtype=complex)
+        for mode in range(n):
+            psi[fock_index((mode,), n)] = 1 / np.sqrt(n)
+        geometry = build_fermionic_mode_geometry(
+            psi, full, n, mode_momenta=(-1.0, 0.0, 1.0)
+        )
+        rep = geometry["representations"][0]
+        self.assertEqual(len(rep["couplings"]), 3)
+        self.assertEqual(rep["geometric_invariants"]["cycle_count"], 1)
+        self.assertEqual(len(rep["cycles"][0]["vertices"]), 3)
+        self.assertGreater(rep["cycles"][0]["reference_perimeter"], 0.0)
+        self.assertGreater(rep["cycles"][0]["reference_area_vector_norm"], 0.0)
+
 
 if __name__ == "__main__":
     unittest.main()
