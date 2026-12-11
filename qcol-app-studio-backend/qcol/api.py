@@ -1306,3 +1306,8 @@ if __name__ == "__main__":
         port=int(os.getenv("QCOL_API_PORT", "8000")),
         reload=False,
     )
+
+
+# Independent Espacio de Laffita engine endpoints.
+from .laffita_api import router as laffita_router
+app.include_router(laffita_router)
