@@ -159,6 +159,8 @@ class TestWavefunctionBasisRepresentations(unittest.TestCase):
         representations, spaces = _build_state_representations(
             statevector,
             (1, 2),
+            ((0,), (1,)),
+            2,
             hamiltonian,
             observables,
             (-2.0, 3.0),
