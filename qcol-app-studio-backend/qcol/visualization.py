@@ -146,7 +146,7 @@ def build_visualization_payload(record: Any) -> Dict[str, Any]:
         return _unavailable(run_id, "Mapped Hamiltonian is not Hermitian within tolerance.")
 
     particle_number = len(occupied)
-    mapping_metadata = initial_meta.get("mapping_metadata", {})
+    mapping_metadata = realization.get("mapping_metadata", {})
     if not isinstance(mapping_metadata, Mapping):
         mapping_metadata = {}
     mode_momenta = _declared_mode_momenta(mapping_metadata, n_qubits)
