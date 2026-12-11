@@ -5,6 +5,7 @@ import numpy as np
 from qcol.fermionic_geometry import (
     apply_fermionic_operator_sequence,
     build_fermionic_mode_geometry,
+    build_fermionic_occupation_lattice,
     expand_operator_request,
     one_body_density_matrix,
 )
@@ -69,6 +70,55 @@ class FermionicOperatorActionTests(unittest.TestCase):
             )
         )
         self.assertAlmostEqual(transformed[fock_index((1,), 2)], -1.0)
+
+
+class FermionicOccupationLatticeTests(unittest.TestCase):
+    def test_vertices_carry_full_complex_fock_amplitudes_not_mode_occupations(self):
+        state = np.zeros(4, dtype=complex)
+        state[fock_index((0,), 2)] = 1 / np.sqrt(2)
+        state[fock_index((1,), 2)] = 1j / np.sqrt(2)
+        hamiltonian = np.zeros((4, 4), dtype=complex)
+        hamiltonian[1, 2] = 0.3 + 0.2j
+        hamiltonian[2, 1] = 0.3 - 0.2j
+        lattice = build_fermionic_occupation_lattice(state, hamiltonian, 2)
+        self.assertEqual(lattice["vertex_semantics"], "complete_fermionic_fock_configurations")
+        self.assertEqual(len(lattice["nodes"]), 2)
+        self.assertEqual({node["bitstring"] for node in lattice["nodes"]}, {"10", "01"})
+        first = next(node for node in lattice["nodes"] if node["bitstring"] == "10")
+        second = next(node for node in lattice["nodes"] if node["bitstring"] == "01")
+        self.assertAlmostEqual(first["amplitude"]["real"], 1 / np.sqrt(2))
+        self.assertAlmostEqual(second["amplitude"]["imag"], 1 / np.sqrt(2))
+        self.assertAlmostEqual(first["probability"], 0.5)
+        self.assertAlmostEqual(lattice["physical_invariants"]["configuration_probability_sum"], 1.0)
+        self.assertEqual(len(lattice["couplings"]), 1)
+
+    def test_vacuum_is_the_single_zero_amplitude_occupation_vertex(self):
+        state = np.zeros(4, dtype=complex)
+        state[0] = 1.0
+        lattice = build_fermionic_occupation_lattice(state, np.zeros((4, 4)), 2)
+        self.assertEqual(len(lattice["nodes"]), 1)
+        self.assertEqual(lattice["nodes"][0]["bitstring"], "00")
+        self.assertAlmostEqual(abs(complex(
+            lattice["nodes"][0]["amplitude"]["real"],
+            lattice["nodes"][0]["amplitude"]["imag"]
+        )), 1.0)
+        self.assertEqual(lattice["nodes"][0]["occupation"], [])
+        self.assertEqual(lattice["active_particle_sectors"], [0])
+
+    def test_lattice_warns_that_noncommuting_observables_are_not_a_joint_distribution(self):
+        state = np.zeros(4, dtype=complex)
+        state[fock_index((0,), 2)] = 1.0
+        x = np.diag([0, 1, 2, 3]).astype(complex)
+        y = np.zeros((4, 4), dtype=complex)
+        y[1, 2] = y[2, 1] = 1.0
+        lattice = build_fermionic_occupation_lattice(
+            state, np.zeros((4, 4)), 2,
+            observable_matrices={
+                "position": {"matrix": x, "label": "Posición", "unit": "m"},
+                "momentum": {"matrix": y, "label": "Momento", "unit": "kg m/s"},
+            },
+        )
+        self.assertIn("no joint probability", lattice["geometry_warning"])
 
 
 class FermionicModeGeometryTests(unittest.TestCase):
