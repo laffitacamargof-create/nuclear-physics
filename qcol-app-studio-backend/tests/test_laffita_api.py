@@ -46,6 +46,7 @@ class LaffitaApiTests(unittest.TestCase):
         self.assertEqual(len(result["nodes"]), 2)
         self.assertEqual(len(result["frames"][1]["nodes"]), 2)
         self.assertEqual(result["default_state_space"], "mode:mode")
+        self.assertEqual(result["frames"][0]["metadata"]["basis_id"], "independent_fermionic_modes")
         self.assertEqual(result["fermionic_mode_geometry"]["representations"][0]["id"], "mode")
 
     def test_time_dependent_endpoint_interpolates_hermitian_samples(self):
