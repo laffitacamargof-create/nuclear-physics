@@ -2,7 +2,7 @@ import unittest
 
 from fastapi import HTTPException
 
-from qcol.laffita_api import evolve
+from qcol.laffita_api import compare_invariants, evolve, reconfigure
 
 
 class LaffitaApiTests(unittest.TestCase):
@@ -44,6 +44,28 @@ class LaffitaApiTests(unittest.TestCase):
             result["dynamics_method"],
             "midpoint_exponential_with_linear_H_interpolation",
         )
+
+    def test_reconfiguration_endpoint_returns_coordinate_transition(self):
+        result = reconfigure({
+            "source": {
+                "nodes": [{"id": "n0", "o1": 0, "o2": 0, "amplitude": {"real": 1, "imag": 0}}],
+            },
+            "target": {
+                "nodes": [{"id": "n0", "o1": 2, "o2": 3, "amplitude": {"real": 0, "imag": 1}}],
+            },
+        })
+        self.assertEqual(result["algebra"], "LaffitaReconfigurationGroupoid/1.0")
+        self.assertEqual(result["node_maps"][0]["delta_O1"], 2)
+        self.assertEqual(result["node_maps"][0]["delta_A"], {"real": -1, "imag": 1})
+
+    def test_invariant_comparison_endpoint(self):
+        result = compare_invariants({
+            "snapshots": [
+                {"physical_invariants": {"state_norm": 1.0}},
+                {"physical_invariants": {"state_norm": 1.0}},
+            ]
+        })
+        self.assertEqual(result["physical"]["state_norm"]["status"], "invariant")
 
     def test_invalid_input_returns_422(self):
         with self.assertRaises(HTTPException) as raised:
