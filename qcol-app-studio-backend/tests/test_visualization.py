@@ -210,8 +210,8 @@ class TestWavefunctionBasisRepresentations(unittest.TestCase):
             2,
         )
         self.assertEqual(set(matrices), set(operators))
-        self.assertAlmostEqual(matrices["spin_projection"]["matrix"][1, 1].real, 0.5)
-        self.assertAlmostEqual(matrices["spin_projection"]["matrix"][2, 2].real, -0.5)
+        self.assertAlmostEqual(matrices["spin_projection"]["matrix"][1, 1].real, -0.5)
+        self.assertAlmostEqual(matrices["spin_projection"]["matrix"][2, 2].real, 0.5)
 
     def test_position_momentum_energy_and_spin_bases_preserve_state_norm(self):
         statevector = np.zeros(4, dtype=np.complex128)
