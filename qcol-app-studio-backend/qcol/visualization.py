@@ -104,6 +104,105 @@ def _declared_observable_matrices(artifact: Any, n_qubits: int):
     return matrices
 
 
+def _build_state_representations(
+    statevector: np.ndarray,
+    matrix_indices: tuple[int, ...],
+    hamiltonian: np.ndarray,
+    observable_matrices: Mapping[str, Any],
+    mode_momenta,
+    momentum_unit: str,
+    energy_unit: str,
+):
+    """Expand the same physical state in computational, momentum, energy and declared observable bases.
+
+    Each representation is an eigenbasis of its defining Hermitian operator.
+    X/Y values are expectation values of observables in each basis vector;
+    Z is the complex expansion coefficient of the state in that basis.
+    """
+    sector_h = hamiltonian[np.ix_(matrix_indices, matrix_indices)]
+    psi = np.asarray([statevector[index] for index in matrix_indices], dtype=np.complex128)
+    dim = len(matrix_indices)
+    identity = np.eye(dim, dtype=np.complex128)
+    bases = [{
+        "id": "position",
+        "label": "Posición / configuración (base computacional)",
+        "unit": "configuración",
+        "matrix": identity,
+    }]
+    if mode_momenta is not None:
+        pdiag = np.asarray([
+            _occupation_momentum(tuple(i for i, bit in enumerate(format(index, f"0{len(mode_momenta)}b")) if bit == "1"), mode_momenta)
+            for index in range(dim)
+        ], dtype=float)
+        # Rebuild the diagonal in the actual fixed-particle occupation ordering.
+        occupations = tuple(combinations(range(len(mode_momenta)), len(tuple(i for i in range(len(mode_momenta)) if (matrix_indices[0] >> i) & 1))))
+        # matrix_indices order corresponds to combinations() used by the caller.
+        pdiag = np.asarray([_occupation_momentum(occ, mode_momenta) for occ in occupations], dtype=float)
+        bases.append({"id": "momentum", "label": "Momento", "unit": momentum_unit, "matrix": np.diag(pdiag)})
+    if np.allclose(sector_h, sector_h.conj().T, atol=1e-9):
+        bases.append({"id": "energy", "label": "Energía", "unit": energy_unit, "matrix": sector_h})
+    for key, spec in observable_matrices.items():
+        if key in {"momentum", "energy", "position"}:
+            continue
+        full = spec["matrix"]
+        restricted = full[np.ix_(matrix_indices, matrix_indices)]
+        bases.append({"id": key, "label": spec["label"], "unit": spec["unit"], "matrix": restricted})
+
+    observable_ops = {"energy": sector_h}
+    observable_ops.update({
+        key: spec["matrix"][np.ix_(matrix_indices, matrix_indices)]
+        for key, spec in observable_matrices.items()
+    })
+    if mode_momenta is not None and "momentum" not in observable_ops:
+        observable_ops["momentum"] = np.diag([
+            _occupation_momentum(occ, mode_momenta)
+            for occ in combinations(range(len(mode_momenta)), len(tuple(i for i in range(len(mode_momenta)) if (matrix_indices[0] >> i) & 1)))
+        ])
+    spaces = [
+        {"id": "energy", "label": "Energía", "unit": energy_unit, "available": True},
+        *[
+            {"id": key, "label": spec["label"], "unit": spec["unit"], "available": True}
+            for key, spec in observable_matrices.items() if key not in {"energy", "position"}
+        ],
+    ]
+    if mode_momenta is not None and "momentum" not in observable_ops:
+        spaces.append({"id": "momentum", "label": "Momento", "unit": momentum_unit, "available": True})
+    representations = []
+    for basis in bases:
+        operator = np.asarray(basis["matrix"], dtype=np.complex128)
+        if operator.shape != (dim, dim) or not np.allclose(operator, operator.conj().T, atol=1e-9):
+            continue
+        try:
+            eigenvalues, eigenvectors = np.linalg.eigh(operator)
+        except np.linalg.LinAlgError:
+            continue
+        coefficients = eigenvectors.conj().T @ psi
+        nodes = []
+        for index, (eigenvalue, vector, coefficient) in enumerate(zip(eigenvalues, eigenvectors.T, coefficients)):
+            values = {
+                key: float(np.real(np.vdot(vector, obs @ vector)))
+                for key, obs in observable_ops.items()
+            }
+            nodes.append({
+                "id": f"{basis['id']}:{index}",
+                "label": f"{basis['id']} · {index}",
+                "basis_index": index,
+                "basis_eigenvalue": float(np.real(eigenvalue)),
+                "amplitude": _complex_json(complex(coefficient)),
+                "observables": values,
+                "energy": values.get("energy"),
+                "momentum": values.get("momentum"),
+            })
+        representations.append({
+            "id": basis["id"],
+            "label": basis["label"],
+            "unit": basis["unit"],
+            "basis_dimension": dim,
+            "nodes": nodes,
+        })
+    return representations, spaces
+
+
 def _unavailable(run_id: str, reason: str) -> Dict[str, Any]:
     return {
         "schema_version": SCHEMA_VERSION,
@@ -236,6 +335,12 @@ def build_visualization_payload(record: Any) -> Dict[str, Any]:
 
     measured_energy = getattr(result, "reconstructed_energy", None)
     statevector_energy = complex(np.vdot(statevector_openfermion_order, hamiltonian @ statevector_openfermion_order))
+    momentum_unit = str(mapping_metadata.get("momentum_unit", "unidad de momento"))
+    state_representations, state_observable_spaces = _build_state_representations(
+        statevector_openfermion_order, matrix_indices, hamiltonian,
+        observable_matrices, mode_momenta, momentum_unit,
+        (getattr(artifact, "units", {}) or {}).get("energy", "unspecified"),
+    )
     return {
         "schema_version": SCHEMA_VERSION,
         "run_id": run_id,
@@ -279,6 +384,9 @@ def build_visualization_payload(record: Any) -> Dict[str, Any]:
         },
         "modelLabel": "General spin-orbital · Jordan–Wigner",
         "nodes": nodes,
+        "state_representations": state_representations,
+        "state_observable_spaces": state_observable_spaces,
+        "default_state_space": "position",
         "couplings": couplings,
         "provenance": {
             "run_id": run_id,
