@@ -123,11 +123,19 @@ def _build_state_representations(
     psi = np.asarray([statevector[index] for index in matrix_indices], dtype=np.complex128)
     dim = len(matrix_indices)
     identity = np.eye(dim, dtype=np.complex128)
+    position_spec = observable_matrices.get("position")
+    position_matrix = (
+        position_spec["matrix"][np.ix_(matrix_indices, matrix_indices)]
+        if position_spec is not None else identity
+    )
     bases = [{
         "id": "position",
-        "label": "Posición / configuración (base computacional; según definición de modos)",
-        "unit": "configuración",
-        "matrix": identity,
+        "label": (
+            position_spec["label"] if position_spec is not None
+            else "Posición / configuración (base computacional; según definición de modos)"
+        ),
+        "unit": position_spec["unit"] if position_spec is not None else "configuración",
+        "matrix": position_matrix,
     }]
     if mode_momenta is not None:
         # matrix_indices follows the same combinations() order as the sector basis.
@@ -135,6 +143,12 @@ def _build_state_representations(
         occupations = tuple(combinations(range(len(mode_momenta)), particle_number))
         pdiag = np.asarray([_occupation_momentum(occ, mode_momenta) for occ in occupations], dtype=float)
         bases.append({"id": "momentum", "label": "Momento", "unit": momentum_unit, "matrix": np.diag(pdiag)})
+    elif "momentum" in observable_matrices:
+        momentum_spec = observable_matrices["momentum"]
+        bases.append({
+            "id": "momentum", "label": momentum_spec["label"], "unit": momentum_spec["unit"],
+            "matrix": momentum_spec["matrix"][np.ix_(matrix_indices, matrix_indices)],
+        })
     if np.allclose(sector_h, sector_h.conj().T, atol=1e-9):
         bases.append({"id": "energy", "label": "Energía", "unit": energy_unit, "matrix": sector_h})
     for key, spec in observable_matrices.items():
@@ -150,9 +164,10 @@ def _build_state_representations(
         for key, spec in observable_matrices.items()
     })
     if mode_momenta is not None and "momentum" not in observable_ops:
+        particle_number = int(matrix_indices[0]).bit_count()
+        occupations = tuple(combinations(range(len(mode_momenta)), particle_number))
         observable_ops["momentum"] = np.diag([
-            _occupation_momentum(occ, mode_momenta)
-            for occ in combinations(range(len(mode_momenta)), len(tuple(i for i in range(len(mode_momenta)) if (matrix_indices[0] >> i) & 1)))
+            _occupation_momentum(occ, mode_momenta) for occ in occupations
         ])
     spaces = [
         {"id": "basis_index", "label": "Índice de estado en la base elegida", "unit": "índice", "available": True},
