@@ -26,7 +26,7 @@ class LaffitaTopologyTests(unittest.TestCase):
         self.assertEqual(cycle_rank(self.space), 2)
         inv = topology_invariants(self.space)
         self.assertEqual(inv["vertex_count"], 5)
-        self.assertEqual(inv["undirected_edge_count"], 5)
+        self.assertEqual(inv["underlying_edge_count"], 5)
         self.assertEqual(inv["cycle_rank_beta_1"], 2)
 
     def test_enumerates_simple_cycles_from_edges_only(self):
@@ -44,6 +44,26 @@ class LaffitaTopologyTests(unittest.TestCase):
         self.assertEqual(chain.nodes, ("a", "b", "c"))
         with self.assertRaises(ValueError):
             build_chains_from_paths(self.space, [("a", "isolated")])
+
+    def test_directed_chain_and_cycle_orientation_are_preserved(self):
+        directed = LaffitaSpace(
+            nodes=tuple(LaffitaNode(key, i, 0, 0.5) for i, key in enumerate("abc")),
+            couplings=(
+                LaffitaCoupling("a", "b", directed=True),
+                LaffitaCoupling("b", "c", directed=True),
+                LaffitaCoupling("c", "a", directed=True),
+            ),
+        )
+        self.assertEqual(
+            build_chains_from_paths(directed, [("a", "b", "c")])[0].nodes,
+            ("a", "b", "c"),
+        )
+        with self.assertRaises(ValueError):
+            build_chains_from_paths(directed, [("b", "a")])
+        cycles = enumerate_simple_cycles(directed)
+        self.assertEqual(len(cycles), 1)
+        self.assertEqual(cycles[0].vertices, ("a", "b", "c"))
+        self.assertEqual(cycle_rank(directed), 1)
 
 
 if __name__ == "__main__":
