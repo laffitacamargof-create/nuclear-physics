@@ -58,7 +58,7 @@ def build_visualization_payload(record: Any) -> Dict[str, Any]:
     result = getattr(record, "result", None)
     if artifact is None or result is None:
         return _unavailable(run_id, "The in-memory scientific artifact/result is unavailable.")
-    if str(getattr(artifact, "mapping", "")).lower() not in {"jordan_wigner", "jordan_wigner.v1", "jw"}:
+    if str(getattr(artifact, "mapping", "")).strip().lower() not in {"jordan_wigner", "jordan_wigner.v1", "jordan-wigner", "jordan–wigner", "jw"}:
         return _unavailable(run_id, "This first visual projection supports Jordan–Wigner runs only.")
     if str(getattr(result, "task_id", "")) != "ground_state_energy":
         return _unavailable(run_id, "This projection currently supports VQE ground-state runs only.")
