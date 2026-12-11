@@ -158,7 +158,9 @@ def _visualization_observables(spin_instance, plugin):
     ]
     for observable_id, keys, projection_field, label, unit in specs:
         values = numeric_mode_values(keys, projection_field=projection_field)
-        if values is None:
+        if values is None or max(values) - min(values) <= 1e-12:
+            # A constant number-weighted operator cannot distinguish states in
+            # a fixed-particle sector and therefore cannot define a useful basis.
             continue
         fermion_operator = FermionOperator()
         for mode, coefficient in zip(mode_labels, values):
