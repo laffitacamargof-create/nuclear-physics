@@ -184,7 +184,7 @@
       $("dataNotice").textContent="Se conservó el resultado completo de Python. No se generaron nodos porque el backend todavía no entregó una representación visual con estados, momento, energía y amplitudes.";
       $("emptyState").hidden=false;draw();refreshSessionList();return;
     }
-    state.data=structuredClone(payload);state.baseData=structuredClone(payload);state.selected=payload.nodes[0]?.id??null;state.frame=0;configureStateSpaces(payload);configureAxes(payload);$("stateSelect").value=payload.stateKind==="temporal"?"temporal":payload.stateKind==="stationary"?"stationary":"ground";
+    state.data=structuredClone(displayPayload);state.baseData=structuredClone(displayPayload);state.selected=displayPayload.nodes[0]?.id??null;state.frame=0;configureStateSpaces(displayPayload);configureAxes(displayPayload);$("stateSelect").value=displayPayload.stateKind==="temporal"?"temporal":displayPayload.stateKind==="stationary"?"stationary":"ground";
     if((displayPayload.state_representations||[]).length)applyStateSpace(displayPayload.default_state_space||"mode");
     $("presetSelect").value=payload.presetId||$("presetSelect").value;
     renderDetails();
