@@ -186,9 +186,15 @@ class LaffitaSpace:
     def to_dict(self) -> dict[str, Any]:
         return {
             "name": self.name,
-            "coordinate_definition": "R_i=(O1_i,O2_i,A_i), rendered as (O1_i,O2_i,|A_i|)",
+            "coordinate_definition": "R_i=(O1_i,O2_i,A_i), where A_i is the complex probability amplitude of basis state i",
+            "real_embedding_convention": "Z_i=|A_i| for the current 3D renderer; complex A_i is retained exactly",
             "nodes": [{
-                "id": n.id, "R": [n.o1, n.o2, n.amplitude_real, n.amplitude_imag],
+                "id": n.id,
+                "R": [n.o1, n.o2, {"real": n.amplitude.real, "imag": n.amplitude.imag}],
+                "R_components": {"O1": n.o1, "O2": n.o2, "A": {
+                    "real": n.amplitude.real, "imag": n.amplitude.imag,
+                    "modulus": abs(n.amplitude), "phase": n.phase,
+                }},
                 "position3d": list(n.position3d), "amplitude": {
                     "real": n.amplitude.real, "imag": n.amplitude.imag,
                     "modulus": abs(n.amplitude), "phase": n.phase,
