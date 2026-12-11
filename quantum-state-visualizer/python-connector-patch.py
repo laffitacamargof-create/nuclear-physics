@@ -2,7 +2,7 @@
 # Existing connectors that call GET /runs/{run_id}/visualization need no patch.
 # The backend commit below is the first commit in this branch containing
 # qcol.visualization.build_visualization_payload().
-BACKEND_COMMIT = "8a6de18a88104b35304d4815fdc804d749158114"
+BACKEND_COMMIT = "dcce25aa9d62a6fa2c8e50f443a6745695828616"
 
 
 def _visualization(rec):
