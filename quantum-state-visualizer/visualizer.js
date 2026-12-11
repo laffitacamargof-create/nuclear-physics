@@ -136,7 +136,7 @@
     }).join(""):'<span class="muted">No se recibieron acoplamientos.</span>';
     const cycles=d.geometryCycles||[];
     $("geometryDetails").innerHTML=cycles.length?cycles.map((cycle,i)=>{
-      const points=(cycle.vertices||[]).map(index=>allNodes.find((n,k)=>Number(n.basis_index??k)===Number(index))).filter(Boolean);
+      const points=(cycle.vertices||[]).map(index=>allNodes.find((n,k)=>Number(n.vertex_index??k)===Number(index))).filter(Boolean);
       if(points.length<3)return "";
       const coords=points.map(n=>[axisValue(n,allNodes.indexOf(n),state.axisX),axisValue(n,allNodes.indexOf(n),state.axisY),amplitude(n)]);
       let perimeter=0,area=[0,0,0];
