@@ -1,0 +1,97 @@
+(() => {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  const canvas = $("stateCanvas"), ctx = canvas.getContext("2d");
+  const state = { data:null, selected:null, yaw:-0.65, pitch:0.42, zoom:1, drag:null, frame:0, playing:false, timer:null, allowedOrigin:location.origin };
+  const catalog = {
+    jw_ground_state: {
+      label:"Fermiones · General spin-orbital · Jordan–Wigner",
+      presets:{
+        two_modes_one_particle:{label:"2 modos · 1 partícula · hopping",modes:2,particles:1,unit:"MeV",reference:-0.08309518948453004},
+        four_modes_two_particles:{label:"4 modos · 2 partículas · términos 1 y 2 cuerpos",modes:4,particles:2,unit:"MeV",reference:null}
+      }
+    }
+  };
+  const presetSelect=$("presetSelect"), hSelect=$("hamiltonianSelect");
+  function setStatus(text,ok=false){$("connectionStatus").lastElementChild.textContent=text;$("connectionStatus").querySelector(".status-dot").style.background=ok?"var(--green)":"var(--gold)";}
+  function resize(){const r=canvas.getBoundingClientRect(),dpr=Math.min(devicePixelRatio||1,2);canvas.width=Math.max(1,Math.floor(r.width*dpr));canvas.height=Math.max(1,Math.floor(r.height*dpr));ctx.setTransform(dpr,0,0,dpr,0,0);draw();}
+  function project(n,w,h,range){
+    const x=(n.momentum??0)/range.x,y=(n.energy??0)/range.y,z=(n._amp??0)/range.z;
+    const cy=Math.cos(state.yaw),sy=Math.sin(state.yaw),cp=Math.cos(state.pitch),sp=Math.sin(state.pitch);
+    const rx=x*cy-y*sy, ry=x*sy+y*cy, rz=z;
+    const py=ry*cp-rz*sp,pz=ry*sp+rz*cp;
+    const scale=Math.min(w,h)*.31*state.zoom,depth=4+pz;
+    return {x:w/2+rx*scale*4/depth,y:h*.59-py*scale*4/depth,depth};
+  }
+  function draw(){
+    const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;
+    ctx.clearRect(0,0,w,h);
+    const g=ctx.createRadialGradient(w*.5,h*.48,10,w*.5,h*.5,Math.max(w,h)*.7);g.addColorStop(0,"#172b40");g.addColorStop(1,"#09111b");ctx.fillStyle=g;ctx.fillRect(0,0,w,h);
+    const data=state.data;if(!data||!data.nodes?.length){drawAxes(w,h);return;}
+    const nodes=data.nodes.map(n=>({...n,_amp:amplitude(n)}));
+    const maxAbs=(arr,key)=>Math.max(1e-9,...arr.map(n=>Math.abs(Number(n[key])||0)));
+    const range={x:maxAbs(nodes,"momentum"),y:maxAbs(nodes,"energy"),z:Math.max(1,...nodes.map(n=>Math.abs(n._amp)))};
+    const points=new Map(nodes.map(n=>[n.id,{...project(n,w,h,range),node:n}]));
+    drawAxes(w,h);
+    (data.couplings||[]).forEach(c=>{
+      const a=points.get(c.source),b=points.get(c.target);if(!a||!b)return;
+      const strength=Math.abs(Number(c.value)||0),width=1+Math.min(5,strength*3);
+      ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);
+      ctx.strokeStyle=(Number(c.value)<0)?"rgba(255,123,123,.8)":"rgba(80,214,160,.8)";ctx.lineWidth=width;ctx.stroke();
+      const mx=(a.x+b.x)/2,my=(a.y+b.y)/2;ctx.fillStyle="#b5c5d8";ctx.font="10px system-ui";ctx.fillText(c.label||Number(c.value).toPrecision(3),mx+5,my-5);
+    });
+    [...points.values()].sort((a,b)=>a.depth-b.depth).forEach(p=>{
+      const selected=state.selected===p.node.id,r=selected?9:6+Math.min(5,p.node._amp*5);
+      ctx.beginPath();ctx.arc(p.x,p.y,r,0,Math.PI*2);ctx.fillStyle=selected?"#fff":"#f1bd62";ctx.shadowColor="#f1bd62";ctx.shadowBlur=selected?18:9;ctx.fill();ctx.shadowBlur=0;
+      ctx.strokeStyle=selected?"#59a9ff":"#fff2";ctx.lineWidth=selected?2:1;ctx.stroke();
+      ctx.fillStyle="#e8eef6";ctx.font="11px system-ui";ctx.fillText(p.node.label||p.node.id,p.x+10,p.y-10);
+    });
+    if(!nodes.some(n=>Number.isFinite(n.momentum))||!nodes.some(n=>Number.isFinite(n.energy))) $("dataNotice").textContent="Faltan coordenadas p o E: el motor no las inventa; revisa la base y el adaptador.";
+    else $("dataNotice").textContent="Coordenadas por estado recibidas del backend; energía total separada de energías diagonales.";
+  }
+  function drawAxes(w,h){
+    const o={x:w*.17,y:h*.8},len=Math.min(w,h)*.22;
+    const axes=[{x:len,y:0,c:"#59a9ff",t:"X · p"},{x:0,y:-len,c:"#50d6a0",t:"Y · E"},{x:len*.5,y:-len*.55,c:"#f1bd62",t:"Z · |cᵢ|"}];
+    axes.forEach(a=>{ctx.beginPath();ctx.moveTo(o.x,o.y);ctx.lineTo(o.x+a.x,o.y+a.y);ctx.strokeStyle=a.c;ctx.lineWidth=2;ctx.stroke();ctx.fillStyle=a.c;ctx.font="12px system-ui";ctx.fillText(a.t,o.x+a.x+5,o.y+a.y-5);});
+  }
+  function amplitude(n){const a=Number(n.amplitude)||0;if($("viewSelect").value==="probability")return a*a;if($("viewSelect").value==="phase")return Number(n.phase)||0;return a;}
+  function renderDetails(){
+    const d=state.data;if(!d)return;
+    $("totalEnergy").textContent=Number.isFinite(d.energy)?Number(d.energy).toPrecision(7):"—";
+    $("energyUnit").textContent=d.energyUnit||"Unidad no especificada";
+    $("modelName").textContent=d.modelLabel||"General spin-orbital";
+    $("stateLabel").textContent=d.stateKind==="ground"?"Fundamental (VQE)":d.stateKind==="stationary"?"Estacionario":"Temporal";
+    $("basisCaption").textContent=d.basisLabel||"Base declarada por el modelo";
+    const node=(d.nodes||[]).find(n=>n.id===state.selected);
+    $("nodeDetails").innerHTML=node?[
+      ["Estado",node.label||node.id],["Momento p",fmt(node.momentum)],["Energía diagonal",fmt(node.energy)],["Amplitud |cᵢ|",fmt(node.amplitude)],["Probabilidad",fmt((Number(node.amplitude)||0)**2)],["Fase",fmt(node.phase)]
+    ].map(([k,v])=>'<div class="detail-line"><span>'+escapeHtml(k)+'</span><strong>'+escapeHtml(v)+'</strong></div>').join(""):'<span class="muted">Selecciona un vértice.</span>';
+    const edges=d.couplings||[];$("couplingList").innerHTML=edges.length?edges.map(c=>'<div class="coupling-line"><span>'+escapeHtml(c.source+' ↔ '+c.target)+'</span><strong>'+escapeHtml(c.label||fmt(c.value))+'</strong></div>').join(""):'<span class="muted">No se recibieron acoplamientos.</span>';
+    $("emptyState").hidden=Boolean(d.nodes?.length);
+    $("timeControls").hidden=!(d.frames?.length);
+    const s=$("stateSelect");s.querySelector('[value="stationary"]').disabled=!(d.stationaryStates?.length);s.querySelector('[value="temporal"]').disabled=!(d.frames?.length);
+  }
+  function fmt(v){return Number.isFinite(Number(v))?Number(v).toPrecision(5):"No definido";}
+  function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+  function setData(payload){
+    if(!payload||!Array.isArray(payload.nodes))throw new Error("Payload inválido: se requiere nodes[].");
+    state.data=structuredClone(payload);state.selected=payload.nodes[0]?.id??null;state.frame=0;
+    $("presetSelect").value=payload.presetId||$("presetSelect").value;
+    renderDetails();setStatus("Resultado recibido · "+payload.nodes.length+" estados",true);draw();
+  }
+  function applyFrame(index){const frames=state.data?.frames||[];if(!frames.length)return;state.frame=Math.max(0,Math.min(frames.length-1,index));const f=frames[state.frame];state.data={...state.data,...f,nodes:f.nodes||state.data.nodes};$("timeSlider").max=String(frames.length-1);$("timeSlider").value=String(state.frame);$("timeOutput").textContent="t = "+fmt(f.time);renderDetails();draw();}
+  function stop(){state.playing=false;clearInterval(state.timer);$("playButton").textContent="Reproducir";}
+  $("playButton").addEventListener("click",()=>{if(state.playing){stop();return;}if(!state.data?.frames?.length)return;state.playing=true;$("playButton").textContent="Pausar";state.timer=setInterval(()=>{const next=(state.frame+1)%state.data.frames.length;applyFrame(next);},450);});
+  $("timeSlider").addEventListener("input",e=>{stop();applyFrame(Number(e.target.value));});
+  $("viewSelect").addEventListener("change",draw);
+  $("presetSelect").addEventListener("change",()=>{const p=catalog[hSelect.value].presets[presetSelect.value];setStatus(p.label+" · esperando resultado VQE");$("emptyState").hidden=false;$("emptyState").querySelector("span").textContent="Preset configurado ("+p.modes+" modos, "+p.particles+" partícula(s)). El resultado real debe llegar desde el backend.";$("totalEnergy").textContent="—";$("energyUnit").textContent="Esperando resultado VQE";});
+  hSelect.addEventListener("change",()=>{presetSelect.innerHTML=Object.entries(catalog[hSelect.value].presets).map(([id,p])=>'<option value="'+id+'">'+escapeHtml(p.label)+'</option>').join("");presetSelect.dispatchEvent(new Event("change"));});
+  canvas.addEventListener("pointerdown",e=>{state.drag={x:e.clientX,y:e.clientY};canvas.setPointerCapture(e.pointerId);});
+  canvas.addEventListener("pointermove",e=>{if(!state.drag)return;const dx=e.clientX-state.drag.x,dy=e.clientY-state.drag.y;state.yaw+=dx*.008;state.pitch=Math.max(-1.2,Math.min(1.2,state.pitch+dy*.008));state.drag={x:e.clientX,y:e.clientY};draw();});
+  canvas.addEventListener("pointerup",()=>state.drag=null);canvas.addEventListener("pointercancel",()=>state.drag=null);
+  canvas.addEventListener("wheel",e=>{e.preventDefault();state.zoom=Math.max(.55,Math.min(2.4,state.zoom*(e.deltaY>0?.92:1.08)));draw();},{passive:false});
+  canvas.addEventListener("click",e=>{if(!state.data?.nodes?.length)return;const r=canvas.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top,w=canvas.clientWidth,h=canvas.clientHeight;const nodes=state.data.nodes.map(n=>({...n,_amp:amplitude(n)}));const maxAbs=k=>Math.max(1e-9,...nodes.map(n=>Math.abs(Number(n[k])||0)));const range={x:maxAbs("momentum"),y:maxAbs("energy"),z:Math.max(1,...nodes.map(n=>Math.abs(n._amp)))};let best=null,dist=20;nodes.forEach(n=>{const p=project(n,w,h,range),d=Math.hypot(p.x-x,p.y-y);if(d<dist){dist=d;best=n.id;}});if(best){state.selected=best;renderDetails();draw();}});
+  window.addEventListener("message",e=>{if(state.allowedOrigin!=="*"&&e.origin!==state.allowedOrigin)return;if(e.data?.type==="QCOL_STATE_DATA"){try{setData(e.data.payload);}catch(err){setStatus("Error de datos: "+err.message);}}});
+  window.QuantumStateVisualizer={setData,setAllowedOrigin(origin){state.allowedOrigin=origin;},getCatalog:()=>catalog};
+  $("presetSelect").dispatchEvent(new Event("change"));resize();window.addEventListener("resize",resize);
+})();
