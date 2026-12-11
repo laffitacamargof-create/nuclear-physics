@@ -306,6 +306,10 @@ def build_quantum_realization(
         crosscheck_payloads={
             **dict(mapping.crosscheck_payloads),
             "domain_hamiltonian": hamiltonian.domain_hamiltonian,
+            # Optional mapped Hermitian operators consumed by visualization.py.
+            "visualization_observables": dict(
+                getattr(mapping, "visualization_observables", {}) or {}
+            ),
         },
         validation_checks=validation_checks,
         provenance={
