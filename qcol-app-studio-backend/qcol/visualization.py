@@ -19,10 +19,15 @@ MAX_VISUAL_QUBITS = 8
 MATRIX_TOLERANCE = 1e-10
 
 
-def _occupation_index(occupation: tuple[int, ...]) -> int:
-    """QCOL's JW convention: mode 0 is the most-significant basis bit."""
+def _cirq_statevector_index(occupation: tuple[int, ...]) -> int:
+    """Cirq's explicit q[0]..q[n-1] order: q[0] is the most-significant digit."""
     n_modes = len(occupation)
     return int(sum(int(value) << (n_modes - 1 - mode) for mode, value in enumerate(occupation)))
+
+
+def _openfermion_matrix_index(occupation: tuple[int, ...]) -> int:
+    """OpenFermion JW sparse-matrix convention: mode 0 is the least-significant bit."""
+    return int(sum(int(value) << mode for mode, value in enumerate(occupation)))
 
 
 def _complex_json(value: complex) -> Dict[str, float]:
@@ -110,25 +115,31 @@ def build_visualization_payload(record: Any) -> Dict[str, Any]:
 
     particle_number = len(occupied)
     occupations = tuple(combinations(range(n_qubits), particle_number))
-    indices = tuple(_occupation_index(item) for item in occupations)
-    sector_norm = float(sum(abs(statevector[index]) ** 2 for index in indices))
+    cirq_indices = tuple(_cirq_statevector_index(item) for item in occupations)
+    matrix_indices = tuple(_openfermion_matrix_index(item) for item in occupations)
+    statevector_openfermion_order = np.zeros_like(statevector)
+    for cirq_index, matrix_index in zip(cirq_indices, matrix_indices):
+        statevector_openfermion_order[matrix_index] = statevector[cirq_index]
+    sector_norm = float(sum(abs(statevector_openfermion_order[index]) ** 2 for index in matrix_indices))
+    if abs(sector_norm - 1.0) > 1e-7:
+        return _unavailable(run_id, "The optimized circuit does not remain inside the declared fixed-particle sector.")
     nodes = []
-    for occupation, index in zip(occupations, indices):
-        amplitude = complex(statevector[index])
+    for occupation, cirq_index, matrix_index in zip(occupations, cirq_indices, matrix_indices):
+        amplitude = complex(statevector[cirq_index])
         nodes.append({
             "id": "".join(str(bit) for bit in occupation),
             "label": "|" + "".join(str(bit) for bit in occupation) + "⟩",
             "bitstring": "".join(str(bit) for bit in occupation),
             "occupation": list(occupation),
             "momentum": None,
-            "energy": float(np.real(hamiltonian[index, index])),
+            "energy": float(np.real(hamiltonian[matrix_index, matrix_index])),
             "amplitude": _complex_json(amplitude),
         })
 
     couplings = []
-    for left_pos, left_index in enumerate(indices):
-        for right_pos in range(left_pos + 1, len(indices)):
-            right_index = indices[right_pos]
+    for left_pos, left_index in enumerate(matrix_indices):
+        for right_pos in range(left_pos + 1, len(matrix_indices)):
+            right_index = matrix_indices[right_pos]
             value = complex(hamiltonian[left_index, right_index])
             if abs(value) <= MATRIX_TOLERANCE:
                 continue
@@ -141,7 +152,7 @@ def build_visualization_payload(record: Any) -> Dict[str, Any]:
             })
 
     measured_energy = getattr(result, "reconstructed_energy", None)
-    statevector_energy = complex(np.vdot(statevector, hamiltonian @ statevector))
+    statevector_energy = complex(np.vdot(statevector_openfermion_order, hamiltonian @ statevector_openfermion_order))
     return {
         "schema_version": SCHEMA_VERSION,
         "run_id": run_id,
