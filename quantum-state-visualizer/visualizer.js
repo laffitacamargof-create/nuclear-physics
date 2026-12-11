@@ -51,19 +51,46 @@
   function configureStateSpaces(payload){
     const select=$("stateSpaceSelect"),items=payload.state_representations||[];
     select.innerHTML="";
-    items.forEach(item=>{const option=document.createElement("option");option.value=item.id;option.textContent=item.label;select.appendChild(option);});
-    if(!items.length){const option=document.createElement("option");option.value="position";option.textContent="Posición / configuración";select.appendChild(option);}
-    select.value=payload.default_state_space||"position";
+    items.forEach(item=>{const option=document.createElement("option");option.value=item.id;option.textContent="Configuraciones · "+item.label;select.appendChild(option);});
+    const modeGeometry=payload.fermionic_mode_geometry||{};
+    (modeGeometry.representations||[]).forEach(item=>{
+      const option=document.createElement("option");
+      option.value="mode:"+item.id;
+      option.textContent="Modos · "+item.label;
+      select.appendChild(option);
+    });
+    if(!select.options.length){const option=document.createElement("option");option.value="position";option.textContent="Configuración";select.appendChild(option);}
+    const preferred=payload.default_state_space||"occupation";
+    select.value=preferred;
+    if(select.value!==preferred&&modeGeometry.default_representation){
+      const modeValue="mode:"+modeGeometry.default_representation;
+      if([...select.options].some(option=>option.value===modeValue))select.value=modeValue;
+    }
     $("axisZLegend").textContent="Z · amplitud en "+(select.selectedOptions[0]?.textContent||"posición");
   }
   function applyStateSpace(id){
     const base=state.baseData;if(!base)return;
-    const rep=(base.state_representations||[]).find(item=>item.id===id);
+    const isMode=id.startsWith("mode:");
+    const modeId=isMode?id.slice(5):null;
+    const modeGeometry=base.fermionic_mode_geometry||{};
+    const rep=isMode
+      ?(modeGeometry.representations||[]).find(item=>item.id===modeId)
+      :(base.state_representations||[]).find(item=>item.id===id);
     if(!rep)return;
-    state.data={...base,nodes:structuredClone(rep.nodes),couplings:structuredClone(rep.couplings||[]),basisLabel:rep.label,current_state_space:rep.id,geometryCycles:structuredClone(rep.cycles||[])};
+    state.data={
+      ...base,
+      nodes:structuredClone(rep.nodes),
+      couplings:structuredClone(rep.couplings||[]),
+      basisLabel:(isMode?"Espacio de Laffita · modos · ":"Espacio de Laffita · configuraciones · ")+rep.label,
+      current_state_space:id,
+      vertex_semantics:isMode?"independent_fermionic_field_modes":"complete_fermionic_fock_configurations",
+      geometryCycles:structuredClone(rep.cycles||[])
+    };
     state.selected=state.data.nodes[0]?.id??null;
     configureAxes(state.data,true);
     $("axisZLegend").textContent="Z · amplitud en "+rep.label;
+    $("basisCaption").textContent=state.data.basisLabel;
+    $("visualTitle").textContent=isMode?"Espacio de Laffita · grafo de modos":"Espacio de Laffita · grafo de configuraciones";
     renderDetails();draw();
   }
   function draw(){
@@ -77,7 +104,7 @@
     const points=new Map(nodes.map(n=>[n.id,{...project(n,w,h,range),node:n}]));
     drawAxes(w,h);
     (data.geometryCycles||[]).forEach(cycle=>{
-      const polygon=(cycle.vertices||[]).map(index=>points.get(nodes[Number(index)]?.id)).filter(Boolean);
+      const polygon=(cycle.vertices||[]).map(vertex=>points.get(String(vertex))||points.get(nodes[Number(vertex)]?.id)).filter(Boolean);
       if(polygon.length<3)return;
       ctx.beginPath();ctx.moveTo(polygon[0].x,polygon[0].y);
       polygon.slice(1).forEach(point=>ctx.lineTo(point.x,point.y));
@@ -88,10 +115,18 @@
     });
     (data.couplings||[]).forEach(c=>{
       const a=points.get(c.source),b=points.get(c.target);if(!a||!b)return;
-      const cv=complexParts(c.value),strength=Number.isFinite(Number(c.magnitude))?Math.abs(Number(c.magnitude)):complexMagnitude(c.value),width=1+Math.min(5,strength*3);
+      const rawWeight=c.value??c.weight;
+      const cv=complexParts(rawWeight),strength=Number.isFinite(Number(c.magnitude))?Math.abs(Number(c.magnitude)):complexMagnitude(rawWeight),width=1+Math.min(5,strength*3);
       ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);
       ctx.strokeStyle=(cv.real<0)?"rgba(255,123,123,.8)":"rgba(80,214,160,.8)";ctx.lineWidth=width;ctx.stroke();
-      const mx=(a.x+b.x)/2,my=(a.y+b.y)/2;ctx.fillStyle="#b5c5d8";ctx.font="10px system-ui";ctx.fillText(c.label||Number(c.value).toPrecision(3),mx+5,my-5);
+      if(c.directed){
+        const angle=Math.atan2(b.y-a.y,b.x-a.x),size=7;
+        ctx.beginPath();ctx.moveTo(b.x,b.y);
+        ctx.lineTo(b.x-size*Math.cos(angle-.48),b.y-size*Math.sin(angle-.48));
+        ctx.lineTo(b.x-size*Math.cos(angle+.48),b.y-size*Math.sin(angle+.48));
+        ctx.closePath();ctx.fillStyle="rgba(80,214,160,.95)";ctx.fill();
+      }
+      const mx=(a.x+b.x)/2,my=(a.y+b.y)/2;ctx.fillStyle="#b5c5d8";ctx.font="10px system-ui";ctx.fillText(c.label||String(strength.toPrecision(3)),mx+5,my-5);
     });
     [...points.values()].sort((a,b)=>a.depth-b.depth).forEach(p=>{
       const selected=state.selected===p.node.id,r=selected?9:6+Math.min(5,p.node._amp*5);
@@ -107,8 +142,8 @@
       ?"Vértices: configuraciones completas de Fock |n⟩, con nᵢ∈{0,1}."
       :"Vértices: estados propios de la base "+zBasis+".";
     $("dataNotice").textContent=state.data.vertex_semantics==="complete_fermionic_fock_configurations"
-      ?vertexDescription+" Z = |C|, magnitud de la amplitud compleja en esta base; P = |C|². La fase se conserva en C. X: "+xLabel+(state.axisX==="basis_index"?" (coordenada auxiliar, no observable físico)":"")+". Y: "+yLabel+(state.axisY==="basis_index"?" (coordenada auxiliar, no observable físico)":"")+". Aristas: elementos no nulos del Hamiltoniano transformado entre los estados de esta base. "+(state.data.geometryWarning||"")
-      :"Z: amplitud de probabilidad. X: "+xLabel+". Y: "+yLabel+". No se inventan observables ni distribuciones conjuntas.";
+      ?vertexDescription+" Z = |C|, magnitud de la amplitud compleja en esta base; P = |C|². La fase se conserva en C. X: "+xLabel+(state.axisX==="basis_index"?" (coordenada auxiliar, no observable físico)":"")+". Y: "+yLabel+(state.axisY==="basis_index"?" (coordenada auxiliar, no observable físico)":"")+". Aristas: elementos no nulos del Hamiltoniano transformado entre configuraciones. "+(state.data.geometryWarning||"")
+      :"Vértices: modos fermiónicos independientes. Z = amplitud de modo; la coherencia compleja y la fase relativa se conservan en los datos. X: "+xLabel+". Y: "+yLabel+". Las aristas son acoplamientos explícitos del Hamiltoniano. No se infiere acoplamiento por proximidad.";
   }
   function drawAxes(w,h){
     const o={x:w*.17,y:h*.8},len=Math.min(w,h)*.22;
@@ -131,6 +166,7 @@
     $("sectorProbability").textContent=Number.isFinite(d.sector_probability)?(100*Number(d.sector_probability)).toFixed(5)+" %":"—";
     $("stateLabel").textContent=d.stateKind==="operator_transformed"?"Transformado por operadores":d.stateKind==="ground"?"Fundamental (VQE)":d.stateKind==="stationary"?"Estacionario":"Temporal";
     $("basisCaption").textContent=d.basisLabel||"Base declarada por el modelo";
+    if($("visualTitle"))$("visualTitle").textContent=d.vertex_semantics==="independent_fermionic_field_modes"?"Espacio de Laffita · grafo de modos":"Espacio de Laffita · grafo de configuraciones";
     const node=(d.nodes||[]).find(n=>n.id===state.selected);
     const nodeRows=node?[
       ["Configuración de Fock",node.label||node.id],["Modos ocupados",(node.occupation||[]).join(", ")||"Vacío"],["Número de fermiones",fmt(node.particle_number)],["Amplitud compleja Cₙ",fmt(complexMagnitude(node.amplitude))],["Probabilidad |Cₙ|²",fmt(node.probability)],["Fase arg(Cₙ)",fmt(node.relative_phase)],["Momento",fmt(node.momentum)],["Energía diagonal",fmt(node.energy)],
@@ -152,7 +188,7 @@
     }).join(""):'<span class="muted">No se recibieron acoplamientos.</span>';
     const cycles=d.geometryCycles||[];
     $("geometryDetails").innerHTML=cycles.length?cycles.map((cycle,i)=>{
-      const points=(cycle.vertices||[]).map(index=>allNodes.find((n,k)=>Number(n.vertex_index??k)===Number(index))).filter(Boolean);
+      const points=(cycle.vertices||[]).map(vertex=>allNodes.find((n,k)=>String(n.id)===String(vertex))||allNodes.find((n,k)=>Number(n.vertex_index??k)===Number(vertex))).filter(Boolean);
       if(points.length<3)return "";
       const maxAxis=(axis)=>Math.max(1e-9,...allNodes.map((n,k)=>Math.abs(Number(axisValue(n,k,axis))||0)));
       const rangeX=maxAxis(state.axisX),rangeY=maxAxis(state.axisY);
