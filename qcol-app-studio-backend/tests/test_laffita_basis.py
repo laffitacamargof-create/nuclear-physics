@@ -3,6 +3,8 @@ import numpy as np
 
 from qcol.laffita_quantum_geometry import fubini_study_distance
 from qcol.laffita_basis import (
+    energy_eigenbasis_matrix,
+    fourier_basis_matrix,
     exterior_power_matrix,
     fock_basis_transform,
     transform_fock_operator_basis,
@@ -66,6 +68,16 @@ class LaffitaBasisTransformationTests(unittest.TestCase):
             fubini_study_distance(psi, phi),
             fubini_study_distance(psi_new, phi_new),
         )
+
+    def test_fourier_basis_is_unitary(self):
+        U = fourier_basis_matrix(4)
+        self.assertTrue(np.allclose(U.conj().T @ U, np.eye(4), atol=1e-10))
+
+    def test_energy_eigenbasis_diagonalizes_one_body_hamiltonian(self):
+        H = np.asarray([[1, 1j], [-1j, 2]], dtype=complex)
+        energies, U = energy_eigenbasis_matrix(H)
+        self.assertTrue(np.allclose(U.conj().T @ H @ U, np.diag(energies), atol=1e-10))
+        self.assertTrue(np.allclose(U.conj().T @ U, np.eye(2), atol=1e-10))
 
     def test_non_unitary_transform_is_rejected(self):
         with self.assertRaises(ValueError):
