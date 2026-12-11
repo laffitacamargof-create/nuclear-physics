@@ -125,9 +125,10 @@ def general_spin_orbital_sector_policy(
     )
 
 
-def _visualization_observables(spin_instance, plugin):
+def _visualization_observables(spin_instance, plugin, parameters=None):
     """Map mode observables only when their physical values are explicitly declared."""
     declared = {}
+    parameters = dict(parameters or {})
     mode_labels = tuple(spin_instance.mode_labels)
 
     def numeric_mode_values(metadata_keys, projection_field=False):
@@ -152,9 +153,9 @@ def _visualization_observables(spin_instance, plugin):
         return values if values else None
 
     specs = [
-        ("momentum", ("momentum", "p"), False, "Momento total", "unspecified"),
-        ("position", ("position", "x"), False, "Posición", "unspecified"),
-        ("spin_projection", ("spin_projection", "m_s", "spin_z"), False, "Proyección total de espín", "hbar"),
+        ("momentum", ("momentum", "p"), False, "Momento total", str(parameters.get("momentum_unit", "unspecified"))),
+        ("position", ("position", "x"), False, "Posición", str(parameters.get("position_unit", "unspecified"))),
+        ("spin_projection", ("spin_projection", "m_s", "spin_z"), False, "Proyección total de espín", str(parameters.get("spin_projection_unit", "hbar"))),
     ]
     for observable_id, keys, projection_field, label, unit in specs:
         values = numeric_mode_values(keys, projection_field=projection_field)
@@ -247,7 +248,7 @@ def general_spin_orbital_primary_jw_mapping_policy(
             for mode in spin_instance.mode_labels
         },
         preserved_symmetries=tuple(spin_instance.declared_symmetries),
-        visualization_observables=_visualization_observables(spin_instance, plugin),
+        visualization_observables=_visualization_observables(spin_instance, plugin, context.instance.parameters),
         crosscheck_payloads={
             "fermion_operator": hamiltonian.domain_hamiltonian,
             "particle_number_operator": particle_number_operator,
