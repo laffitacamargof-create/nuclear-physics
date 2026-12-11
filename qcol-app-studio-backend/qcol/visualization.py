@@ -163,7 +163,7 @@ def build_visualization_payload(record: Any) -> Dict[str, Any]:
         "n_qubits": n_qubits,
         "qubit_order": "mode_0_is_most_significant_bit",
         "basis_id": f"jw_fixed_particle_number_{particle_number}",
-        "sector": {"particle_number": particle_number, "basis_dimension": len(indices)},
+        "sector": {"particle_number": particle_number, "basis_dimension": len(matrix_indices)},
         "stateKind": "ground",
         "state_source": "optimized_vqe_ansatz_ideal_cirq_reconstruction",
         "reference_state_included": False,
