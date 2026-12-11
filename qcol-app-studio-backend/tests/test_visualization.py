@@ -92,13 +92,13 @@ def test_momentum_is_unavailable_when_any_mode_lacks_a_declared_value():
 
 def test_model_declared_hermitian_observable_is_exposed_as_basis_coordinate():
     artifact = SimpleNamespace(
-        visualization_observables={
+        crosscheck_payloads={"visualization_observables": {
             "spin_projection": {
                 "operator": QubitOperator("Z0", 1.0),
                 "label": "Proyección de espín",
                 "unit": "hbar",
             },
-        },
+        }},
     )
     operators = _declared_observable_matrices(artifact, 2)
     assert "spin_projection" in operators
