@@ -298,9 +298,9 @@ class FermionicOperatorVisualizationTests(unittest.TestCase):
         geometry = transformed["fermionic_mode_geometry"]
         self.assertEqual(transformed["stateKind"], "operator_transformed")
         self.assertEqual(transformed["fock_occupation_lattice"]["active_particle_sectors"], [0])
-        self.assertEqual(len(transformed["nodes"]), 1)
-        self.assertEqual(transformed["nodes"][0]["bitstring"], "00")
-        self.assertAlmostEqual(transformed["nodes"][0]["probability"], 1.0)
+        self.assertEqual(len(transformed["nodes"]), 4)
+        vacuum = next(node for node in transformed["nodes"] if node["bitstring"] == "00")
+        self.assertAlmostEqual(vacuum["probability"], 1.0)
         self.assertEqual(transformed["operator_transition"]["particle_number_before"], 1.0)
         self.assertAlmostEqual(transformed["operator_transition"]["particle_number_after"], 0.0)
         self.assertAlmostEqual(transformed["operator_transition"]["particle_number_change"], -1.0)
@@ -341,7 +341,7 @@ class FermionicOperatorVisualizationTests(unittest.TestCase):
         self.assertAlmostEqual(transformed["operator_transition"]["particle_number_after"], 1.0)
         self.assertAlmostEqual(transformed["operator_transition"]["fermion_parity_change"], 0.0)
         self.assertEqual(transformed["fock_occupation_lattice"]["active_particle_sectors"], [1])
-        self.assertEqual(len(transformed["nodes"]), 2)
+        self.assertEqual(len(transformed["nodes"]), 4)
         moved_node = next(node for node in transformed["nodes"] if node["bitstring"] == "01")
         self.assertAlmostEqual(moved_node["probability"], 1.0)
         nodes = geometry["representations"][0]["nodes"]
