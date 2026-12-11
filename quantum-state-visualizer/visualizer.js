@@ -223,14 +223,14 @@
       ...payload,
       nodes:structuredClone(lattice.nodes),
       couplings:structuredClone(lattice.couplings||[]),
-      state_representations:[{
+      state_representations:(lattice.representations?.length?structuredClone(lattice.representations):[{
         id:"occupation",
         label:"Retículo de ocupaciones fermiónicas",
         nodes:structuredClone(lattice.nodes),
         couplings:structuredClone(lattice.couplings||[]),
         cycles:structuredClone(lattice.cycles||[])
-      }],
-      default_state_space:"occupation",
+      }]),
+      default_state_space:lattice.default_representation||"occupation",
       coordinate_spaces:lattice.coordinate_spaces,
       state_observable_spaces:[],
       basisLabel:"Retículo de configuraciones de Fock",
