@@ -18,7 +18,7 @@ from qcol.visualization import (
 )
 
 
-def test_cirq_and_openfermion_basis_indices_are_converted_explicitly():
+def test_cirq_and_openfermion_basis_indices_share_mode_zero_msb_order():
     occupation = (1, 0, 1, 0)
     assert _cirq_statevector_index(occupation) == 10
     assert _openfermion_matrix_index(occupation) == 10
