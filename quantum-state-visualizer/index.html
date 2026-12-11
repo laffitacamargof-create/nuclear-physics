@@ -30,7 +30,7 @@
           <option value="four_modes_two_particles">4 modos · 2 partículas · términos 1 y 2 cuerpos</option>
         </select>
       </label>
-      <label>Base del estado · Z
+      <label>Base de modos · Z
         <select id="stateSpaceSelect"><option value="position">Posición / configuración (predeterminada)</option></select>
       </label>
       <label>Eje X · observable
@@ -67,11 +67,11 @@
     <section class="workspace">
       <div class="visual-panel panel">
         <div class="panel-heading">
-          <div><h2>Retículo de estados</h2><p id="basisCaption">Base de ocupación · esperando resultado</p></div>
+          <div><h2>Retículo de modos fermiónicos</h2><p id="basisCaption">Base de ocupación · esperando resultado</p></div>
           <div class="axis-legend"><span><i class="x"></i><b id="axisXLegend">X · p</b></span><span><i class="y"></i><b id="axisYLegend">Y · E</b></span><span><i class="z"></i><b id="axisZLegend">Z · amplitud en posición</b></span></div>
         </div>
         <div class="canvas-wrap">
-          <canvas id="stateCanvas" aria-label="Representación tridimensional interactiva de los estados cuánticos"></canvas>
+          <canvas id="stateCanvas" aria-label="Representación tridimensional interactiva de los modos fermiónicos"></canvas>
           <div class="canvas-hint">Arrastra para rotar · rueda para zoom</div>
           <div class="empty-overlay" id="emptyState">
             <strong>Esperando estado calculado</strong>
@@ -99,7 +99,7 @@
         </section>
         <section class="panel">
           <div class="panel-heading compact"><div><h2>Estado seleccionado</h2><p>Amplitud y propiedades</p></div></div>
-          <div id="nodeDetails" class="node-details"><span class="muted">Selecciona un vértice cuando haya datos.</span></div>
+          <div id="nodeDetails" class="node-details"><span class="muted">Selecciona un modo cuando haya datos.</span></div>
         </section>
         <section class="panel">
           <div class="panel-heading compact"><div><h2>Acoplamientos</h2><p>Elementos no diagonales de H</p></div></div>
