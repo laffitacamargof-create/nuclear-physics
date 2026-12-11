@@ -41,6 +41,21 @@ class LaffitaInvariantComparisonTests(unittest.TestCase):
         self.assertEqual(report["geometric"]["total_polygon_area"]["status"], "variant")
         self.assertEqual(report["geometric"]["total_polygon_perimeter"]["status"], "variant")
 
+    def test_hypergraph_port_invariants_are_compared(self):
+        snapshots = [
+            {"topology_invariants": {
+                "hyperedge_count": 2, "input_port_count": 1,
+                "output_port_count": 1, "bidirectional_hyperedge_count": 1,
+            }},
+            {"topology_invariants": {
+                "hyperedge_count": 2, "input_port_count": 1,
+                "output_port_count": 1, "bidirectional_hyperedge_count": 1,
+            }},
+        ]
+        report = compare_laffita_snapshots(snapshots)
+        self.assertEqual(report["topological"]["hyperedge_count"]["status"], "invariant")
+        self.assertEqual(report["topological"]["input_port_count"]["status"], "invariant")
+
     def test_missing_data_is_not_misreported_as_invariant(self):
         report = compare_laffita_snapshots([
             {"physical_invariants": {"state_norm": 1.0}},
