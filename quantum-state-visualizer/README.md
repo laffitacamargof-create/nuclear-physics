@@ -69,7 +69,7 @@ Complex amplitudes serialized as `{real, imag}` are rendered by magnitude and ph
 
 ## Session preservation
 
-Each backend `run_id` is stored as a separate browser session. Identical replayed snapshots are ignored; changed snapshots for the same run are appended as revisions. Loading a session does not append another revision. The prototype currently uses localStorage, so very long frame histories should migrate to IndexedDB before production. No old run is automatically evicted or replaced.
+Each backend `run_id` is stored as a separate browser session and appears in the session-history selector. Switching between stored runs replays the saved result without invoking Python again. Identical replayed snapshots are ignored; changed snapshots for the same run are appended as revisions. Loading a session does not append another revision. The prototype currently uses localStorage, so very long frame histories should migrate to IndexedDB before production. No old run is automatically evicted or replaced.
 
 
 ## Embedded Quantum App connector
