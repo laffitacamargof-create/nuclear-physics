@@ -9,6 +9,7 @@ from qcol.visualization import (
     _openfermion_matrix_index,
     _declared_mode_momenta,
     _occupation_momentum,
+    _declared_observable_matrices,
     build_visualization_payload,
 )
 
@@ -87,3 +88,20 @@ def test_momentum_is_unavailable_when_any_mode_lacks_a_declared_value():
     }
     assert _declared_mode_momenta(metadata, 2) is None
     assert _occupation_momentum((0,), None) is None
+
+
+def test_model_declared_hermitian_observable_is_exposed_as_basis_coordinate():
+    artifact = SimpleNamespace(
+        visualization_observables={
+            "spin_projection": {
+                "operator": QubitOperator("Z0", 1.0),
+                "label": "Proyección de espín",
+                "unit": "hbar",
+            },
+        },
+    )
+    operators = _declared_observable_matrices(artifact, 2)
+    assert "spin_projection" in operators
+    matrix = operators["spin_projection"]["matrix"]
+    assert np.isclose(matrix[0, 0].real, 1.0)
+    assert np.isclose(matrix[2, 2].real, -1.0)
