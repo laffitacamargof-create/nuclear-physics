@@ -41,6 +41,18 @@ class TestLaffitaSpace(unittest.TestCase):
         self.assertFalse(space.is_coupled("a", "b"))
         self.assertEqual(space.edge_vector("a", "b"), (0.01, 0.0, 0.0))
 
+    def test_edge_displacement_preserves_complex_amplitude_difference(self):
+        space = LaffitaSpace((
+            LaffitaNode("a", 0, 0, 1, 0),
+            LaffitaNode("b", 2, 3, 0, 1),
+        ))
+        exact = space.edge_vector("a", "b")
+        rendered = space.rendered_edge_vector("a", "b")
+        self.assertEqual(exact, (2.0, 3.0, -1 + 1j))
+        self.assertAlmostEqual(rendered[2], 0.0)
+        serialized = space.to_dict()["nodes"]
+        self.assertEqual(len(serialized), 2)
+
     def test_chain_and_polygon_graph_support(self):
         space = self.triangle()
         self.assertTrue(space.chain_is_supported_by_graph(space.chains[0]))
