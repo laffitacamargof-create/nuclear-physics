@@ -7,7 +7,7 @@ from qcol.laffita_dynamics import (
 
 
 class LaffitaDynamicsTests(unittest.TestCase):
-    def test_snapshot_requires_selected_observables_and_retains_complex_state(self):
+    def test_snapshot_uses_selected_observables_and_retains_complex_state(self):
         n = 2
         psi = np.zeros(4, dtype=complex)
         psi[1] = 1 / np.sqrt(2)
@@ -15,19 +15,20 @@ class LaffitaDynamicsTests(unittest.TestCase):
         H = np.zeros((4, 4), dtype=complex)
         x = np.diag([0, 1, 2, 3]).astype(complex)
         y = np.diag([3, 2, 1, 0]).astype(complex)
-        space, diag = build_laffita_fermionic_snapshot(
+        observables = {
+            "x": {"matrix": x, "label": "Observable X", "unit": "u"},
+            "y": {"matrix": y, "label": "Observable Y", "unit": "v"},
+        }
+        space, diagnostics = build_laffita_fermionic_snapshot(
             psi, H, n, x_observable="x", y_observable="y",
-            units={"energy": "eV"},
-        ) if False else (None, None)
-        # The selected observables are provided as diagonal matrices by the
-        # physics adapter; this low-level builder deliberately requires them
-        # in the lattice payload, so use built-in basis_index and energy here.
-        space, diag = build_laffita_fermionic_snapshot(
-            psi, H, n, x_observable="basis_index", y_observable="energy"
+            observable_matrices=observables,
         )
         self.assertEqual(len(space.nodes), 4)
         self.assertAlmostEqual(sum(node.probability for node in space.nodes), 1.0)
-        self.assertAlmostEqual(diag["physical_invariants"]["state_norm"], 1.0)
+        self.assertEqual(space.node_index["10"].o1, 1.0)
+        self.assertEqual(space.node_index["10"].o2, 2.0)
+        self.assertAlmostEqual(space.node_index["01"].phase, np.pi / 2)
+        self.assertAlmostEqual(diagnostics["physical_invariants"]["state_norm"], 1.0)
 
     def test_unitary_evolution_preserves_norm_and_energy(self):
         n = 1
