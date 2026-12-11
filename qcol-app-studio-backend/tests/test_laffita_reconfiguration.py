@@ -77,6 +77,18 @@ class LaffitaReconfigurationTests(unittest.TestCase):
         self.assertTrue(transition.topology_preserving)
         self.assertEqual(len(transition.coupling_direction_changes), 1)
 
+    def test_coupling_weight_change_is_not_mistaken_for_topology_change(self):
+        nodes = (LaffitaNode("a", 0, 0, 1), LaffitaNode("b", 1, 0, 0))
+        source = LaffitaSpace(nodes, (LaffitaCoupling("a", "b", 1),))
+        target = LaffitaSpace(nodes, (LaffitaCoupling("a", "b", 2, 1),))
+        transition = reconfigure_space(source, target)
+        self.assertTrue(transition.topology_preserving)
+        self.assertEqual(len(transition.coupling_weight_changes), 1)
+        round_trip = compose_reconfigurations(
+            transition, inverse_reconfiguration(transition)
+        )
+        self.assertTrue(round_trip.is_identity)
+
     def test_composition_rejects_nonmatching_intermediate_space(self):
         first = reconfigure_space(self.s0, self.s1)
         wrong = reconfigure_space(self.s2, self.s0)
