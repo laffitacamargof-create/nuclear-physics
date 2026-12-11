@@ -554,7 +554,7 @@ def apply_operators(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
             common["basis_id"] = str(payload.get("basis_id", "occupation"))
             build_snapshot = build_laffita_fermionic_snapshot
 
-        source_space, _ = build_snapshot(initial, hamiltonian, n_modes, **common)
+        source_space, source_diagnostics = build_snapshot(initial, hamiltonian, n_modes, **common)
         current = initial.copy()
         expanded_operations = []
         norm_factors = []
@@ -596,9 +596,22 @@ def apply_operators(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
             "expanded_operations": expanded_operations,
             "operator_norm_factors": norm_factors,
             "reconfiguration": transition,
+            "source_physical_invariants": source_diagnostics["physical_invariants"],
+            "source_geometric_invariants": source_diagnostics["geometric_invariants"],
             "physical_invariants": diagnostics["physical_invariants"],
             "geometric_invariants": diagnostics["geometric_invariants"],
         }
+        from .laffita_invariants import compare_laffita_snapshots
+        response["before_after_invariant_comparison"] = compare_laffita_snapshots([
+            {
+                "physical_invariants": source_diagnostics["physical_invariants"],
+                "geometric_invariants": source_diagnostics["geometric_invariants"],
+            },
+            {
+                "physical_invariants": diagnostics["physical_invariants"],
+                "geometric_invariants": diagnostics["geometric_invariants"],
+            },
+        ])
         if graph_type == "mode":
             response["default_state_space"] = "mode:mode"
             response["fermionic_mode_geometry"] = {
