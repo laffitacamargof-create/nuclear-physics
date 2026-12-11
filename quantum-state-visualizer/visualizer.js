@@ -115,7 +115,7 @@
     $("modelName").textContent=d.modelLabel||"General spin-orbital";
     $("statevectorEnergy").textContent=Number.isFinite(d.statevector_energy)?Number(d.statevector_energy).toPrecision(7):"—";
     $("sectorProbability").textContent=Number.isFinite(d.sector_probability)?(100*Number(d.sector_probability)).toFixed(5)+" %":"—";
-    $("stateLabel").textContent=d.stateKind==="ground"?"Fundamental (VQE)":d.stateKind==="stationary"?"Estacionario":"Temporal";
+    $("stateLabel").textContent=d.stateKind==="operator_transformed"?"Transformado por operadores":d.stateKind==="ground"?"Fundamental (VQE)":d.stateKind==="stationary"?"Estacionario":"Temporal";
     $("basisCaption").textContent=d.basisLabel||"Base declarada por el modelo";
     const node=(d.nodes||[]).find(n=>n.id===state.selected);
     const nodeRows=node?[
@@ -181,6 +181,36 @@
     if(!index.includes(id)){index.push(id);localStorage.setItem(indexKey,JSON.stringify(index));}
     return id;
   }
+  function configureOperatorControls(payload){
+    const geometry=payload.fermionic_mode_geometry||{};
+    const count=Number(geometry.mode_count||payload.n_qubits||0);
+    const first=$("operatorModeI"),second=$("operatorModeJ");
+    first.innerHTML="";second.innerHTML="";
+    for(let i=0;i<count;i++){
+      for(const select of [first,second]){
+        const option=document.createElement("option");option.value=String(i);option.textContent="Modo "+i;select.appendChild(option);
+      }
+    }
+    const needsSecond=["transfer","pair_create","pair_annihilate"].includes($("operatorTypeSelect").value);
+    $("operatorModeJLabel").hidden=!needsSecond;
+    const ready=Boolean(payload.run_id)&&count>0;
+    $("applyOperatorButton").disabled=!ready;
+    $("resetOperatorButton").disabled=!ready||!(payload.operator_sequence||[]).length;
+    const transition=payload.operator_transition;
+    $("operatorStatus").textContent=transition
+      ?"Operadores aplicados: "+transition.operators_applied+" · ΔN = "+Number(transition.particle_number_change).toPrecision(4)+" · probabilidad acumulada = "+(100*transition.success_probability).toPrecision(4)+" %"
+      :"Estado VQE original · N esperado = "+Number(geometry.particle_number_expectation??0).toPrecision(5);
+  }
+  function sendOperatorSequence(operations){
+    if(!state.data?.run_id){$("operatorStatus").textContent="No hay una ejecución válida seleccionada.";return;}
+    $("applyOperatorButton").disabled=true;$("resetOperatorButton").disabled=true;
+    $("operatorStatus").textContent="Aplicando operadores fermiónicos y reconstruyendo el retículo…";
+    window.parent.postMessage({
+      type:"QSV_OPERATOR_REQUEST",
+      run_id:state.data.run_id,
+      operations
+    },state.allowedOrigin);
+  }
   function applyPayload(payload,persist){
     if(!payload||typeof payload!=="object")throw new Error("Payload inválido: se requiere un objeto.");
     const qubits=Number(payload.n_qubits??payload.nQubits??payload.qubit_count);
@@ -201,7 +231,8 @@
       vertex_semantics:geometry.vertex_semantics,
       z_semantics:geometry.z_semantics,
       free_hamiltonian_verified:geometry.free_hamiltonian_verified,
-      geometryCycles:defaultGeometry.cycles||[]
+      geometryCycles:defaultGeometry.cycles||[],
+      mode_count:geometry.mode_count
     }:payload;
     if(!Array.isArray(displayPayload.nodes)) {
       state.data=null;state.baseData=null;renderDetails();
@@ -211,6 +242,7 @@
     }
     state.data=structuredClone(displayPayload);state.baseData=structuredClone(displayPayload);state.selected=displayPayload.nodes[0]?.id??null;state.frame=0;configureStateSpaces(displayPayload);configureAxes(displayPayload);$("stateSelect").value=displayPayload.stateKind==="temporal"?"temporal":displayPayload.stateKind==="stationary"?"stationary":"ground";
     if((displayPayload.state_representations||[]).length)applyStateSpace(displayPayload.default_state_space||"mode");
+    configureOperatorControls(displayPayload);
     $("presetSelect").value=payload.presetId||$("presetSelect").value;
     renderDetails();
     const vertexLabel=displayPayload.vertex_semantics==="independent_fermionic_field_modes"?"modos fermiónicos":"estados";
@@ -276,7 +308,24 @@
   canvas.addEventListener("pointerup",()=>state.drag=null);canvas.addEventListener("pointercancel",()=>state.drag=null);
   canvas.addEventListener("wheel",e=>{e.preventDefault();state.zoom=Math.max(.55,Math.min(2.4,state.zoom*(e.deltaY>0?.92:1.08)));draw();},{passive:false});
   canvas.addEventListener("click",e=>{if(!state.data?.nodes?.length)return;const r=canvas.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top,w=canvas.clientWidth,h=canvas.clientHeight;const nodes=state.data.nodes.map((n,i)=>({...n,_basisIndex:i,_x:axisValue(n,i,state.axisX),_y:axisValue(n,i,state.axisY),_amp:amplitude(n)}));const maxAbs=k=>Math.max(1e-9,...nodes.map(n=>Math.abs(Number(n[k])||0)));const range={x:maxAbs("_x"),y:maxAbs("_y"),z:Math.max(1,...nodes.map(n=>Math.abs(n._amp)))};let best=null,dist=20;nodes.forEach(n=>{const p=project(n,w,h,range),d=Math.hypot(p.x-x,p.y-y);if(d<dist){dist=d;best=n.id;}});if(best){state.selected=best;renderDetails();draw();}});
-  window.addEventListener("message",e=>{if(state.allowedOrigin!=="*"&&e.origin!==state.allowedOrigin)return;if(e.data?.type==="QCOL_STATE_DATA"){try{setData(e.data.payload);}catch(err){setStatus("Error de datos: "+err.message);}}});
+  $("operatorTypeSelect").addEventListener("change",()=>configureOperatorControls(state.data||{}));
+  $("applyOperatorButton").addEventListener("click",()=>{
+    const type=$("operatorTypeSelect").value,i=Number($("operatorModeI").value),j=Number($("operatorModeJ").value);
+    const request={type};
+    if(type==="create"||type==="annihilate")request.mode=i;
+    else if(type==="transfer"){request.source_mode=i;request.target_mode=j;}
+    else {request.first_mode=i;request.second_mode=j;}
+    sendOperatorSequence([...(state.data?.operator_sequence||[]),request]);
+  });
+  $("resetOperatorButton").addEventListener("click",()=>sendOperatorSequence([]));
+  window.addEventListener("message",e=>{
+    if(state.allowedOrigin!=="*"&&e.origin!==state.allowedOrigin)return;
+    if(e.data?.type==="QCOL_STATE_DATA"){try{setData(e.data.payload);}catch(err){setStatus("Error de datos: "+err.message);}}
+    if(e.data?.type==="QSV_OPERATOR_RESULT"){
+      if(e.data.error){$("operatorStatus").textContent="Error: "+e.data.error;$("applyOperatorButton").disabled=false;return;}
+      try{setData(e.data.payload);}catch(err){$("operatorStatus").textContent="Error al cargar transformación: "+err.message;$("applyOperatorButton").disabled=false;}
+    }
+  });
   window.QuantumStateVisualizer={setData,setAllowedOrigin(origin){state.allowedOrigin=origin;},getCatalog:()=>catalog,listSessions,loadSession,getSessionHistory};
   window.parent!==window&&window.parent.postMessage({type:"QSV_READY"},state.allowedOrigin);
   refreshSessionList();$("presetSelect").dispatchEvent(new Event("change"));resize();window.addEventListener("resize",resize);
