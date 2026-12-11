@@ -123,7 +123,19 @@
       ...Object.entries(node.observables||{}).map(([key,value])=>["Observable · "+key,fmt(value)])
     ]:[];
     $("nodeDetails").innerHTML=node?nodeRows.map(([k,v])=>'<div class="detail-line"><span>'+escapeHtml(k)+'</span><strong>'+escapeHtml(v)+'</strong></div>').join(""):'<span class="muted">Selecciona un vértice.</span>';
-    const edges=d.couplings||[];$("couplingList").innerHTML=edges.length?edges.map(c=>'<div class="coupling-line"><span>'+escapeHtml(c.source+' ↔ '+c.target)+'</span><strong>'+escapeHtml(c.label||fmt(c.value))+'</strong></div>').join(""):'<span class="muted">No se recibieron acoplamientos.</span>';
+    const edges=d.couplings||[],allNodes=d.nodes||[];
+    $("couplingList").innerHTML=edges.length?edges.map(c=>{
+      const i=allNodes.findIndex(n=>n.id===c.source),j=allNodes.findIndex(n=>n.id===c.target);
+      const a=allNodes[i],b=allNodes[j];
+      const vector=a&&b?[
+        axisValue(b,j,state.axisX)-axisValue(a,i,state.axisX),
+        axisValue(b,j,state.axisY)-axisValue(a,i,state.axisY),
+        amplitude(b)-amplitude(a)
+      ]:[0,0,0];
+      return '<div class="coupling-line"><span>'+escapeHtml(c.source+' ↔ '+c.target)+'<br><small>ΔR = ('+vector.map(v=>Number(v).toPrecision(3)).join(', ')+')</small></span><strong>'+escapeHtml(c.label||fmt(c.value))+'</strong></div>';
+    }).join(""):'<span class="muted">No se recibieron acoplamientos.</span>';
+    const cycles=d.geometryCycles||[];
+    $("geometryDetails").innerHTML=cycles.length?cycles.map((cycle,i)=>'<div class="geometry-cycle"><strong>Ciclo '+(i+1)+' · '+escapeHtml((cycle.vertices||[]).join(" → "))+'</strong><span>Perímetro: '+fmt(cycle.perimeter)+'</span><span>Área vectorial: '+fmt(cycle.area_vector_norm)+'</span></div>').join(""):'<span class="muted">No hay ciclos cerrados en el grafo de acoplamientos. No se calcula área ni perímetro de un polígono inexistente.</span>';
     const levels=state.baseData?.stationaryStates||[];
     $("levelsList").innerHTML=levels.length?levels.map((level,i)=>'<button class="level-button" type="button" data-level="'+i+'" aria-pressed="'+(d.stateKind==="stationary"&&d.stationaryId===level.id)+'"><span>'+(escapeHtml(level.label||level.id||("Estado propio "+(i+1))))+'</span><strong>'+escapeHtml(fmt(level.energy??level.eigenenergy))+'</strong></button>').join(""):'<span class="muted">El backend aún no ha enviado el espectro.</span>';
     $("emptyState").hidden=Boolean(d.nodes?.length);
@@ -176,7 +188,8 @@
       basisLabel:defaultGeometry.label,
       vertex_semantics:geometry.vertex_semantics,
       z_semantics:geometry.z_semantics,
-      free_hamiltonian_verified:geometry.free_hamiltonian_verified
+      free_hamiltonian_verified:geometry.free_hamiltonian_verified,
+      geometryCycles:defaultGeometry.cycles||[]
     }:payload;
     if(!Array.isArray(displayPayload.nodes)) {
       state.data=null;state.baseData=null;renderDetails();
