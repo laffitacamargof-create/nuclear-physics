@@ -100,6 +100,17 @@ def compare_laffita_snapshots(
         return report
 
     physical = collect("physical_invariants", physical_keys)
+    quantum = collect("quantum_invariants", ("natural_occupation_purity",))
+    segment_distances = [
+        _number(snapshot.get("quantum_invariants", {}).get("fubini_study_segment_distance"))
+        if isinstance(snapshot.get("quantum_invariants", {}), Mapping) else None
+        for snapshot in snapshots
+    ]
+    quantum["fubini_study_segment_distances"] = {
+        "values": [value for value in segment_distances if value is not None],
+        "status": "available" if any(value is not None for value in segment_distances) else "insufficient_data",
+        "interpretation": "Projective distance between adjacent states; a dynamical metric, not a conserved scalar.",
+    }
     topology_snapshots = []
     for snapshot in snapshots:
         top = snapshot.get("topology_invariants")
@@ -143,6 +154,7 @@ def compare_laffita_snapshots(
         "snapshot_count": len(snapshots),
         "tolerances": {"absolute": atol, "relative": rtol},
         "physical": physical,
+        "quantum": quantum,
         "topological": topology,
         "geometric": geometric,
         "interpretation": (
