@@ -11,32 +11,21 @@ The visualizer must not use the old Render URL or direct REST fetches. It consum
 
 - `visualizer-bridge.js`: wraps the existing `pyq` transport and transfers its completed result pack to a configured visualizer iframe.
 - `qcol-app-studio-backend/qcol/visualization.py`: builds a read-only physical projection from the retained in-memory `RunRecord`.
-- `python-connector-patch.py`: exact minimal change to the supplied Python connector.
+- `visualizer-bridge.js`: optional adapter for the existing HTML transport when the host uses a separate visualizer iframe.
+- `qcol-app-studio-backend/qcol/visualization.py`: backend projection.
+- The existing ecosystem connectors are treated as already installed and connected. This branch does not replace or recreate them.
 
-## Required Python connector change
+## Backend API contract
 
-The current `_pack()` includes `snapshot`, `evidence_b64`, `export`, and execution metadata, but no complex state amplitudes. Add `"visualization": _visualization(rec)` to its returned dictionary and update `BACKEND_COMMIT` to:
+The backend now returns a `visualization_url` in the accepted `POST /runs` response. After the run reaches `completed`, the existing connector can request `GET /runs/{run_id}/visualization`. That endpoint returns the projection built from the same in-memory `RunRecord`; it does not launch a second run or use a separate server.
 
-`d22b8beced5b4df5ba2ef44c2acf7ad7e821e6ef`
+The projection reconstructs the optimized ansatz state using Cirq and the final VQE parameters. It does not label an exact classical reference eigenvector as the VQE state. If the run is not completed, the endpoint returns HTTP 409. If a required physical input is absent, the projection returns `available: false`.
 
-That pinned backend commit contains `qcol.visualization`. The helper reconstructs the ideal statevector of the optimized ansatz using Cirq, the retained final VQE parameters, and the declared initial occupation. It does not use the exact classical reference eigenvector as a VQE output.
+The optional `python-connector-patch.py` is retained only as a reference for older connector builds whose result pack does not expose the backend projection. It is not an instruction to rebuild or reinstall the connectors.
 
-If required state preparation metadata or circuit data is missing, it returns `available: false`; it does not guess.
+## Optional iframe bridge
 
-## Required HTML connector change
-
-Load `visualizer-bridge.js` after `transport.js` and before `finalcode.js` / `boot.js`. Because the existing HTML connector pins all its original assets to commit `7acf95261e099e1a2f179b5991bfad01a29c9b79`, fetch this new bridge from its own immutable commit URL rather than changing the existing `BASE` and breaking those assets.
-
-Bridge SHA-256: `2dfe643aff4bd554713658611e4bfb1e33c28ba38a56fdebdb14760c976d429a`.
-
-Add this immutable URL and hash to the HTML connector:
-
-```js
-const BRIDGE_URL = "https://raw.githubusercontent.com/laffitacamargof-create/nuclear-physics/7a0cb4a1aabb950959564f3a4513c1b00258654e/quantum-state-visualizer/visualizer-bridge.js";
-H["visualizer-bridge.js"] = "2dfe643aff4bd554713658611e4bfb1e33c28ba38a56fdebdb14760c976d429a";
-```
-
-In `getSrc(f)`, use `BRIDGE_URL` instead of `BASE+f` only when `f === "visualizer-bridge.js"`; keep the existing SHA-256 verification unchanged. Insert `"visualizer-bridge"` into `ORDER` immediately after `"transport"`. Leave the existing `BASE` and all original `H` entries unchanged.
+Only if the already-connected HTML connector renders the visualizer in a separate iframe, load `visualizer-bridge.js` after `transport.js` and before `finalcode.js` / `boot.js`. Preserve the connector's pinned base and SHA verification. The bridge file is pinned at the immutable URL documented below.
 
 Add the iframe to the fetched `markup.html` with the deployed visualizer URL and the exact URL-encoded origin of the HTML connector:
 
@@ -48,9 +37,7 @@ Add the iframe to the fetched `markup.html` with the deployed visualizer URL and
   style="width:100%;min-height:720px;border:0"></iframe>
 ```
 
-The bridge auto-detects this iframe after `markup.html` is inserted. No separate bridge initialization call is required.
-
-The visualizer iframe reads `parentOrigin` from its URL and uses it as the exact allowed sender origin. Set it to the HTML connector's origin, URL-encoded; do not use wildcard origin in production. The bridge sends to the iframe's own origin.
+The bridge auto-detects this iframe after `markup.html` is inserted. The visualizer iframe reads `parentOrigin` from its URL and uses it as the exact allowed sender origin. Do not use wildcard origin in production.
 
 ## Data integrity and multiple runs
 
@@ -65,6 +52,7 @@ Do not persist the full ZIP base64 evidence archive in localStorage. Store the c
 - Diagonal node energies are `Re(<i|H_JW|i>)`.
 - Edges are actual non-zero `<i|H_JW|j>` matrix elements.
 - Total measured VQE energy and noiseless ansatz statevector energy are separate values.
-- Momentum remains `null` until the physical model supplies a declared momentum value for each basis state. Angular-momentum projection `m` is not reinterpreted as linear momentum `p`.
+- Momentum is computed only from explicitly declared mode momenta or a mapped Hermitian momentum operator. Angular-momentum projection `m` is not reinterpreted as linear momentum `p`.
+- X and Y can be selected independently from backend-declared observables. Z is reserved for amplitude, probability, or phase. Generic operators are checked for dimension and Hermiticity before they become plot coordinates.
 - The projection currently supports completed Jordan–Wigner ground-state VQE runs. It does not claim QAE or time evolution support.
 - The current validated JW execution composition remains 2–4 modes. The eight-qubit visualization envelope does not promote the Python VQE cell to eight qubits.
