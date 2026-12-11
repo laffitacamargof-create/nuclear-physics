@@ -1,7 +1,7 @@
 # OPTIONAL compatibility helper for older connectors only.
 # Existing connectors that call GET /runs/{run_id}/visualization need no patch.
 # Pin the backend revision that includes selectable physical wavefunction bases.
-BACKEND_COMMIT = "cc55b6cb558d7a2d47af6ed8efa2249bfe11570c"
+BACKEND_COMMIT = "bffc06bfba9d410b04ac5448553e9404d5092e2a"
 
 
 def _visualization(rec):
