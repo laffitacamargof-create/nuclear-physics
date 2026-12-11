@@ -113,3 +113,23 @@ The current fermionic computational basis is an occupation/configuration basis. 
 
 
 The general spin-orbital mapping now promotes explicitly declared per-mode metadata into mapped number-weighted observables: `metadata.momentum` / `metadata.p`, `metadata.position` / `metadata.x`, and spin projection from explicit `metadata.spin_projection`, `metadata.m_s`, or `metadata.spin_z` values. Rational spin values such as `+1/2` and `-1/2` are accepted. The generic `projection` field is not assumed to mean spin, since it may represent another angular-momentum projection. Units are configured with `momentum_unit`, `position_unit`, and `spin_projection_unit`. The resulting operators are mapped through the selected fermion-to-qubit mapping and then used for the corresponding eigenbasis and X/Y expectation values. If a mode value is absent or nonnumeric, that derived observable is not advertised.
+
+
+## Mode-level fermionic geometry (qsv-fermion/2.0)
+
+The geometric vertices are the independent fermionic field modes, not particles and not Fock configurations. The Fock statevector remains the source data used to compute the one-body density matrix
+
+\[
+D_{ij}=\langle a_j^\dagger a_i\rangle,
+\qquad 0\leq D_{ii}\leq1.
+\]
+
+The Z height is the mode-amplitude magnitude \(\sqrt{D_{ii}}\); its square is the mode occupation probability. Relative phase and coherence are retained in the complex off-diagonal entries of \(D\), rather than inventing a phase for a single mode. In the one-particle sector this reduces to the familiar magnitude of the mode wavefunction coefficient.
+
+For a one-body observable with mode matrix \(O\), the coordinate assigned to mode \(i\) is the real mode-resolved contribution \(\operatorname{Re}(OD)_{ii}\). Summing over modes recovers \(\operatorname{Tr}(OD)\). The Hamiltonian energy coordinate is exposed only when the mapped Hamiltonian passes the explicit free-quadratic check \(H=E_{vac}I+\sum_{ij}h_{ij}a_i^\dagger a_j\).
+
+Edges are generated only by nonzero off-diagonal mode couplings of the one-body Hamiltonian. Their geometric vector is computed from the endpoint coordinates; proximity alone never creates an edge. Coherent components are separately identified from nonzero off-diagonal entries of the one-body density matrix and share a node color.
+
+The vacuum state has \(D=0\): all mode nodes have zero X, Y, and Z coordinates and therefore coincide at the origin. A basis transformation \(U\) transforms \(D\), \(h\), and every declared observable as \(U^\dagger (\cdot)U\), after which the geometry is reconstructed from the transformed matrices. No area or perimeter conservation is assumed universally; those quantities are recomputed for actual graph cycles and tested separately against physical invariants.
+
+Fock configurations remain available as an internal diagnostic (fock_configuration_nodes), but they are not the vertices of the mode-level geometric model.
