@@ -253,3 +253,68 @@ def compare_invariants(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
         raise HTTPException(status_code=422, detail={"code": "missing_invariant_input", "field": str(exc)}) from exc
     except (TypeError, ValueError, OverflowError) as exc:
         raise HTTPException(status_code=422, detail={"code": "invalid_invariant_input", "message": str(exc)}) from exc
+
+
+@router.post("/change-basis")
+def change_basis(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
+    """Transform a Fock state and operators into a declared new one-particle basis."""
+    try:
+        from .laffita_basis import (
+            transform_fock_operator_basis,
+            transform_fock_state_basis,
+        )
+        from .laffita_dynamics import build_laffita_fermionic_snapshot
+
+        n_modes = int(payload["n_modes"])
+        U = _complex_array(payload["one_particle_basis_matrix"], name="one_particle_basis_matrix", matrix=True)
+        state = _complex_array(payload["statevector"], name="statevector")
+        hamiltonian = _complex_array(payload["hamiltonian"], name="hamiltonian", matrix=True)
+        transformed_state = transform_fock_state_basis(state, U, n_modes)
+        transformed_hamiltonian = transform_fock_operator_basis(hamiltonian, U, n_modes)
+        raw_observables = payload["observable_matrices"]
+        transformed_observables = {
+            key: {
+                **{k: v for k, v in spec.items() if k != "matrix"},
+                "matrix": transform_fock_operator_basis(
+                    _complex_array(spec["matrix"], name=f"observable_matrices.{key}.matrix", matrix=True),
+                    U, n_modes,
+                ),
+            }
+            for key, spec in raw_observables.items()
+        }
+        x_name, y_name = str(payload["x_observable"]), str(payload["y_observable"])
+        space, diagnostics = build_laffita_fermionic_snapshot(
+            transformed_state,
+            transformed_hamiltonian,
+            n_modes,
+            x_observable=x_name,
+            y_observable=y_name,
+            observable_matrices=transformed_observables,
+            units=payload.get("units"),
+        )
+        return {
+            "schema_version": "laffita-basis-transform/1.0",
+            "basis_convention": "c_new=U†c_old; O_new=U†OU",
+            "statevector": [
+                {"real": float(value.real), "imag": float(value.imag)}
+                for value in transformed_state
+            ],
+            "hamiltonian": [
+                [{"real": float(value.real), "imag": float(value.imag)} for value in row]
+                for row in transformed_hamiltonian
+            ],
+            "observable_matrices": {
+                key: [
+                    [{"real": float(value.real), "imag": float(value.imag)} for value in row]
+                    for row in spec["matrix"]
+                ]
+                for key, spec in transformed_observables.items()
+            },
+            "space": space.to_dict(),
+            "physical_invariants": diagnostics["physical_invariants"],
+            "geometric_invariants": diagnostics["geometric_invariants"],
+        }
+    except KeyError as exc:
+        raise HTTPException(status_code=422, detail={"code": "missing_basis_transform_input", "field": str(exc)}) from exc
+    except (TypeError, ValueError, OverflowError, ArithmeticError) as exc:
+        raise HTTPException(status_code=422, detail={"code": "invalid_basis_transform", "message": str(exc)}) from exc
