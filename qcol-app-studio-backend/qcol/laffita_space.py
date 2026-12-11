@@ -90,6 +90,52 @@ class LaffitaCoupling:
 
 
 @dataclass(frozen=True)
+class LaffitaHyperedge:
+    """Hyperconnection with independently declared input and output ports.
+
+    Empty input and output sets denote a bidirectional/undirected relation.
+    Input-only and output-only hyperconnections are valid. Inputs and outputs
+    may overlap because their independence is part of the model.
+    """
+    id: str
+    vertices: tuple[str, ...]
+    inputs: tuple[str, ...] = ()
+    outputs: tuple[str, ...] = ()
+    weight_real: float = 1.0
+    weight_imag: float = 0.0
+    label: str = "hyperconnection"
+    metadata: Mapping[str, Any] = field(default_factory=dict)
+
+    def __post_init__(self) -> None:
+        if not self.id or not self.vertices or len(set(self.vertices)) != len(self.vertices):
+            raise ValueError("A hyperedge needs an id and distinct incident vertices.")
+        if not set(self.inputs).issubset(self.vertices):
+            raise ValueError("Hyperedge inputs must belong to its incident vertices.")
+        if not set(self.outputs).issubset(self.vertices):
+            raise ValueError("Hyperedge outputs must belong to its incident vertices.")
+        if not all(isfinite(float(x)) for x in (self.weight_real, self.weight_imag)):
+            raise ValueError("Hyperedge weights must be finite.")
+
+    @property
+    def weight(self) -> complex:
+        return complex(self.weight_real, self.weight_imag)
+
+    @property
+    def port_semantics(self) -> str:
+        if not self.inputs and not self.outputs:
+            return "bidirectional"
+        if self.inputs and not self.outputs:
+            return "input_only"
+        if self.outputs and not self.inputs:
+            return "output_only"
+        return "directed"
+
+    @property
+    def overlapping_ports(self) -> tuple[str, ...]:
+        return tuple(sorted(set(self.inputs) & set(self.outputs)))
+
+
+@dataclass(frozen=True)
 class LaffitaChain:
     """An ordered open sequence of node ids."""
     id: str
@@ -120,6 +166,7 @@ class LaffitaSpace:
     polygons: tuple[LaffitaPolygon, ...] = ()
     name: str = "Espacio de Laffita"
     metadata: Mapping[str, Any] = field(default_factory=dict)
+    hyperedges: tuple[LaffitaHyperedge, ...] = ()
 
     def __post_init__(self) -> None:
         ids = [node.id for node in self.nodes]
@@ -133,6 +180,9 @@ class LaffitaSpace:
             members = structure.nodes if isinstance(structure, LaffitaChain) else structure.vertices
             if any(node_id not in known for node_id in members):
                 raise ValueError(f"Structure {structure.id!r} references an unknown node.")
+        for hyperedge in self.hyperedges:
+            if any(node_id not in known for node_id in hyperedge.vertices):
+                raise ValueError(f"Hyperedge {hyperedge.id!r} references an unknown node.")
 
     @property
     def node_index(self) -> dict[str, LaffitaNode]:
@@ -233,6 +283,17 @@ class LaffitaSpace:
                 "area_vector": list(self.polygon_area_vector(p)) if self.polygon_is_supported_by_graph(p) else None,
                 "perimeter": self.polygon_perimeter(p) if self.polygon_is_supported_by_graph(p) else None,
             } for p in self.polygons],
+            "hyperedges": [{
+                "id": edge.id,
+                "vertices": list(edge.vertices),
+                "inputs": list(edge.inputs),
+                "outputs": list(edge.outputs),
+                "port_semantics": edge.port_semantics,
+                "overlapping_ports": list(edge.overlapping_ports),
+                "weight": {"real": edge.weight.real, "imag": edge.weight.imag},
+                "label": edge.label,
+                "metadata": dict(edge.metadata),
+            } for edge in self.hyperedges],
             "metadata": dict(self.metadata),
         }
 
