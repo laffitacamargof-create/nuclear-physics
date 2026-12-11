@@ -153,6 +153,7 @@ def evolve_laffita_fermionic_state(
         raise ValueError("Provide at least one finite time.")
     t0 = sample_times[0]
     snapshots = []
+    spaces = []
     for time in sample_times:
         psi_t = expm((-1j / hbar) * H * (time - t0)) @ psi0
         space, diagnostics = build_laffita_fermionic_snapshot(
@@ -163,6 +164,7 @@ def evolve_laffita_fermionic_state(
             name=f"Espacio de Laffita · t={time:g}",
         )
         payload = space.to_dict()
+        spaces.append(space)
         snapshots.append({
             "time": time,
             "nodes": payload["nodes"],
@@ -172,6 +174,12 @@ def evolve_laffita_fermionic_state(
             "physical_invariants": diagnostics["physical_invariants"],
             "geometric_invariants": diagnostics["geometric_invariants"],
         })
+    if len(snapshots) > 1:
+        from .laffita_reconfiguration import reconfigure_space
+        for index in range(1, len(snapshots)):
+            snapshots[index]["reconfiguration_from_previous"] = reconfigure_space(
+                spaces[index - 1], spaces[index]
+            ).to_dict()
     return snapshots
 
 
@@ -326,6 +334,7 @@ def evolve_laffita_time_dependent_state(
         return matrix
 
     snapshots: list[dict[str, Any]] = []
+    spaces: list[LaffitaSpace] = []
     for index, time in enumerate(sample_times):
         if index:
             previous = sample_times[index - 1]
@@ -343,6 +352,7 @@ def evolve_laffita_time_dependent_state(
             name=f"Espacio de Laffita · t={time:g}",
         )
         payload = space.to_dict()
+        spaces.append(space)
         snapshots.append({
             "time": time,
             "nodes": payload["nodes"],
@@ -354,4 +364,10 @@ def evolve_laffita_time_dependent_state(
             "propagator": "midpoint_exponential",
             "hamiltonian_time_dependent": True,
         })
+    if len(snapshots) > 1:
+        from .laffita_reconfiguration import reconfigure_space
+        for index in range(1, len(snapshots)):
+            snapshots[index]["reconfiguration_from_previous"] = reconfigure_space(
+                spaces[index - 1], spaces[index]
+            ).to_dict()
     return snapshots
