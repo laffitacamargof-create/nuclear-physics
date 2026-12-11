@@ -316,7 +316,7 @@ def change_basis(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
         return {
             "schema_version": "laffita-basis-transform/1.0",
             "engine": "Espacio de Laffita",
-            "stateKind": "operator_transformed",
+            "stateKind": "basis_transformed",
             "vertex_semantics": "complete_fermionic_fock_configurations",
             "basis_convention": "c_new=U†c_old; O_new=U†OU",
             "nodes": serialized_space["nodes"],
