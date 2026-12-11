@@ -194,6 +194,9 @@ def evolve(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
             "couplings": first["couplings"],
             "chains": first["chains"],
             "polygons": first["polygons"],
+            "geometryCycles": first["polygons"],
+            "basisLabel": "Espacio de Laffita · " + ("modos fermiónicos" if graph_type == "mode" else "configuraciones de Fock"),
+            "current_state_space": "mode:mode" if graph_type == "mode" else "occupation",
             "hyperedges": hyperedges,
             "default_state_space": "mode:mode" if graph_type == "mode" else "occupation",
             "state_representations": (
