@@ -27,6 +27,23 @@ class LaffitaApiTests(unittest.TestCase):
             places=9,
         )
 
+    def test_evolution_api_can_return_independent_mode_graph(self):
+        result = evolve({
+            "n_modes": 2,
+            "graph_type": "mode",
+            "initial_state": [0, 0.7071067811865475, 0.7071067811865475, 0],
+            "hamiltonian": [[0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]],
+            "times": [0.0, 0.1],
+            "x_observable": "momentum",
+            "y_observable": "energy",
+            "mode_momenta": [-1, 1],
+        })
+        self.assertEqual(result["graph_type"], "mode")
+        self.assertEqual(result["vertex_semantics"], "independent_fermionic_field_modes")
+        self.assertEqual(result["amplitude_semantics"], "complex_mode_amplitude_with_relative_coherence_phase")
+        self.assertEqual(len(result["nodes"]), 2)
+        self.assertEqual(len(result["frames"][1]["nodes"]), 2)
+
     def test_time_dependent_endpoint_interpolates_hermitian_samples(self):
         result = evolve({
             "n_modes": 1,
