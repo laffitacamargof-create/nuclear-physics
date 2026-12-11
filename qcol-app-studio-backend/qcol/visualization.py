@@ -108,6 +108,7 @@ def _build_state_representations(
     statevector: np.ndarray,
     matrix_indices: tuple[int, ...],
     occupations: tuple[tuple[int, ...], ...],
+    n_qubits: int,
     hamiltonian: np.ndarray,
     observable_matrices: Mapping[str, Any],
     mode_momenta,
@@ -208,7 +209,7 @@ def _build_state_representations(
             }
             if basis["id"] == "position" and position_spec is None:
                 occupation = occupations[index]
-                bitstring = "".join("1" if mode in occupation else "0" for mode in range(len(mode_momenta) if mode_momenta is not None else max(1, max(max(item, default=-1) for item in occupations) + 1)))
+                bitstring = "".join("1" if mode in occupation else "0" for mode in range(n_qubits))
                 node.update({
                     "id": bitstring,
                     "label": "|" + bitstring + "⟩",
@@ -360,7 +361,7 @@ def build_visualization_payload(record: Any) -> Dict[str, Any]:
     statevector_energy = complex(np.vdot(statevector_openfermion_order, hamiltonian @ statevector_openfermion_order))
     momentum_unit = str(mapping_metadata.get("momentum_unit", "unidad de momento"))
     state_representations, state_observable_spaces = _build_state_representations(
-        statevector_openfermion_order, matrix_indices, occupations, hamiltonian,
+        statevector_openfermion_order, matrix_indices, occupations, n_qubits, hamiltonian,
         observable_matrices, mode_momenta, momentum_unit,
         (getattr(artifact, "units", {}) or {}).get("energy", "unspecified"),
     )
