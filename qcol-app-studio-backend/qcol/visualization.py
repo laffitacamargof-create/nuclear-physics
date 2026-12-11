@@ -16,6 +16,7 @@ from openfermion import get_sparse_operator
 from qcol.fermionic_geometry import (
     apply_fermionic_operator_sequence,
     build_fermionic_mode_geometry,
+    build_fermionic_occupation_lattice,
     expand_operator_request,
 )
 
@@ -399,6 +400,14 @@ def build_visualization_payload(record: Any) -> Dict[str, Any]:
             "momentum": momentum_unit,
         },
     )
+    occupation_lattice = build_fermionic_occupation_lattice(
+        statevector_openfermion_order, hamiltonian, n_qubits,
+        observable_matrices=observable_matrices, mode_momenta=mode_momenta,
+        units={
+            "energy": (getattr(artifact, "units", {}) or {}).get("energy", "unspecified"),
+            "momentum": momentum_unit,
+        },
+    )
     return {
         "schema_version": SCHEMA_VERSION,
         "run_id": run_id,
@@ -445,6 +454,7 @@ def build_visualization_payload(record: Any) -> Dict[str, Any]:
         "fock_configuration_nodes": nodes,
         "state_representations": state_representations,
         "fermionic_mode_geometry": mode_geometry,
+        "fock_occupation_lattice": occupation_lattice,
         "state_observable_spaces": state_observable_spaces,
         "default_state_space": "position",
         "couplings": couplings,
@@ -524,6 +534,34 @@ def build_operator_visualization_payload(record: Any, operations: list[Mapping[s
                "momentum": mapping_metadata.get("momentum_unit", "unspecified")},
     )
     base["fermionic_mode_geometry"] = geometry
+    occupation_lattice = build_fermionic_occupation_lattice(
+        statevector, hamiltonian, n_modes,
+        observable_matrices=observable_matrices, mode_momenta=mode_momenta,
+        units={
+            "energy": units.get("energy", "unspecified"),
+            "momentum": mapping_metadata.get("momentum_unit", "unspecified"),
+        },
+    )
+    base["fock_occupation_lattice"] = occupation_lattice
+    base["nodes"] = occupation_lattice["nodes"]
+    base["fock_configuration_nodes"] = occupation_lattice["nodes"]
+    base["couplings"] = occupation_lattice["couplings"]
+    base["coordinate_spaces"] = occupation_lattice["coordinate_spaces"]
+    base["sector"] = {
+        "particle_number": occupation_lattice["active_particle_sectors"][0]
+            if len(occupation_lattice["active_particle_sectors"]) == 1 else None,
+        "active_particle_sectors": occupation_lattice["active_particle_sectors"],
+        "basis_dimension": len(occupation_lattice["nodes"]),
+    }
+    base["state_representations"] = [{
+        "id": "occupation",
+        "label": "Retículo de ocupaciones fermiónicas",
+        "nodes": occupation_lattice["nodes"],
+        "couplings": occupation_lattice["couplings"],
+        "cycles": occupation_lattice["cycles"],
+    }]
+    base["default_state_space"] = "occupation"
+    base["state_observable_spaces"] = []
     base["operator_sequence"] = applied_sequence
     base["operator_transition"] = {
         "source": "optimized_vqe_ansatz_ideal_cirq_reconstruction",
@@ -540,5 +578,5 @@ def build_operator_visualization_payload(record: Any, operations: list[Mapping[s
     base["statevector_energy"] = geometry["physical_invariants"]["energy_expectation"]
     base["energy"] = geometry["physical_invariants"]["energy_expectation"]
     base["sector_probability"] = 1.0
-    base["basisLabel"] = "Retículo de modos · estado transformado por operadores fermiónicos"
+    base["basisLabel"] = "Retículo de ocupaciones · estado transformado por operadores fermiónicos"
     return base
