@@ -3,13 +3,62 @@ import unittest
 import numpy as np
 
 from qcol.fermionic_geometry import (
+    apply_fermionic_operator_sequence,
     build_fermionic_mode_geometry,
+    expand_operator_request,
     one_body_density_matrix,
 )
 
 
 def fock_index(occupied, n_modes):
     return sum(1 << (n_modes - 1 - i) for i in occupied)
+
+
+class FermionicOperatorActionTests(unittest.TestCase):
+    def test_creation_and_annihilation_obey_pauli_and_normalize(self):
+        vacuum = np.zeros(4, dtype=complex)
+        vacuum[0] = 1.0
+        created, norm = apply_fermionic_operator_sequence(
+            vacuum, 2, expand_operator_request({"type": "create", "mode": 0}, 2)
+        )
+        self.assertAlmostEqual(norm, 1.0)
+        self.assertAlmostEqual(abs(created[fock_index((0,), 2)]), 1.0)
+        restored, norm = apply_fermionic_operator_sequence(
+            created, 2, expand_operator_request({"type": "annihilate", "mode": 0}, 2)
+        )
+        self.assertAlmostEqual(norm, 1.0)
+        self.assertAlmostEqual(abs(restored[0]), 1.0)
+        with self.assertRaisesRegex(ValueError, "annihilates this state"):
+            apply_fermionic_operator_sequence(
+                created, 2, expand_operator_request({"type": "create", "mode": 0}, 2)
+            )
+
+    def test_pair_creation_and_annihilation_keep_canonical_fermion_signs(self):
+        vacuum = np.zeros(4, dtype=complex)
+        vacuum[0] = 1.0
+        created, _ = apply_fermionic_operator_sequence(
+            vacuum, 2, expand_operator_request(
+                {"type": "pair_create", "first_mode": 0, "second_mode": 1}, 2
+            )
+        )
+        self.assertAlmostEqual(created[fock_index((0, 1), 2)], 1.0)
+        restored, _ = apply_fermionic_operator_sequence(
+            created, 2, expand_operator_request(
+                {"type": "pair_annihilate", "first_mode": 0, "second_mode": 1}, 2
+            )
+        )
+        self.assertAlmostEqual(restored[0], 1.0)
+
+    def test_mode_transfer_is_number_conserving(self):
+        state = np.zeros(4, dtype=complex)
+        state[fock_index((0,), 2)] = 1.0
+        moved, _ = apply_fermionic_operator_sequence(
+            state, 2, expand_operator_request(
+                {"type": "transfer", "source_mode": 0, "target_mode": 1}, 2
+            )
+        )
+        self.assertAlmostEqual(abs(moved[fock_index((1,), 2)]), 1.0)
+        self.assertAlmostEqual(np.vdot(moved, moved).real, 1.0)
 
 
 class FermionicModeGeometryTests(unittest.TestCase):
