@@ -65,6 +65,12 @@ def compare_laffita_snapshots(
     topology_keys = (
         "vertex_count", "underlying_edge_count", "connected_component_count",
         "cycle_rank_beta_1", "euler_characteristic",
+        "hyperedge_count", "hyperedge_incidence_count",
+        "hypergraph_component_count", "hypergraph_cycle_rank_beta_1",
+        "hypergraph_euler_characteristic", "input_port_count",
+        "output_port_count", "bidirectional_hyperedge_count",
+        "input_only_hyperedge_count", "output_only_hyperedge_count",
+        "directed_hyperedge_count", "overlapping_port_vertex_count",
     )
     geometric_keys = ("total_polygon_area", "total_polygon_perimeter")
 
