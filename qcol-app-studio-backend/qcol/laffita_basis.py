@@ -76,6 +76,27 @@ def fock_basis_transform(
     return full
 
 
+def fourier_basis_matrix(n_modes: int) -> np.ndarray:
+    """Discrete Fourier unitary: momentum basis columns in the position basis."""
+    if n_modes < 1:
+        raise ValueError("A Fourier basis requires at least one mode.")
+    indices = np.arange(n_modes, dtype=float)
+    return np.exp(2j * np.pi * np.outer(indices, indices) / n_modes) / np.sqrt(n_modes)
+
+
+def energy_eigenbasis_matrix(
+    one_body_hamiltonian: Sequence[Sequence[complex]],
+) -> tuple[np.ndarray, np.ndarray]:
+    """Return sorted one-body energies and eigenvectors as columns of U."""
+    H = np.asarray(one_body_hamiltonian, dtype=np.complex128)
+    if H.ndim != 2 or H.shape[0] != H.shape[1]:
+        raise ValueError("One-body Hamiltonian must be square.")
+    if not np.allclose(H, H.conj().T, atol=1e-9):
+        raise ValueError("Energy eigenbasis requires a Hermitian one-body Hamiltonian.")
+    energies, U = np.linalg.eigh(H)
+    return energies, U
+
+
 def transform_fock_state_basis(
     statevector: Sequence[complex],
     one_particle_basis_matrix: Sequence[Sequence[complex]],
