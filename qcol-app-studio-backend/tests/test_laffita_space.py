@@ -2,7 +2,7 @@ import unittest
 
 from qcol.laffita_space import (
     LaffitaChain, LaffitaCoupling, LaffitaNode, LaffitaPolygon,
-    LaffitaSpace, from_fermionic_fock_lattice,
+    LaffitaHyperedge, LaffitaSpace, from_fermionic_fock_lattice,
 )
 
 
@@ -52,6 +52,24 @@ class TestLaffitaSpace(unittest.TestCase):
         self.assertAlmostEqual(rendered[2], 0.0)
         serialized = space.to_dict()["nodes"]
         self.assertEqual(len(serialized), 2)
+
+    def test_independent_hyperedge_input_output_semantics(self):
+        vertices = ("a", "b", "c")
+        cases = (
+            ((), (), "bidirectional"),
+            (("a",), (), "input_only"),
+            ((), ("b",), "output_only"),
+            (("a", "b"), ("b", "c"), "directed"),
+        )
+        for index, (inputs, outputs, expected) in enumerate(cases):
+            edge = LaffitaHyperedge(
+                f"h{index}", vertices, inputs=inputs, outputs=outputs
+            )
+            self.assertEqual(edge.port_semantics, expected)
+        overlap = LaffitaHyperedge(
+            "overlap", vertices, inputs=("a", "b"), outputs=("b", "c")
+        )
+        self.assertEqual(overlap.overlapping_ports, ("b",))
 
     def test_chain_and_polygon_graph_support(self):
         space = self.triangle()
