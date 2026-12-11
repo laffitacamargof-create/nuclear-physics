@@ -1,7 +1,7 @@
 # Add this helper beside _pack() in nuclear_connector.py.
 # The backend commit below is the first commit in this branch containing
 # qcol.visualization.build_visualization_payload().
-BACKEND_COMMIT = "0c796c65ce10d0c684923730d09a7df977008d40"
+BACKEND_COMMIT = "d22b8beced5b4df5ba2ef44c2acf7ad7e821e6ef"
 
 
 def _visualization(rec):
