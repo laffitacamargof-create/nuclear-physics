@@ -88,7 +88,7 @@ class LaffitaApiTests(unittest.TestCase):
     def test_change_basis_endpoint_returns_transformed_laffita_space(self):
         result = change_basis({
             "n_modes": 1,
-            "one_particle_basis_matrix": [[1, 0], [0, 1]],
+            "one_particle_basis_matrix": [[1]],
             "statevector": [1, 0],
             "hamiltonian": [[0, 0], [0, 1]],
             "observable_matrices": {
