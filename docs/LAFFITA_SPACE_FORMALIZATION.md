@@ -53,6 +53,8 @@ Construye cadenas desde caminos declarados y polígonos desde ciclos del grafo d
 Ofrece dos proyecciones que permanecen separadas:
 - build_laffita_mode_snapshot: nodos que representan modos fermiónicos independientes.
 - build_laffita_fermionic_snapshot: nodos que representan configuraciones completas de Fock.
+Ambas tienen evolución estática y dependiente del tiempo, seleccionables en
+POST /laffita/evolve mediante graph_type = "mode" o "fock".
 
 También implementa evolución unitaria exacta para Hamiltonianos hermíticos independientes del tiempo y propagación de punto medio para Hamiltonianos dependientes del tiempo:
 \[
