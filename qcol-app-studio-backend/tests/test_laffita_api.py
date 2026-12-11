@@ -17,6 +17,8 @@ class LaffitaApiTests(unittest.TestCase):
         })
         self.assertEqual(result["engine"], "Espacio de Laffita")
         self.assertEqual(result["frame_count"], 3)
+        self.assertEqual(result["default_state_space"], "occupation")
+        self.assertEqual(result["state_representations"][0]["id"], "occupation")
         self.assertEqual(
             result["amplitude_semantics"],
             "complex_probability_amplitude_in_selected_basis",
