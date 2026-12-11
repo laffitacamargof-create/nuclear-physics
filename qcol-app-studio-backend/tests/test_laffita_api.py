@@ -45,6 +45,24 @@ class LaffitaApiTests(unittest.TestCase):
             "midpoint_exponential_with_linear_H_interpolation",
         )
 
+    def test_evolution_preserves_declared_hyperedge_port_semantics(self):
+        result = evolve({
+            "n_modes": 1,
+            "initial_state": [1, 0],
+            "hamiltonian": [[0, 1], [1, 0]],
+            "times": [0.0, 0.1],
+            "x_observable": "basis_index",
+            "y_observable": "energy",
+            "hyperedges": [{
+                "id": "process",
+                "vertices": ["00", "10"],
+                "inputs": ["00"],
+                "outputs": ["10"],
+            }],
+        })
+        self.assertEqual(result["hyperedges"][0]["port_semantics"], "directed")
+        self.assertEqual(result["frames"][1]["hyperedges"][0]["outputs"], ["10"])
+
     def test_reconfiguration_endpoint_returns_coordinate_transition(self):
         result = reconfigure({
             "source": {
