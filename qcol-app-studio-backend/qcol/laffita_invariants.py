@@ -101,6 +101,26 @@ def compare_laffita_snapshots(
 
     physical = collect("physical_invariants", physical_keys)
     quantum = collect("quantum_invariants", ("natural_occupation_purity",))
+    spectra = []
+    for snapshot in snapshots:
+        raw = snapshot.get("quantum_invariants", {})
+        spectrum = raw.get("natural_occupation_spectrum") if isinstance(raw, Mapping) else None
+        if not isinstance(spectrum, (list, tuple)) or any(_number(value) is None for value in spectrum):
+            spectra.append(None)
+        else:
+            spectra.append([float(value) for value in spectrum])
+    complete_spectra = all(value is not None for value in spectra)
+    same_spectrum = complete_spectra and all(
+        len(value) == len(spectra[0]) and all(
+            math.isclose(a, b, abs_tol=atol, rel_tol=rtol)
+            for a, b in zip(value, spectra[0])
+        )
+        for value in spectra[1:]
+    )
+    quantum["natural_occupation_spectrum"] = {
+        "values": spectra,
+        "status": "invariant" if same_spectrum else "variant" if complete_spectra else "insufficient_data",
+    }
     segment_distances = [
         _number(snapshot.get("quantum_invariants", {}).get("fubini_study_segment_distance"))
         if isinstance(snapshot.get("quantum_invariants", {}), Mapping) else None
