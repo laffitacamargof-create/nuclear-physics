@@ -235,7 +235,7 @@
     $("resetOperatorButton").disabled=!ready||!(payload.operator_sequence||[]).length;
     const transition=payload.operator_transition;
     $("operatorStatus").textContent=transition
-      ?"Operadores aplicados: "+transition.operators_applied+" · ΔN = "+Number(transition.particle_number_change).toPrecision(4)+" · probabilidad acumulada = "+(100*transition.success_probability).toPrecision(4)+" %"
+      ?"Operadores aplicados: "+transition.operators_applied+" · ΔN = "+Number(transition.particle_number_change).toPrecision(4)+" · Δ paridad = "+Number(transition.fermion_parity_change).toPrecision(3)+" · probabilidad acumulada = "+(100*transition.success_probability).toPrecision(4)+" %"
       :"Estado VQE original · N esperado = "+Number(geometry.particle_number_expectation??0).toPrecision(5);
   }
   function sendOperatorSequence(operations){
