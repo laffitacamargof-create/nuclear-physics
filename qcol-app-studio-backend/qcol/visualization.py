@@ -13,7 +13,11 @@ import cirq
 import numpy as np
 from openfermion import get_sparse_operator
 
-from qcol.fermionic_geometry import build_fermionic_mode_geometry
+from qcol.fermionic_geometry import (
+    apply_fermionic_operator_sequence,
+    build_fermionic_mode_geometry,
+    expand_operator_request,
+)
 
 
 SCHEMA_VERSION = "qsv-physics/1.1"
@@ -456,3 +460,85 @@ def build_visualization_payload(record: Any) -> Dict[str, Any]:
             "momentum_definition": ("diagonal matrix element of the declared momentum operator" if "momentum" in observable_matrices else "sum of explicitly declared occupied-mode momenta") if (mode_momenta is not None or "momentum" in observable_matrices) else None,
         },
     }
+
+
+def build_operator_visualization_payload(record: Any, operations: list[Mapping[str, Any]]) -> Dict[str, Any]:
+    """Apply CAR-correct ladder operators to the optimized VQE state and rebuild its geometry."""
+    if not isinstance(operations, list) or len(operations) > 32:
+        raise ValueError("Provide an operator sequence containing at most 32 operations.")
+    base = build_visualization_payload(record)
+    if not base.get("available"):
+        raise ValueError(base.get("reason", "The source run has no available fermionic state."))
+    artifact = getattr(record, "artifact", None)
+    result = getattr(record, "result", None)
+    n_modes = int(getattr(artifact, "n_qubits", 0) or 0)
+    symbols = tuple(getattr(artifact, "parameter_symbols", ()) or ())
+    values = tuple(getattr(result, "final_parameters", ()) or ())
+    circuit = getattr(artifact, "ansatz_template", None)
+    if not isinstance(circuit, cirq.Circuit):
+        raise ValueError("The retained optimized ansatz circuit is unavailable.")
+    resolver = cirq.ParamResolver({str(symbol): float(value) for symbol, value in zip(symbols, values)})
+    qubits = tuple(cirq.LineQubit.range(n_modes))
+    simulation = cirq.Simulator(dtype=np.complex128).simulate(
+        circuit, param_resolver=resolver, qubit_order=qubits, initial_state=0,
+    )
+    cirq_state = np.asarray(simulation.final_state_vector, dtype=np.complex128)
+    statevector = np.zeros_like(cirq_state)
+    for particle_number in range(n_modes + 1):
+        for occupation in combinations(range(n_modes), particle_number):
+            ci = _cirq_statevector_index(occupation, n_modes)
+            oi = _openfermion_matrix_index(occupation, n_modes)
+            statevector[oi] = cirq_state[ci]
+    hamiltonian = np.asarray(
+        get_sparse_operator(artifact.hamiltonian_payload, n_qubits=n_modes).toarray(),
+        dtype=np.complex128,
+    )
+    realization = (getattr(artifact, "provenance", {}) or {}).get("quantum_realization", {})
+    mapping_metadata = realization.get("mapping_metadata", {}) if isinstance(realization, Mapping) else {}
+    if not isinstance(mapping_metadata, Mapping):
+        mapping_metadata = {}
+    mode_momenta = _declared_mode_momenta(mapping_metadata, n_modes)
+    observable_matrices = _declared_observable_matrices(artifact, n_modes)
+    units = getattr(artifact, "units", {}) or {}
+    before_geometry = build_fermionic_mode_geometry(
+        statevector, hamiltonian, n_modes, observable_matrices=observable_matrices,
+        mode_momenta=mode_momenta, mode_labels=mapping_metadata.get("mode_labels", ()),
+        units={"energy": units.get("energy", "unspecified"),
+               "momentum": mapping_metadata.get("momentum_unit", "unspecified")},
+    )
+    state_norm_before = float(np.linalg.norm(statevector))
+    particle_number_before = before_geometry["particle_number_expectation"]
+    success_probability = 1.0
+    applied_sequence = []
+    for request in operations:
+        if not isinstance(request, Mapping):
+            raise ValueError("Each operator request must be an object.")
+        steps = expand_operator_request(request, n_modes)
+        statevector, action_norm = apply_fermionic_operator_sequence(statevector, n_modes, steps)
+        success_probability *= float(action_norm ** 2)
+        applied_sequence.append(dict(request))
+    geometry = build_fermionic_mode_geometry(
+        statevector, hamiltonian, n_modes, observable_matrices=observable_matrices,
+        mode_momenta=mode_momenta, mode_labels=mapping_metadata.get("mode_labels", ()),
+        units={"energy": units.get("energy", "unspecified"),
+               "momentum": mapping_metadata.get("momentum_unit", "unspecified")},
+    )
+    base["fermionic_mode_geometry"] = geometry
+    base["operator_sequence"] = applied_sequence
+    base["operator_transition"] = {
+        "source": "optimized_vqe_ansatz_ideal_cirq_reconstruction",
+        "state_norm_before": state_norm_before,
+        "state_norm_after_normalization": float(np.linalg.norm(statevector)),
+        "success_probability": success_probability,
+        "particle_number_before": particle_number_before,
+        "particle_number_after": geometry["particle_number_expectation"],
+        "particle_number_change": geometry["particle_number_expectation"] - particle_number_before,
+        "operators_applied": len(applied_sequence),
+        "normalization": "Each nonzero operator result is normalized before the next operator.",
+    }
+    base["stateKind"] = "operator_transformed" if applied_sequence else "ground"
+    base["statevector_energy"] = geometry["physical_invariants"]["energy_expectation"]
+    base["energy"] = geometry["physical_invariants"]["energy_expectation"]
+    base["sector_probability"] = 1.0
+    base["basisLabel"] = "Retículo de modos · estado transformado por operadores fermiónicos"
+    return base
