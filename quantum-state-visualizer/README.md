@@ -75,3 +75,27 @@ Each backend `run_id` is stored as a separate browser session and appears in the
 ## Embedded Quantum App connector
 
 The Python connector must add `visualization: _visualization(rec)` to its `_pack()` result and pin the backend commit documented in [python-connector-patch.py](./python-connector-patch.py). The HTML connector loads `visualizer-bridge.js` after `transport.js`. The bridge wraps the existing `pyq` call and transfers the already-completed result; it never submits another physical run. See [ecosystem-integration.md](./ecosystem-integration.md) for the exact host changes and origin configuration.
+
+
+## Observable spaces and axes (schema qsv-physics/1.1)
+
+The vertical coordinate Z is reserved for the selected state amplitude representation: |cᵢ|, |cᵢ|², or arg(cᵢ). X and Y are independently selected from the physical coordinate spaces declared by the backend.
+
+The backend emits coordinate_spaces.x and coordinate_spaces.y. Each entry has an id, label, unit, and availability flag. Unavailable observables are not offered in the selectors. If no physical momentum is declared, X falls back to basis index and the UI says explicitly that this is not momentum.
+
+For the general spin-orbital representation, a mode can carry explicit momentum metadata in its mode label, for example:
+
+```json
+{
+  "index": 0,
+  "species": "neutron",
+  "orbital": "k0",
+  "metadata": { "momentum": -1.0 }
+}
+```
+
+The total momentum assigned to a fixed-occupation basis configuration is the sum of the momenta of its occupied modes. This is emitted only if every mode declares a finite numeric momentum. The unit can be supplied as mapping metadata momentum_unit.
+
+Model plugins may additionally expose artifact.visualization_observables as a mapping of observable id to an OpenFermion-compatible Hermitian operator, or to an object containing operator, label, and unit. The projection materializes the operator in the mapped register, checks its dimension and Hermiticity, and exports each basis state's diagonal matrix element as nodes[].observables[id]. These operators become selectable on either X or Y. They are coordinates ⟨i|O|i⟩ in the declared occupation basis, not eigenvalues unless that basis diagonalizes O.
+
+This keeps the visualizer independent of particle species. A neutrino, electron, proton, or another fermion model can expose its own operators and units without hardcoding particle-specific axes in the renderer.
