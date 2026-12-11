@@ -25,7 +25,11 @@ If required state preparation metadata or circuit data is missing, it returns `a
 
 ## Required HTML connector change
 
-Load `visualizer-bridge.js` after `transport.js` and before `boot.js` in the HTML connector's `ORDER` array. Add its SHA-256 to the connector's `H` integrity map and keep the other pinned hashes unchanged.
+Load `visualizer-bridge.js` after `transport.js` and before `finalcode.js` / `boot.js`. Because the existing HTML connector pins all its original assets to commit `7acf95261e099e1a2f179b5991bfad01a29c9b79`, fetch this new bridge from its own immutable commit URL rather than changing the existing `BASE` and breaking those assets.
+
+Bridge SHA-256: `9c7672cc89debd71fd3df265c860c7115ab0a5b6cd3f4c2583cf9af4b9f9e9db`.
+
+Add a separate `BRIDGE_URL` constant pointing to the bridge file at the final branch commit, add a special case in `getSrc(f)` for `visualizer-bridge.js` that fetches `BRIDGE_URL`, checks this SHA-256, and returns its text. Insert `"visualizer-bridge"` into `ORDER` immediately after `"transport"`. Leave the existing `BASE` and all original `H` entries unchanged.
 
 Add an iframe in the microfrontend markup where the visualizer should appear:
 
