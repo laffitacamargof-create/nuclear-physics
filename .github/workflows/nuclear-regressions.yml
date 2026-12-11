@@ -22,7 +22,9 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -r qcol-app-studio-backend/requirements.txt
       - name: Check visualizer JavaScript syntax
-        run: node --check quantum-state-visualizer/visualizer.js
+        run: |
+          node --check quantum-state-visualizer/visualizer.js
+          node --check quantum-state-visualizer/visualizer-bridge.js
       - name: Run regression tests
         env:
           PYTHONPATH: qcol-app-studio-backend:.
