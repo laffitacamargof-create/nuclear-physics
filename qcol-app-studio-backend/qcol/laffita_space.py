@@ -14,6 +14,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from math import atan2, isfinite, sqrt
+
+import numpy as np
 from typing import Any, Iterable, Mapping, Sequence
 
 
