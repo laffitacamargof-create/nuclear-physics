@@ -35,9 +35,9 @@
     drawAxes(w,h);
     (data.couplings||[]).forEach(c=>{
       const a=points.get(c.source),b=points.get(c.target);if(!a||!b)return;
-      const strength=Math.abs(Number(c.value)||0),width=1+Math.min(5,strength*3);
+      const cv=complexParts(c.value),strength=Number.isFinite(Number(c.magnitude))?Math.abs(Number(c.magnitude)):complexMagnitude(c.value),width=1+Math.min(5,strength*3);
       ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);
-      ctx.strokeStyle=(Number(c.value)<0)?"rgba(255,123,123,.8)":"rgba(80,214,160,.8)";ctx.lineWidth=width;ctx.stroke();
+      ctx.strokeStyle=(cv.real<0)?"rgba(255,123,123,.8)":"rgba(80,214,160,.8)";ctx.lineWidth=width;ctx.stroke();
       const mx=(a.x+b.x)/2,my=(a.y+b.y)/2;ctx.fillStyle="#b5c5d8";ctx.font="10px system-ui";ctx.fillText(c.label||Number(c.value).toPrecision(3),mx+5,my-5);
     });
     [...points.values()].sort((a,b)=>a.depth-b.depth).forEach(p=>{
