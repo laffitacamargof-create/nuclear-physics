@@ -43,6 +43,8 @@ class LaffitaApiTests(unittest.TestCase):
         self.assertEqual(result["amplitude_semantics"], "complex_mode_amplitude_with_relative_coherence_phase")
         self.assertEqual(len(result["nodes"]), 2)
         self.assertEqual(len(result["frames"][1]["nodes"]), 2)
+        self.assertEqual(result["default_state_space"], "mode:mode")
+        self.assertEqual(result["fermionic_mode_geometry"]["representations"][0]["id"], "mode")
 
     def test_time_dependent_endpoint_interpolates_hermitian_samples(self):
         result = evolve({
