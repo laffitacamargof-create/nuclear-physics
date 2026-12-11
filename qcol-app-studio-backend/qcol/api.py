@@ -981,7 +981,7 @@ def get_run(run_id: str) -> Dict[str, Any]:
 
 @app.get("/runs/{run_id}/visualization")
 def get_run_visualization(run_id: str) -> Dict[str, Any]:
-    """Return the read-only physical-space projection for a completed run."""
+    """Return the cached Fock occupation lattice and basis-resolved quantum projection."""
     record = _record(run_id)
     if record.status != "completed":
         raise HTTPException(
@@ -1004,7 +1004,7 @@ def apply_run_visualization_operator(
     run_id: str,
     payload: Dict[str, Any] = Body(...),
 ) -> Dict[str, Any]:
-    """Apply CAR-correct fermionic ladder operators and rebuild the mode geometry."""
+    """Apply CAR-correct ladder operators and rebuild the Fock and mode geometry."""
     record = _record(run_id)
     if record.status != "completed":
         raise HTTPException(
