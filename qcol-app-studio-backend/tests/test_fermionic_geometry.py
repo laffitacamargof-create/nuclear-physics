@@ -92,6 +92,19 @@ class FermionicOccupationLatticeTests(unittest.TestCase):
         self.assertAlmostEqual(lattice["physical_invariants"]["configuration_probability_sum"], 1.0)
         self.assertEqual(len(lattice["couplings"]), 1)
 
+    def test_relative_configuration_phases_ignore_global_state_phase(self):
+        state = np.zeros(4, dtype=complex)
+        state[fock_index((0,), 2)] = 1 / np.sqrt(2)
+        state[fock_index((1,), 2)] = 1j / np.sqrt(2)
+        hamiltonian = np.zeros((4, 4), dtype=complex)
+        first = build_fermionic_occupation_lattice(state, hamiltonian, 2)
+        shifted = build_fermionic_occupation_lattice(state * np.exp(1j * 0.73), hamiltonian, 2)
+        phases_a = [node["relative_phase"] for node in first["nodes"]]
+        phases_b = [node["relative_phase"] for node in shifted["nodes"]]
+        np.testing.assert_allclose(phases_a, phases_b, atol=1e-10)
+        self.assertAlmostEqual(phases_a[0], 0.0)
+        self.assertAlmostEqual(phases_a[1], np.pi / 2)
+
     def test_vacuum_is_the_single_zero_amplitude_occupation_vertex(self):
         state = np.zeros(4, dtype=complex)
         state[0] = 1.0
