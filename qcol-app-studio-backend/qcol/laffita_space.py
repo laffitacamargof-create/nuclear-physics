@@ -405,6 +405,7 @@ def from_fermionic_fock_lattice(
         ))
     return LaffitaSpace(
         tuple(nodes), tuple(couplings), name=name,
-        metadata={"x_observable": x_observable, "y_observable": y_observable},
+        metadata={"x_observable": x_observable, "y_observable": y_observable,
+                  "basis_id": str(lattice.get("basis_id", "occupation"))},
         hyperedges=tuple(hyperedges),
     )
