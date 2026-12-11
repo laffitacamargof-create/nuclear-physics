@@ -138,8 +138,16 @@ class LaffitaSpace:
     def node_index(self) -> dict[str, LaffitaNode]:
         return {node.id: node for node in self.nodes}
 
-    def edge_vector(self, source: str, target: str) -> tuple[float, float, float]:
-        """Geometric displacement R_target - R_source; not itself proof of coupling."""
+    def edge_vector(self, source: str, target: str) -> tuple[float, float, complex]:
+        """Exact abstract displacement R_target - R_source, including complex ΔA."""
+        by_id = self.node_index
+        if source not in by_id or target not in by_id:
+            raise KeyError("Unknown node id.")
+        a, b = by_id[source], by_id[target]
+        return (float(b.o1 - a.o1), float(b.o2 - a.o2), b.amplitude - a.amplitude)
+
+    def rendered_edge_vector(self, source: str, target: str) -> tuple[float, float, float]:
+        """Displacement in the current real 3-D embedding (O1, O2, |A|)."""
         by_id = self.node_index
         if source not in by_id or target not in by_id:
             raise KeyError("Unknown node id.")
@@ -205,7 +213,13 @@ class LaffitaSpace:
                 "weight": [e.weight.real, e.weight.imag],
                 "magnitude": e.magnitude, "phase": e.phase,
                 "directed": e.directed, "label": e.label,
-                "displacement": list(self.edge_vector(e.source, e.target)),
+                "displacement": [
+                    self.edge_vector(e.source, e.target)[0],
+                    self.edge_vector(e.source, e.target)[1],
+                    {"real": self.edge_vector(e.source, e.target)[2].real,
+                     "imag": self.edge_vector(e.source, e.target)[2].imag},
+                ],
+                "rendered_displacement": list(self.rendered_edge_vector(e.source, e.target)),
                 "metadata": dict(e.metadata),
             } for e in self.couplings],
             "chains": [{
