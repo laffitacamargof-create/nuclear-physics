@@ -154,6 +154,7 @@ def evolve_laffita_fermionic_state(
     t0 = sample_times[0]
     snapshots = []
     spaces = []
+    states = []
     for time in sample_times:
         psi_t = expm((-1j / hbar) * H * (time - t0)) @ psi0
         space, diagnostics = build_laffita_fermionic_snapshot(
@@ -165,6 +166,7 @@ def evolve_laffita_fermionic_state(
         )
         payload = space.to_dict()
         spaces.append(space)
+        states.append(psi_t.copy())
         snapshots.append({
             "time": time,
             "nodes": payload["nodes"],
@@ -174,6 +176,17 @@ def evolve_laffita_fermionic_state(
             "physical_invariants": diagnostics["physical_invariants"],
             "geometric_invariants": diagnostics["geometric_invariants"],
         })
+    from .laffita_quantum_geometry import natural_occupation_spectrum, fubini_study_distance
+    for index, snapshot in enumerate(snapshots):
+        snapshot["quantum_invariants"] = {
+            "natural_occupation_spectrum": natural_occupation_spectrum(states[index], n_modes),
+            "natural_occupation_purity": float(sum(
+                value * value for value in natural_occupation_spectrum(states[index], n_modes)
+            )),
+            "fubini_study_segment_distance": (
+                fubini_study_distance(states[index - 1], states[index]) if index else None
+            ),
+        }
     if len(snapshots) > 1:
         from .laffita_reconfiguration import reconfigure_space
         for index in range(1, len(snapshots)):
@@ -343,6 +356,7 @@ def evolve_laffita_time_dependent_state(
 
     snapshots: list[dict[str, Any]] = []
     spaces: list[LaffitaSpace] = []
+    states: list[np.ndarray] = []
     for index, time in enumerate(sample_times):
         if index:
             previous = sample_times[index - 1]
@@ -361,6 +375,7 @@ def evolve_laffita_time_dependent_state(
         )
         payload = space.to_dict()
         spaces.append(space)
+        states.append(psi.copy())
         snapshots.append({
             "time": time,
             "nodes": payload["nodes"],
@@ -372,6 +387,16 @@ def evolve_laffita_time_dependent_state(
             "propagator": "midpoint_exponential",
             "hamiltonian_time_dependent": True,
         })
+    from .laffita_quantum_geometry import natural_occupation_spectrum, fubini_study_distance
+    for index, snapshot in enumerate(snapshots):
+        spectrum = natural_occupation_spectrum(states[index], n_modes)
+        snapshot["quantum_invariants"] = {
+            "natural_occupation_spectrum": spectrum,
+            "natural_occupation_purity": float(sum(value * value for value in spectrum)),
+            "fubini_study_segment_distance": (
+                fubini_study_distance(states[index - 1], states[index]) if index else None
+            ),
+        }
     if len(snapshots) > 1:
         from .laffita_reconfiguration import reconfigure_space
         for index in range(1, len(snapshots)):
