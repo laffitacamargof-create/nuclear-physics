@@ -27,6 +27,7 @@
   function axisValue(node,index,axis){
     if(axis==="basis_index")return index;
     if(axis.startsWith("observable:"))return Number(node.observables?.[axis.slice(11)]);
+    if(Object.prototype.hasOwnProperty.call(node.observables||{},axis))return Number(node.observables[axis]);
     return Number(node[axis]);
   }
   function configureAxes(payload){
