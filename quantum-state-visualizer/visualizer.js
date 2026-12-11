@@ -119,16 +119,26 @@
       state.data=null;state.baseData=null;renderDetails();
       setStatus("Sesión almacenada · falta adaptador de magnitudes visuales",true);
       $("dataNotice").textContent="Se conservó el resultado completo de Python. No se generaron nodos porque el backend todavía no entregó una representación visual con estados, momento, energía y amplitudes.";
-      $("emptyState").hidden=false;draw();return;
+      $("emptyState").hidden=false;draw();refreshSessionList();return;
     }
     state.data=structuredClone(payload);state.baseData=structuredClone(payload);state.selected=payload.nodes[0]?.id??null;state.frame=0;$("stateSelect").value=payload.stateKind==="temporal"?"temporal":payload.stateKind==="stationary"?"stationary":"ground";
     $("presetSelect").value=payload.presetId||$("presetSelect").value;
-    renderDetails();setStatus("Sesión "+state.sessionId+" · "+payload.nodes.length+" estados · "+(Number.isFinite(qubits)?qubits+" qubits":"qubits no declarados"),true);draw();
+    renderDetails();setStatus("Sesión "+state.sessionId+" · "+payload.nodes.length+" estados · "+(Number.isFinite(qubits)?qubits+" qubits":"qubits no declarados"),true);draw();refreshSessionList();
   }
   function setData(payload){applyPayload(payload,true);}
   function listSessions(){
-    const ids=JSON.parse(localStorage.getItem(STORE_PREFIX+"index")||"[]");
-    return ids.map(id=>{const history=JSON.parse(localStorage.getItem(STORE_PREFIX+"run:"+id)||"[]");const latest=Array.isArray(history)?history[history.length-1]:history;return {sessionId:id,revisions:Array.isArray(history)?history.length:1,savedAt:latest?.savedAt,model:latest?.model,status:latest?.status};});
+    let ids=[];try{ids=JSON.parse(localStorage.getItem(STORE_PREFIX+"index")||"[]");}catch{return [];}
+    if(!Array.isArray(ids))return [];
+    return ids.map(id=>{let history=[];try{history=JSON.parse(localStorage.getItem(STORE_PREFIX+"run:"+id)||"[]");}catch{return null;}const latest=Array.isArray(history)?history[history.length-1]:history;return latest?{sessionId:id,revisions:Array.isArray(history)?history.length:1,savedAt:latest.savedAt,model:latest.model,status:latest.status}:null;}).filter(Boolean);
+  }
+  function refreshSessionList(){
+    const select=$("sessionSelect");if(!select)return;
+    const sessions=listSessions();select.innerHTML="";
+    if(!sessions.length){const option=document.createElement("option");option.value="";option.textContent="No hay ejecuciones almacenadas";select.appendChild(option);}
+    sessions.slice().reverse().forEach(item=>{const option=document.createElement("option");option.value=item.sessionId;option.textContent=item.sessionId+" · "+(item.status||"guardada")+" · rev "+item.revisions;select.appendChild(option);});
+    if(state.sessionId)select.value=state.sessionId;
+    $("loadSessionButton").disabled=!select.value;
+    $("sessionHistoryStatus").textContent=sessions.length+" ejecución(es) · historial acumulativo · sin sobrescritura";
   }
   function loadSession(id){
     const history=JSON.parse(localStorage.getItem(STORE_PREFIX+"run:"+id)||"[]");
@@ -143,6 +153,9 @@
   function stop(){state.playing=false;clearInterval(state.timer);$("playButton").textContent="Reproducir";}
   $("playButton").addEventListener("click",()=>{if(state.playing){stop();return;}if(!state.data?.frames?.length)return;state.playing=true;$("playButton").textContent="Pausar";state.timer=setInterval(()=>{const next=(state.frame+1)%state.data.frames.length;applyFrame(next);},450);});
   $("timeSlider").addEventListener("input",e=>{stop();applyFrame(Number(e.target.value));});
+  $("refreshSessionsButton").addEventListener("click",refreshSessionList);
+  $("sessionSelect").addEventListener("change",()=>{$("loadSessionButton").disabled=!$("sessionSelect").value;});
+  $("loadSessionButton").addEventListener("click",()=>{const id=$("sessionSelect").value;if(!id)return;try{const entry=loadSession(id);setStatus("Ejecución recuperada · "+id+" · revisión "+entry.revision,true);}catch(err){setStatus("No se pudo cargar: "+err.message);}});
   $("viewSelect").addEventListener("change",draw);
   $("levelsList").addEventListener("click",e=>{
     const button=e.target.closest("[data-level]");if(!button||!state.baseData)return;
@@ -171,5 +184,5 @@
   window.addEventListener("message",e=>{if(state.allowedOrigin!=="*"&&e.origin!==state.allowedOrigin)return;if(e.data?.type==="QCOL_STATE_DATA"){try{setData(e.data.payload);}catch(err){setStatus("Error de datos: "+err.message);}}});
   window.QuantumStateVisualizer={setData,setAllowedOrigin(origin){state.allowedOrigin=origin;},getCatalog:()=>catalog,listSessions,loadSession,getSessionHistory};
   window.parent!==window&&window.parent.postMessage({type:"QSV_READY"},state.allowedOrigin);
-  $("presetSelect").dispatchEvent(new Event("change"));resize();window.addEventListener("resize",resize);
+  refreshSessionList();$("presetSelect").dispatchEvent(new Event("change"));resize();window.addEventListener("resize",resize);
 })();
