@@ -125,7 +125,7 @@ def _build_state_representations(
     identity = np.eye(dim, dtype=np.complex128)
     bases = [{
         "id": "position",
-        "label": "Posición / configuración (base computacional)",
+        "label": "Posición / configuración (base computacional; según definición de modos)",
         "unit": "configuración",
         "matrix": identity,
     }]
@@ -155,6 +155,7 @@ def _build_state_representations(
             for occ in combinations(range(len(mode_momenta)), len(tuple(i for i in range(len(mode_momenta)) if (matrix_indices[0] >> i) & 1)))
         ])
     spaces = [
+        {"id": "basis_index", "label": "Índice de estado en la base elegida", "unit": "índice", "available": True},
         {"id": "energy", "label": "Energía", "unit": energy_unit, "available": True},
         *[
             {"id": key, "label": spec["label"], "unit": spec["unit"], "available": True}
