@@ -174,6 +174,11 @@ class TestWavefunctionBasisRepresentations(unittest.TestCase):
         record = SimpleNamespace(run_id="basis-order-run", status="completed", artifact=artifact, result=result)
         payload = build_visualization_payload(record)
         self.assertTrue(payload["available"], payload.get("reason"))
+        mode_geometry = payload["fermionic_mode_geometry"]
+        self.assertEqual(mode_geometry["vertex_semantics"], "independent_fermionic_field_modes")
+        self.assertEqual(mode_geometry["mode_count"], 2)
+        self.assertEqual(len(mode_geometry["representations"][0]["nodes"]), 2)
+        self.assertTrue(mode_geometry["free_hamiltonian_verified"])
         occupied = next(node for node in payload["nodes"] if node["bitstring"] == "10")
         empty = next(node for node in payload["nodes"] if node["bitstring"] == "01")
         self.assertAlmostEqual(occupied["energy"], -1.0)
