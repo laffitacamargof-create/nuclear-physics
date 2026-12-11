@@ -1,4 +1,5 @@
 from types import SimpleNamespace
+import unittest
 
 import cirq
 import numpy as np
@@ -10,6 +11,7 @@ from qcol.visualization import (
     _declared_mode_momenta,
     _occupation_momentum,
     _declared_observable_matrices,
+    _build_state_representations,
     build_visualization_payload,
 )
 
@@ -138,3 +140,41 @@ def test_model_declared_hermitian_observable_is_exposed_as_basis_coordinate():
     matrix = operators["spin_projection"]["matrix"]
     assert np.isclose(matrix[0, 0].real, 1.0)
     assert np.isclose(matrix[2, 2].real, -1.0)
+
+
+
+class TestWavefunctionBasisRepresentations(unittest.TestCase):
+    def test_position_momentum_energy_and_spin_bases_preserve_state_norm(self):
+        statevector = np.zeros(4, dtype=np.complex128)
+        statevector[1] = 1.0
+        hamiltonian = np.diag([0.0, -1.0, 1.0, 0.0]).astype(np.complex128)
+        spin_matrix = np.diag([0.0, -1.0, 1.0, 0.0]).astype(np.complex128)
+        observables = {
+            "spin_projection": {
+                "matrix": spin_matrix,
+                "label": "Proyección de espín",
+                "unit": "hbar",
+            },
+        }
+        representations, spaces = _build_state_representations(
+            statevector,
+            (1, 2),
+            hamiltonian,
+            observables,
+            (-2.0, 3.0),
+            "MeV/c",
+            "MeV",
+        )
+        by_id = {item["id"]: item for item in representations}
+        self.assertTrue({"position", "momentum", "energy", "spin_projection"} <= set(by_id))
+        self.assertTrue(any(item["id"] == "spin_projection" for item in spaces))
+        for representation in representations:
+            probability = sum(
+                abs(complex(node["amplitude"]["real"], node["amplitude"]["imag"])) ** 2
+                for node in representation["nodes"]
+            )
+            self.assertAlmostEqual(probability, 1.0, places=10)
+        momentum = by_id["momentum"]["nodes"]
+        self.assertAlmostEqual(momentum[0]["basis_eigenvalue"], -2.0)
+        self.assertAlmostEqual(abs(complex(momentum[0]["amplitude"]["real"], momentum[0]["amplitude"]["imag"])), 1.0)
+        self.assertAlmostEqual(abs(complex(momentum[1]["amplitude"]["real"], momentum[1]["amplitude"]["imag"])), 0.0)
