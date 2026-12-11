@@ -224,6 +224,8 @@ class ConnectorContractTests(unittest.TestCase):
         required = {
             ("GET", "/catalog/model-task-realizations"),
             ("GET", "/runs"),
+            ("GET", "/runs/{run_id}/visualization"),
+            ("POST", "/runs/{run_id}/visualization/operator"),
             ("POST", "/runs/{run_id}/cancel"),
             ("GET", "/runs/{run_id}/technical-error"),
             ("POST", "/runs/{run_id}/advisor/prepare-candidate"),
