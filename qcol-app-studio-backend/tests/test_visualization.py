@@ -243,7 +243,8 @@ class TestWavefunctionBasisRepresentations(unittest.TestCase):
             "MeV",
         )
         by_id = {item["id"]: item for item in representations}
-        self.assertTrue({"position", "momentum", "energy", "spin_projection"} <= set(by_id))
+        self.assertTrue({"occupation", "momentum", "energy", "spin_projection"} <= set(by_id))
+        self.assertNotIn("position", by_id)
         self.assertTrue(any(item["id"] == "spin_projection" for item in spaces))
         for representation in representations:
             probability = sum(
@@ -251,6 +252,8 @@ class TestWavefunctionBasisRepresentations(unittest.TestCase):
                 for node in representation["nodes"]
             )
             self.assertAlmostEqual(probability, 1.0, places=10)
+        self.assertIn("couplings", by_id["occupation"])
+        self.assertIn("cycles", by_id["occupation"])
         momentum = by_id["momentum"]["nodes"]
         self.assertAlmostEqual(momentum[0]["basis_eigenvalue"], -2.0)
         self.assertAlmostEqual(abs(complex(momentum[0]["amplitude"]["real"], momentum[0]["amplitude"]["imag"])), 1.0)
