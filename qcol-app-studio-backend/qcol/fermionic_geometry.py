@@ -182,6 +182,15 @@ def build_fermionic_mode_geometry(
     density = one_body_density_matrix(psi, n_modes)
     free_verified = _is_free_quadratic(hamiltonian, one_body)
     specs = dict(observable_matrices or {})
+    if isinstance(mode_labels, str):
+        mode_labels = [line.strip() for line in mode_labels.splitlines() if line.strip()]
+    if isinstance(mode_labels, (list, tuple)) and len(mode_labels) == n_modes and all(
+        isinstance(item, Mapping) and "index" in item for item in mode_labels
+    ):
+        try:
+            mode_labels = sorted(mode_labels, key=lambda item: int(item["index"]))
+        except (TypeError, ValueError):
+            mode_labels = ()
     operators: dict[str, dict[str, Any]] = {
         "energy": {"matrix": one_body, "label": "Contribución energética por modo",
                    "unit": (units or {}).get("energy", "unspecified")}
@@ -198,7 +207,8 @@ def build_fermionic_mode_geometry(
         matrix = np.asarray(spec["matrix"], dtype=np.complex128)
         if matrix.shape != (dimension, dimension):
             continue
-        mode_matrix = matrix[np.ix_(one_indices, one_indices)]
+        vacuum_value = complex(matrix[0, 0])
+        mode_matrix = matrix[np.ix_(one_indices, one_indices)] - vacuum_value * np.eye(n_modes)
         if not np.allclose(mode_matrix, mode_matrix.conj().T, atol=1e-9):
             continue
         operators[key] = {
@@ -225,7 +235,9 @@ def build_fermionic_mode_geometry(
         D = U.conj().T @ density @ U
         transformed = {key: U.conj().T @ spec["matrix"] @ U
                        for key, spec in operators.items()}
-        groups, adjacency = _components(n_modes, D)
+        groups, coherence_adjacency = _components(n_modes, D)
+        H = transformed.get("energy", U.conj().T @ one_body @ U)
+        coupling_adjacency = {i: set() for i in range(n_modes)}
         nodes = []
         for i in range(n_modes):
             q = float(np.clip(np.real(D[i, i]), 0.0, 1.0))
@@ -257,13 +269,14 @@ def build_fermionic_mode_geometry(
                 ],
             })
         couplings = []
-        H = transformed.get("energy", U.conj().T @ one_body @ U)
         for i in range(n_modes):
             for j in range(i + 1, n_modes):
                 coupling = complex(H[i, j])
                 coherence = complex(D[i, j])
                 if abs(coupling) <= TOL:
                     continue
+                coupling_adjacency[i].add(j)
+                coupling_adjacency[j].add(i)
                 couplings.append({
                     "source": nodes[i]["id"], "target": nodes[j]["id"],
                     "value": {"real": float(coupling.real), "imag": float(coupling.imag)},
@@ -272,7 +285,7 @@ def build_fermionic_mode_geometry(
                     "label": f"H({i},{j})",
                 })
         node_by_id = {node["id"]: node for node in nodes}
-        cycles = _cycles(adjacency)
+        cycles = _cycles(coupling_adjacency)
         cycle_metrics = []
         for cycle in cycles:
             points = []
@@ -298,6 +311,7 @@ def build_fermionic_mode_geometry(
             "one_body_density_matrix": [
                 [{"real": float(v.real), "imag": float(v.imag)} for v in row] for row in D
             ],
+            "coherence_components": groups,
             "basis_transform": [
                 [{"real": float(v.real), "imag": float(v.imag)} for v in row] for row in U
             ],
