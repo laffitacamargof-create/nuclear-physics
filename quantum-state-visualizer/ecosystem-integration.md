@@ -17,7 +17,7 @@ The visualizer must not use the old Render URL or direct REST fetches. It consum
 
 ## Backend API contract
 
-The backend now returns a `visualization_url` in the accepted `POST /runs` response. After the run reaches `completed`, the existing connector can request `GET /runs/{run_id}/visualization`. That endpoint returns the projection built from the same in-memory `RunRecord`; it does not launch a second run or use a separate server.
+The backend now caches the physical projection once when the run completes and includes it in the ordinary `snapshot.visualization` field. Because the existing Python connector already returns the run snapshot in its result pack, it can deliver the projection without changing or reinstalling either connector. The accepted `POST /runs` response also includes `visualization_url`; a connector may use `GET /runs/{run_id}/visualization` if it prefers a dedicated endpoint. Both paths return the same cached projection from the same in-memory `RunRecord`; neither launches a second run or a separate server.
 
 The projection reconstructs the optimized ansatz state using Cirq and the final VQE parameters. It does not label an exact classical reference eigenvector as the VQE state. If the run is not completed, the endpoint returns HTTP 409. If a required physical input is absent, the projection returns `available: false`.
 
@@ -25,7 +25,7 @@ The optional `python-connector-patch.py` is retained only as a reference for old
 
 ## Optional iframe bridge
 
-Only if the already-connected HTML connector renders the visualizer in a separate iframe, load `visualizer-bridge.js` after `transport.js` and before `finalcode.js` / `boot.js`. Preserve the connector's pinned base and SHA verification. The bridge file is pinned at the immutable URL documented below.
+Only if the already-connected HTML connector renders the visualizer in a separate iframe, use `visualizer-bridge.js` after `transport.js` and before `finalcode.js` / `boot.js`. The bridge reads the projection from `pack.snapshot.visualization` (or the equivalent top-level `pack.visualization`) and transfers it. Preserve the connector's pinned base and SHA verification. The bridge file is pinned at the immutable URL documented below.
 
 Add the iframe to the fetched `markup.html` with the deployed visualizer URL and the exact URL-encoded origin of the HTML connector:
 
