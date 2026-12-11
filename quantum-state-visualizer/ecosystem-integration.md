@@ -17,7 +17,7 @@ The visualizer must not use the old Render URL or direct REST fetches. It consum
 
 The current `_pack()` includes `snapshot`, `evidence_b64`, `export`, and execution metadata, but no complex state amplitudes. Add `"visualization": _visualization(rec)` to its returned dictionary and update `BACKEND_COMMIT` to:
 
-`42cdaac31dff9722c1fd30da946eececa71781e2`
+`3c56a18245525077e05e2b57cbe95e77ffb422a8`
 
 That pinned backend commit contains `qcol.visualization`. The helper reconstructs the ideal statevector of the optimized ansatz using Cirq, the retained final VQE parameters, and the declared initial occupation. It does not use the exact classical reference eigenvector as a VQE output.
 
