@@ -6,17 +6,13 @@ import numpy as np
 from scipy.linalg import expm
 
 from .fermionic_geometry import build_fermionic_occupation_lattice
-from .laffita_space import (
-    LaffitaCoupling, LaffitaNode, LaffitaSpace, LaffitaPolygon,
-)
+from .laffita_space import LaffitaCoupling, LaffitaNode, LaffitaSpace
 from .laffita_topology import enumerate_simple_cycles, topology_invariants
 
 
 def _observable_value(node: Mapping[str, Any], key: str) -> float:
     observables = node.get("observables", {})
-    # The occupation-lattice schema prefixes user-declared operators.
-    candidates = (key, f"observable:{key}")
-    for candidate in candidates:
+    for candidate in (key, f"observable:{key}"):
         if candidate in observables:
             return float(observables[candidate])
     if key == "basis_index":
@@ -36,6 +32,8 @@ def build_laffita_fermionic_snapshot(
     *,
     x_observable: str,
     y_observable: str,
+    observable_matrices: Mapping[str, Any] | None = None,
+    mode_momenta: Sequence[float] | None = None,
     units: Mapping[str, str] | None = None,
     name: str = "Espacio de Laffita",
 ) -> tuple[LaffitaSpace, dict[str, Any]]:
@@ -52,7 +50,9 @@ def build_laffita_fermionic_snapshot(
         raise ValueError("The Fock statevector must be normalized.")
 
     lattice = build_fermionic_occupation_lattice(
-        psi, H, n_modes, units=units
+        psi, H, n_modes, observable_matrices=observable_matrices,
+        mode_momenta=None if mode_momenta is None else tuple(mode_momenta),
+        units=units,
     )
     nodes = tuple(
         LaffitaNode(
@@ -74,8 +74,7 @@ def build_laffita_fermionic_snapshot(
     )
     couplings = tuple(
         LaffitaCoupling(
-            source=str(edge["source"]),
-            target=str(edge["target"]),
+            source=str(edge["source"]), target=str(edge["target"]),
             weight_real=float(edge["value"]["real"]),
             weight_imag=float(edge["value"]["imag"]),
             label=str(edge.get("label", "Hamiltonian coupling")),
@@ -98,7 +97,6 @@ def build_laffita_fermionic_snapshot(
         nodes=nodes, couplings=couplings, polygons=polygons,
         name=name, metadata=dict(preliminary.metadata),
     )
-    physical = dict(lattice["physical_invariants"])
     geometry = {
         "topology": topology_invariants(space),
         "polygons": [
@@ -112,7 +110,10 @@ def build_laffita_fermionic_snapshot(
             for polygon in polygons
         ],
     }
-    return space, {"physical_invariants": physical, "geometric_invariants": geometry}
+    return space, {
+        "physical_invariants": dict(lattice["physical_invariants"]),
+        "geometric_invariants": geometry,
+    }
 
 
 def evolve_laffita_fermionic_state(
@@ -124,13 +125,14 @@ def evolve_laffita_fermionic_state(
     x_observable: str,
     y_observable: str,
     hbar: float = 1.0,
+    observable_matrices: Mapping[str, Any] | None = None,
+    mode_momenta: Sequence[float] | None = None,
     units: Mapping[str, str] | None = None,
 ) -> list[dict[str, Any]]:
-    """Return Laffita snapshots under exact finite-dimensional unitary evolution.
+    """Return snapshots under exact finite-dimensional, time-independent unitary evolution.
 
-    Evolution is psi(t)=exp[-i H (t-t0)/hbar] psi(t0). The Hamiltonian must
-    be Hermitian and time-independent in this version. Topology is regenerated
-    from the nonzero Hamiltonian transition matrix elements at every snapshot.
+    psi(t)=exp[-i H (t-t0)/hbar] psi(t0). The topology is derived from
+    Hamiltonian transition elements, never from point proximity.
     """
     psi0 = np.asarray(initial_state, dtype=np.complex128).reshape(-1)
     H = np.asarray(hamiltonian, dtype=np.complex128)
@@ -152,20 +154,21 @@ def evolve_laffita_fermionic_state(
     t0 = sample_times[0]
     snapshots = []
     for time in sample_times:
-        propagator = expm((-1j / hbar) * H * (time - t0))
-        psi_t = propagator @ psi0
+        psi_t = expm((-1j / hbar) * H * (time - t0)) @ psi0
         space, diagnostics = build_laffita_fermionic_snapshot(
             psi_t, H, n_modes,
-            x_observable=x_observable,
-            y_observable=y_observable,
-            units=units,
+            x_observable=x_observable, y_observable=y_observable,
+            observable_matrices=observable_matrices,
+            mode_momenta=mode_momenta, units=units,
             name=f"Espacio de Laffita · t={time:g}",
         )
+        payload = space.to_dict()
         snapshots.append({
             "time": time,
-            "nodes": space.to_dict()["nodes"],
-            "couplings": space.to_dict()["couplings"],
-            "polygons": space.to_dict()["polygons"],
+            "nodes": payload["nodes"],
+            "couplings": payload["couplings"],
+            "chains": payload["chains"],
+            "polygons": payload["polygons"],
             "physical_invariants": diagnostics["physical_invariants"],
             "geometric_invariants": diagnostics["geometric_invariants"],
         })
