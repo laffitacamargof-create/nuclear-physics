@@ -88,6 +88,7 @@ def build_laffita_fermionic_snapshot(
         nodes=nodes, couplings=couplings, name=name,
         metadata={
             "representation": "fermionic_fock_configuration_graph",
+            "basis_id": basis_id,
             "x_observable": x_observable,
             "y_observable": y_observable,
             "state_norm": norm,
