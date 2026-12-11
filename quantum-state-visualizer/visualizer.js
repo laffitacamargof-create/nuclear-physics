@@ -175,7 +175,9 @@
     const invariantRows=[
       ["Norma del estado",physical.state_norm],
       ["Número esperado de fermiones",physical.particle_number_expectation],
+      ["Paridad fermiónica esperada",physical.fermion_parity_expectation],
       ["Energía esperada",physical.energy_expectation],
+      ["Probabilidad por sector N",lattice.sector_probabilities?Object.entries(lattice.sector_probabilities).map(([n,p])=>"N="+n+": "+(100*Number(p)).toFixed(3)+"%").join(" · "):null],
       ["Suma de probabilidades Fock",physical.configuration_probability_sum],
       ["Espectro de ocupaciones naturales",Array.isArray(modePhysical.natural_occupation_spectrum)?modePhysical.natural_occupation_spectrum.map(x=>Number(x).toPrecision(4)).join(", "):null],
       ["Sectores de número activos",Array.isArray(lattice.active_particle_sectors)?lattice.active_particle_sectors.join(", "):null]
