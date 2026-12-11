@@ -73,6 +73,10 @@ def _declared_observable_matrices(artifact: Any, n_qubits: int):
     OpenFermion-compatible and act on the mapped qubit register.
     """
     declared = getattr(artifact, "visualization_observables", {}) or {}
+    if not declared:
+        crosschecks = getattr(artifact, "crosscheck_payloads", {}) or {}
+        if isinstance(crosschecks, Mapping):
+            declared = crosschecks.get("visualization_observables", {}) or {}
     if not isinstance(declared, Mapping):
         return {}
     matrices = {}
