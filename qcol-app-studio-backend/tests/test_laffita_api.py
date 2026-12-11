@@ -2,7 +2,7 @@ import unittest
 
 from fastapi import HTTPException
 
-from qcol.laffita_api import change_basis, compare_invariants, evolve, quantum_geometry, reconfigure, topology
+from qcol.laffita_api import apply_operators, change_basis, compare_invariants, evolve, quantum_geometry, reconfigure, topology
 
 
 class LaffitaApiTests(unittest.TestCase):
@@ -180,6 +180,31 @@ class LaffitaApiTests(unittest.TestCase):
         })
         self.assertEqual(result["invariants"]["hyperedge_count"], 1)
         self.assertEqual(result["invariants"]["directed_hyperedge_count"], 1)
+
+    def test_apply_operators_endpoint_updates_laffita_basis_amplitudes(self):
+        created = apply_operators({
+            "n_modes": 1,
+            "statevector": [1, 0],
+            "hamiltonian": [[0, 0], [0, 0]],
+            "operations": [{"type": "create", "mode": 0}],
+            "x_observable": "basis_index",
+            "y_observable": "energy",
+        })
+        self.assertEqual(created["statevector"][1], {"real": 1.0, "imag": 0.0})
+        self.assertAlmostEqual(created["physical_invariants"]["particle_number_expectation"], 1.0)
+        self.assertEqual(created["expanded_operations"][0]["ladder_steps"], [{"type": "create", "mode": 0}])
+        self.assertEqual(created["reconfiguration"]["node_count"], 2)
+
+        annihilated = apply_operators({
+            "n_modes": 1,
+            "statevector": created["statevector"],
+            "hamiltonian": [[0, 0], [0, 0]],
+            "operations": [{"type": "annihilate", "mode": 0}],
+            "x_observable": "basis_index",
+            "y_observable": "energy",
+        })
+        self.assertEqual(annihilated["statevector"][0], {"real": 1.0, "imag": 0.0})
+        self.assertAlmostEqual(annihilated["physical_invariants"]["particle_number_expectation"], 0.0)
 
     def test_quantum_geometry_endpoint_returns_projective_invariants(self):
         result = quantum_geometry({
