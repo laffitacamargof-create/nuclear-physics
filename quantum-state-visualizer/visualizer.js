@@ -3,7 +3,7 @@
   const $ = (id) => document.getElementById(id);
   const canvas = $("stateCanvas"), ctx = canvas.getContext("2d");
   const parentOrigin=new URLSearchParams(location.search).get("parentOrigin");
-  const state = { data:null, baseData:null, selected:null, sessionId:null, yaw:-0.65, pitch:0.42, zoom:1, drag:null, frame:0, playing:false, timer:null, allowedOrigin:parentOrigin||location.origin };
+  const state = { data:null, baseData:null, selected:null, sessionId:null, yaw:-0.65, pitch:0.42, zoom:1, axisX:"momentum", axisY:"energy", drag:null, frame:0, playing:false, timer:null, allowedOrigin:parentOrigin||location.origin };
   const catalog = {
     jw_ground_state: {
       label:"Fermiones · General spin-orbital · Jordan–Wigner",
@@ -17,21 +17,32 @@
   function setStatus(text,ok=false){$("connectionStatus").lastElementChild.textContent=text;$("connectionStatus").querySelector(".status-dot").style.background=ok?"var(--green)":"var(--gold)";}
   function resize(){const r=canvas.getBoundingClientRect(),dpr=Math.min(devicePixelRatio||1,2);canvas.width=Math.max(1,Math.floor(r.width*dpr));canvas.height=Math.max(1,Math.floor(r.height*dpr));ctx.setTransform(dpr,0,0,dpr,0,0);draw();}
   function project(n,w,h,range){
-    const x=(n.momentum??0)/range.x,y=(n.energy??0)/range.y,z=(n._amp??0)/range.z;
+    const x=(n._x??0)/range.x,y=(n._y??0)/range.y,z=(n._amp??0)/range.z;
     const cy=Math.cos(state.yaw),sy=Math.sin(state.yaw),cp=Math.cos(state.pitch),sp=Math.sin(state.pitch);
     const rx=x*cy-y*sy, ry=x*sy+y*cy, rz=z;
     const py=ry*cp-rz*sp,pz=ry*sp+rz*cp;
     const scale=Math.min(w,h)*.31*state.zoom,depth=4+pz;
     return {x:w/2+rx*scale*4/depth,y:h*.59-py*scale*4/depth,depth};
   }
+  function axisValue(node,index,axis){return axis==="basis_index"?index:Number(node[axis]);}
+  function configureAxes(payload){
+    const spaces=payload.coordinate_spaces||{},xs=(spaces.x||[]).filter(v=>v.available),ys=(spaces.y||[]).filter(v=>v.available);
+    const xsel=$("axisXSelect"),ysel=$("axisYSelect");
+    const fill=(sel,items)=>{sel.innerHTML="";items.forEach(item=>{const o=document.createElement("option");o.value=item.id;o.textContent=item.label+(item.unit&&item.unit!=="unspecified"?" ("+item.unit+")":"");sel.appendChild(o);});};
+    fill(xsel,xs.length?xs:[{id:"basis_index",label:"Índice de base",unit:""}]);fill(ysel,ys.length?ys:[{id:"energy",label:"Energía",unit:""}]);
+    state.axisX=spaces.default_x||xsel.options[0]?.value||"basis_index";state.axisY=spaces.default_y||ysel.options[0]?.value||"energy";
+    xsel.value=state.axisX;ysel.value=state.axisY;
+    $("axisXLegend").textContent="X · "+(xsel.selectedOptions[0]?.textContent||state.axisX);
+    $("axisYLegend").textContent="Y · "+(ysel.selectedOptions[0]?.textContent||state.axisY);
+  }
   function draw(){
     const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;
     ctx.clearRect(0,0,w,h);
     const g=ctx.createRadialGradient(w*.5,h*.48,10,w*.5,h*.5,Math.max(w,h)*.7);g.addColorStop(0,"#172b40");g.addColorStop(1,"#09111b");ctx.fillStyle=g;ctx.fillRect(0,0,w,h);
     const data=state.data;if(!data||!data.nodes?.length){drawAxes(w,h);return;}
-    const nodes=data.nodes.map(n=>({...n,_amp:amplitude(n)}));
+    const nodes=data.nodes.map((n,i)=>({...n,_basisIndex:i,_x:axisValue(n,i,state.axisX),_y:axisValue(n,i,state.axisY),_amp:amplitude(n)}));
     const maxAbs=(arr,key)=>Math.max(1e-9,...arr.map(n=>Math.abs(Number(n[key])||0)));
-    const range={x:maxAbs(nodes,"momentum"),y:maxAbs(nodes,"energy"),z:Math.max(1,...nodes.map(n=>Math.abs(n._amp)))};
+    const range={x:maxAbs(nodes,"_x"),y:maxAbs(nodes,"_y"),z:Math.max(1,...nodes.map(n=>Math.abs(n._amp)))};
     const points=new Map(nodes.map(n=>[n.id,{...project(n,w,h,range),node:n}]));
     drawAxes(w,h);
     (data.couplings||[]).forEach(c=>{
@@ -52,7 +63,7 @@
   }
   function drawAxes(w,h){
     const o={x:w*.17,y:h*.8},len=Math.min(w,h)*.22;
-    const axes=[{x:len,y:0,c:"#59a9ff",t:"X · p"},{x:0,y:-len,c:"#50d6a0",t:"Y · E"},{x:len*.5,y:-len*.55,c:"#f1bd62",t:"Z · "+($("viewSelect").value==="probability"?"|cᵢ|²":$("viewSelect").value==="phase"?"arg(cᵢ)":"|cᵢ|")}];
+    const axes=[{x:len,y:0,c:"#59a9ff",t:"X · "+($("axisXSelect").selectedOptions[0]?.textContent||state.axisX)},{x:0,y:-len,c:"#50d6a0",t:"Y · "+($("axisYSelect").selectedOptions[0]?.textContent||state.axisY)},{x:len*.5,y:-len*.55,c:"#f1bd62",t:"Z · "+($("viewSelect").value==="probability"?"|cᵢ|²":$("viewSelect").value==="phase"?"arg(cᵢ)":"|cᵢ|")}];
     axes.forEach(a=>{ctx.beginPath();ctx.moveTo(o.x,o.y);ctx.lineTo(o.x+a.x,o.y+a.y);ctx.strokeStyle=a.c;ctx.lineWidth=2;ctx.stroke();ctx.fillStyle=a.c;ctx.font="12px system-ui";ctx.fillText(a.t,o.x+a.x+5,o.y+a.y-5);});
   }
   function complexParts(value){
@@ -121,7 +132,7 @@
       $("dataNotice").textContent="Se conservó el resultado completo de Python. No se generaron nodos porque el backend todavía no entregó una representación visual con estados, momento, energía y amplitudes.";
       $("emptyState").hidden=false;draw();refreshSessionList();return;
     }
-    state.data=structuredClone(payload);state.baseData=structuredClone(payload);state.selected=payload.nodes[0]?.id??null;state.frame=0;$("stateSelect").value=payload.stateKind==="temporal"?"temporal":payload.stateKind==="stationary"?"stationary":"ground";
+    state.data=structuredClone(payload);state.baseData=structuredClone(payload);state.selected=payload.nodes[0]?.id??null;state.frame=0;configureAxes(payload);$("stateSelect").value=payload.stateKind==="temporal"?"temporal":payload.stateKind==="stationary"?"stationary":"ground";
     $("presetSelect").value=payload.presetId||$("presetSelect").value;
     renderDetails();setStatus("Sesión "+state.sessionId+" · "+payload.nodes.length+" estados · "+(Number.isFinite(qubits)?qubits+" qubits":"qubits no declarados"),true);draw();refreshSessionList();
   }
@@ -157,6 +168,8 @@
   $("sessionSelect").addEventListener("change",()=>{$("loadSessionButton").disabled=!$("sessionSelect").value;});
   $("loadSessionButton").addEventListener("click",()=>{const id=$("sessionSelect").value;if(!id)return;try{const entry=loadSession(id);setStatus("Ejecución recuperada · "+id+" · revisión "+entry.revision,true);}catch(err){setStatus("No se pudo cargar: "+err.message);}});
   $("viewSelect").addEventListener("change",draw);
+  $("axisXSelect").addEventListener("change",e=>{state.axisX=e.target.value;$("axisXLegend").textContent="X · "+e.target.selectedOptions[0].textContent;draw();});
+  $("axisYSelect").addEventListener("change",e=>{state.axisY=e.target.value;$("axisYLegend").textContent="Y · "+e.target.selectedOptions[0].textContent;draw();});
   $("levelsList").addEventListener("click",e=>{
     const button=e.target.closest("[data-level]");if(!button||!state.baseData)return;
     const item=state.baseData.stationaryStates?.[Number(button.dataset.level)];if(!item)return;
@@ -180,7 +193,7 @@
   canvas.addEventListener("pointermove",e=>{if(!state.drag)return;const dx=e.clientX-state.drag.x,dy=e.clientY-state.drag.y;state.yaw+=dx*.008;state.pitch=Math.max(-1.2,Math.min(1.2,state.pitch+dy*.008));state.drag={x:e.clientX,y:e.clientY};draw();});
   canvas.addEventListener("pointerup",()=>state.drag=null);canvas.addEventListener("pointercancel",()=>state.drag=null);
   canvas.addEventListener("wheel",e=>{e.preventDefault();state.zoom=Math.max(.55,Math.min(2.4,state.zoom*(e.deltaY>0?.92:1.08)));draw();},{passive:false});
-  canvas.addEventListener("click",e=>{if(!state.data?.nodes?.length)return;const r=canvas.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top,w=canvas.clientWidth,h=canvas.clientHeight;const nodes=state.data.nodes.map(n=>({...n,_amp:amplitude(n)}));const maxAbs=k=>Math.max(1e-9,...nodes.map(n=>Math.abs(Number(n[k])||0)));const range={x:maxAbs("momentum"),y:maxAbs("energy"),z:Math.max(1,...nodes.map(n=>Math.abs(n._amp)))};let best=null,dist=20;nodes.forEach(n=>{const p=project(n,w,h,range),d=Math.hypot(p.x-x,p.y-y);if(d<dist){dist=d;best=n.id;}});if(best){state.selected=best;renderDetails();draw();}});
+  canvas.addEventListener("click",e=>{if(!state.data?.nodes?.length)return;const r=canvas.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top,w=canvas.clientWidth,h=canvas.clientHeight;const nodes=state.data.nodes.map((n,i)=>({...n,_basisIndex:i,_x:axisValue(n,i,state.axisX),_y:axisValue(n,i,state.axisY),_amp:amplitude(n)}));const maxAbs=k=>Math.max(1e-9,...nodes.map(n=>Math.abs(Number(n[k])||0)));const range={x:maxAbs("_x"),y:maxAbs("_y"),z:Math.max(1,...nodes.map(n=>Math.abs(n._amp)))};let best=null,dist=20;nodes.forEach(n=>{const p=project(n,w,h,range),d=Math.hypot(p.x-x,p.y-y);if(d<dist){dist=d;best=n.id;}});if(best){state.selected=best;renderDetails();draw();}});
   window.addEventListener("message",e=>{if(state.allowedOrigin!=="*"&&e.origin!==state.allowedOrigin)return;if(e.data?.type==="QCOL_STATE_DATA"){try{setData(e.data.payload);}catch(err){setStatus("Error de datos: "+err.message);}}});
   window.QuantumStateVisualizer={setData,setAllowedOrigin(origin){state.allowedOrigin=origin;},getCatalog:()=>catalog,listSessions,loadSession,getSessionHistory};
   window.parent!==window&&window.parent.postMessage({type:"QSV_READY"},state.allowedOrigin);
