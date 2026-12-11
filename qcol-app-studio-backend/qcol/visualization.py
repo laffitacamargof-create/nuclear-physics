@@ -211,6 +211,11 @@ def _build_state_representations(
             except np.linalg.LinAlgError:
                 continue
         coefficients = eigenvectors.conj().T @ psi
+        reference_coefficient = next(
+            (value for value in coefficients if abs(value) > MATRIX_TOLERANCE),
+            1.0 + 0.0j,
+        )
+        reference_phase = float(np.angle(reference_coefficient))
         nodes = []
         for index, (eigenvalue, vector, coefficient) in enumerate(zip(eigenvalues, eigenvectors.T, coefficients)):
             values = {
@@ -227,7 +232,10 @@ def _build_state_representations(
                 ),
                 "amplitude": _complex_json(complex(coefficient)),
                 "probability": float(abs(coefficient) ** 2),
-                "relative_phase": float(np.angle(coefficient)) if abs(coefficient) > MATRIX_TOLERANCE else None,
+                "relative_phase": (
+                    float(np.angle(np.exp(1j * (np.angle(coefficient) - reference_phase))))
+                    if abs(coefficient) > MATRIX_TOLERANCE else None
+                ),
                 "observables": values,
                 "energy": values.get("energy"),
                 "momentum": values.get("momentum"),
