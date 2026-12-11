@@ -97,7 +97,7 @@
       const selected=state.selected===p.node.id,r=selected?9:6+Math.min(5,p.node._amp*5);
       ctx.beginPath();ctx.arc(p.x,p.y,r,0,Math.PI*2);ctx.fillStyle=selected?"#fff":"#f1bd62";ctx.shadowColor="#f1bd62";ctx.shadowBlur=selected?18:9;ctx.fill();ctx.shadowBlur=0;
       ctx.strokeStyle=selected?"#59a9ff":"#fff2";ctx.lineWidth=selected?2:1;ctx.stroke();
-      ctx.fillStyle="#e8eef6";ctx.font="11px system-ui";ctx.fillText(p.node.label||p.node.id,p.x+10,p.y-10);
+      if(nodes.length<=32||p.node.probability>1e-10||selected){ctx.fillStyle="#e8eef6";ctx.font="11px system-ui";ctx.fillText(p.node.label||p.node.id,p.x+10,p.y-10);}
     });
     const zBasis=$("stateSpaceSelect").selectedOptions[0]?.textContent||state.data.current_state_space||state.data.default_state_space||"posición";
     const xLabel=$("axisXSelect").selectedOptions[0]?.textContent||state.axisX;
