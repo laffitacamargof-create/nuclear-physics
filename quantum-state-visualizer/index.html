@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Quantum State Visualizer</title>
+  <link rel="stylesheet" href="./visualizer.css">
+</head>
+<body>
+  <main class="qsv-shell">
+    <header class="topbar">
+      <div>
+        <div class="eyebrow">QUANTUM APP · NUCLEAR PHYSICS</div>
+        <h1>Quantum State Visualizer</h1>
+        <p class="subtitle">Retículo tridimensional de momento, energía y amplitud</p>
+      </div>
+      <div class="status" id="connectionStatus"><span class="status-dot"></span><span>Esperando datos del motor cuántico</span></div>
+    </header>
+
+    <section class="toolbar panel">
+      <label>Hamiltoniano / modelo
+        <select id="hamiltonianSelect">
+          <option value="jw_ground_state">Fermiones · General spin-orbital · Jordan–Wigner</option>
+        </select>
+      </label>
+      <label>Preset disponible
+        <select id="presetSelect">
+          <option value="two_modes_one_particle">2 modos · 1 partícula · hopping</option>
+          <option value="four_modes_two_particles">4 modos · 2 partículas · términos 1 y 2 cuerpos</option>
+        </select>
+      </label>
+      <label>Representación
+        <select id="viewSelect">
+          <option value="amplitude">Amplitud |cᵢ|</option>
+          <option value="probability">Probabilidad |cᵢ|²</option>
+          <option value="phase">Fase arg(cᵢ)</option>
+        </select>
+      </label>
+      <label>Estado
+        <select id="stateSelect">
+          <option value="ground">Estado fundamental (VQE)</option>
+          <option value="stationary" disabled>Estados estacionarios (requiere espectro)</option>
+          <option value="temporal" disabled>Evolución temporal (requiere frames)</option>
+        </select>
+      </label>
+    </section>
+
+    <section class="workspace">
+      <div class="visual-panel panel">
+        <div class="panel-heading">
+          <div><h2>Retículo de estados</h2><p id="basisCaption">Base de ocupación · esperando resultado</p></div>
+          <div class="axis-legend"><span><i class="x"></i>X · p</span><span><i class="y"></i>Y · E</span><span><i class="z"></i>Z · amplitud</span></div>
+        </div>
+        <div class="canvas-wrap">
+          <canvas id="stateCanvas" aria-label="Representación tridimensional interactiva de los estados cuánticos"></canvas>
+          <div class="canvas-hint">Arrastra para rotar · rueda para zoom</div>
+          <div class="empty-overlay" id="emptyState">
+            <strong>Esperando estado calculado</strong>
+            <span>Selecciona el preset y conecta el resultado VQE desde Quantum App.</span>
+          </div>
+        </div>
+        <div class="time-controls" id="timeControls" hidden>
+          <button id="playButton" type="button">Reproducir</button>
+          <input id="timeSlider" type="range" min="0" max="100" value="0">
+          <output id="timeOutput">t = 0</output>
+        </div>
+      </div>
+
+      <aside class="side-column">
+        <section class="panel metric-panel">
+          <div class="eyebrow">ENERGÍA TOTAL</div>
+          <div class="energy-value" id="totalEnergy">—</div>
+          <div class="muted" id="energyUnit">Esperando resultado VQE</div>
+          <div class="divider"></div>
+          <div class="metric-row"><span>Modelo</span><strong id="modelName">General spin-orbital</strong></div>
+          <div class="metric-row"><span>Mapeo</span><strong>Jordan–Wigner</strong></div>
+          <div class="metric-row"><span>Estado</span><strong id="stateLabel">Sin datos</strong></div>
+        </section>
+        <section class="panel">
+          <div class="panel-heading compact"><div><h2>Estado seleccionado</h2><p>Amplitud y propiedades</p></div></div>
+          <div id="nodeDetails" class="node-details"><span class="muted">Selecciona un vértice cuando haya datos.</span></div>
+        </section>
+        <section class="panel">
+          <div class="panel-heading compact"><div><h2>Acoplamientos</h2><p>Elementos no diagonales de H</p></div></div>
+          <div id="couplingList" class="coupling-list"><span class="muted">Sin matriz recibida.</span></div>
+        </section>
+      </aside>
+    </section>
+    <footer><span>Quantum State Visualizer · microfrontend</span><span id="dataNotice">No sustituye el cálculo VQE ni diagonaliza el Hamiltoniano.</span></footer>
+  </main>
+  <script src="./visualizer.js"></script>
+</body>
+</html>
