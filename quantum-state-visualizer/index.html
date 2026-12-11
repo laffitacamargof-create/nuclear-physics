@@ -46,6 +46,15 @@
       </label>
     </section>
 
+    <section class="session-toolbar panel">
+      <label>Resultados guardados en este navegador
+        <select id="sessionSelect"><option value="">No hay ejecuciones almacenadas</option></select>
+      </label>
+      <button id="refreshSessionsButton" type="button">Actualizar lista</button>
+      <button id="loadSessionButton" type="button" disabled>Cargar ejecución</button>
+      <span class="muted" id="sessionHistoryStatus">Cada run se conserva de forma independiente.</span>
+    </section>
+
     <section class="workspace">
       <div class="visual-panel panel">
         <div class="panel-heading">
