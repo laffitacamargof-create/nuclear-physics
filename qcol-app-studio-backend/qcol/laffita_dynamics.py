@@ -25,6 +25,25 @@ def _observable_value(node: Mapping[str, Any], key: str) -> float:
     )
 
 
+def _geometric_summary(space: LaffitaSpace) -> dict[str, Any]:
+    polygons = space.to_dict()["polygons"]
+    planar = [item["area"] for item in polygons if item.get("area_kind") == "planar_polygon_area" and item.get("area") is not None]
+    nonplanar = [item["area"] for item in polygons if item.get("area_kind") == "oriented_vector_area_norm_for_nonplanar_cycle" and item.get("area") is not None]
+    areas = [item["area"] for item in polygons if item.get("area") is not None]
+    perimeters = [item["perimeter"] for item in polygons if item.get("perimeter") is not None]
+    residuals = [item["planarity_residual"] for item in polygons if item.get("planarity_residual") is not None]
+    return {
+        "topology": topology_invariants(space),
+        "polygons": polygons,
+        "total_polygon_area": float(sum(areas)),
+        "total_polygon_vector_area_norm": float(sum(areas)),
+        "total_planar_polygon_area": float(sum(planar)),
+        "total_nonplanar_vector_area_norm": float(sum(nonplanar)),
+        "maximum_polygon_planarity_residual": float(max(residuals, default=0.0)),
+        "total_polygon_perimeter": float(sum(perimeters)),
+    }
+
+
 def build_laffita_fermionic_snapshot(
     statevector: Sequence[complex],
     hamiltonian: Sequence[Sequence[complex]],
@@ -99,19 +118,7 @@ def build_laffita_fermionic_snapshot(
         nodes=nodes, couplings=couplings, polygons=polygons,
         name=name, metadata=dict(preliminary.metadata),
     )
-    geometry = {
-        "topology": topology_invariants(space),
-        "polygons": [
-            {
-                "id": polygon.id,
-                "vertices": list(polygon.vertices),
-                "area": space.polygon_area(polygon),
-                "area_vector": list(space.polygon_area_vector(polygon)),
-                "perimeter": space.polygon_perimeter(polygon),
-            }
-            for polygon in polygons
-        ],
-    }
+    geometry = _geometric_summary(space)
     return space, {
         "physical_invariants": dict(lattice["physical_invariants"]),
         "geometric_invariants": geometry,
@@ -299,10 +306,7 @@ def build_laffita_mode_snapshot(
     )
     return space, {
         "physical_invariants": geometry.get("physical_invariants", {}),
-        "geometric_invariants": {
-            "topology": topology_invariants(space),
-            "polygons": space.to_dict()["polygons"],
-        },
+        "geometric_invariants": _geometric_summary(space),
     }
 
 
