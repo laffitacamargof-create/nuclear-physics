@@ -280,13 +280,30 @@ def change_basis(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
     """Transform a Fock state and operators into a declared new one-particle basis."""
     try:
         from .laffita_basis import (
+            energy_eigenbasis_matrix,
+            fourier_basis_matrix,
             transform_fock_operator_basis,
             transform_fock_state_basis,
         )
         from .laffita_dynamics import build_laffita_fermionic_snapshot
 
         n_modes = int(payload["n_modes"])
-        U = _complex_array(payload["one_particle_basis_matrix"], name="one_particle_basis_matrix", matrix=True)
+        basis_kind = str(payload.get("basis_kind", "custom"))
+        basis_energies = None
+        if payload.get("one_particle_basis_matrix") is not None:
+            U = _complex_array(payload["one_particle_basis_matrix"], name="one_particle_basis_matrix", matrix=True)
+        elif basis_kind == "position":
+            U = np.eye(n_modes, dtype=np.complex128)
+        elif basis_kind == "momentum":
+            U = fourier_basis_matrix(n_modes)
+        elif basis_kind == "energy":
+            if payload.get("one_body_hamiltonian") is None:
+                raise ValueError("Energy basis requires one_body_hamiltonian.")
+            basis_energies, U = energy_eigenbasis_matrix(
+                _complex_array(payload["one_body_hamiltonian"], name="one_body_hamiltonian", matrix=True)
+            )
+        else:
+            raise ValueError("Provide one_particle_basis_matrix or choose position, momentum, or energy basis.")
         state = _complex_array(payload["statevector"], name="statevector")
         hamiltonian = _complex_array(payload["hamiltonian"], name="hamiltonian", matrix=True)
         transformed_state = transform_fock_state_basis(state, U, n_modes)
@@ -319,6 +336,12 @@ def change_basis(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
             "stateKind": "basis_transformed",
             "vertex_semantics": "complete_fermionic_fock_configurations",
             "basis_convention": "c_new=U†c_old; O_new=U†OU",
+            "basis_kind": basis_kind,
+            "basis_matrix": [
+                [{"real": float(value.real), "imag": float(value.imag)} for value in row]
+                for row in U
+            ],
+            "basis_energies": None if basis_energies is None else [float(value) for value in basis_energies],
             "nodes": serialized_space["nodes"],
             "couplings": serialized_space["couplings"],
             "geometryCycles": serialized_space["polygons"],
