@@ -319,6 +319,7 @@ def evolve_laffita_mode_state(
     mode_momenta: Sequence[float] | None = None,
     mode_labels: Sequence[Any] | None = None,
     units: Mapping[str, str] | None = None,
+    basis_id: str = "independent_fermionic_modes",
 ) -> list[dict[str, Any]]:
     """Static-H evolution projected onto the independent fermionic mode graph."""
     psi0 = np.asarray(initial_state, dtype=np.complex128).reshape(-1)
@@ -400,6 +401,7 @@ def evolve_laffita_time_dependent_mode_state(
     mode_momenta: Sequence[float] | None = None,
     mode_labels: Sequence[Any] | None = None,
     units: Mapping[str, str] | None = None,
+    basis_id: str = "independent_fermionic_modes",
 ) -> list[dict[str, Any]]:
     """Midpoint-exponential evolution projected onto independent fermionic modes."""
     psi = np.asarray(initial_state, dtype=np.complex128).reshape(-1)
