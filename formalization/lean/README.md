@@ -14,6 +14,7 @@ This Lake project is the proof layer for the mathematical engine.
   - Input and output port sets are independent subsets of the incident vertices.
   - The four port cases are classified.
   - A shared input/output vertex is exhibited, so disjointness is not an axiom.
+  - Reversing a binary arrow is proved to preserve its underlying incidence set.
 
 ## Build
 
