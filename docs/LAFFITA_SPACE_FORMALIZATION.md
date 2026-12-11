@@ -83,6 +83,13 @@ Hamiltonianos hermíticos. La evolución adjunta distancias proyectivas y
 pureza de ocupaciones naturales a cada frame; estas magnitudes se distinguen
 de los invariantes físicos y topológicos.
 
+La ruta POST /laffita/apply-operators ejecuta secuencias CAR de creación,
+aniquilación, transferencia y procesos compuestos; devuelve los coeficientes
+complejos antes/después, la reconfiguración nodal y la comparación de
+invariantes físicos y geométricos. Así se puede comprobar numéricamente si
+área, perímetro, topología u observables cambian bajo cada proceso, sin
+declarar su conservación como axioma.
+
 ### qcol/laffita_api.py
 Expone evolución temporal, cambio de base, reconfiguración, comparación de
 invariantes y topología mediante rutas HTTP bajo /laffita.
