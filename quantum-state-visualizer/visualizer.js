@@ -197,7 +197,7 @@
     $("modelName").textContent=d.modelLabel||"General spin-orbital";
     $("statevectorEnergy").textContent=Number.isFinite(d.statevector_energy)?Number(d.statevector_energy).toPrecision(7):"—";
     $("sectorProbability").textContent=Number.isFinite(d.sector_probability)?(100*Number(d.sector_probability)).toFixed(5)+" %":"—";
-    $("stateLabel").textContent=d.stateKind==="operator_transformed"?"Transformado por operadores":d.stateKind==="ground"?"Fundamental (VQE)":d.stateKind==="stationary"?"Estacionario":"Temporal";
+    $("stateLabel").textContent=d.stateKind==="operator_transformed"?"Transformado por operadores":d.stateKind==="basis_transformed"?"Cambio de base":d.stateKind==="ground"?"Fundamental (VQE)":d.stateKind==="stationary"?"Estacionario":"Temporal";
     $("basisCaption").textContent=d.basisLabel||"Base declarada por el modelo";
     if($("visualTitle"))$("visualTitle").textContent=d.vertex_semantics==="independent_fermionic_field_modes"?"Espacio de Laffita · grafo de modos":"Espacio de Laffita · grafo de configuraciones";
     const node=(d.nodes||[]).find(n=>n.id===state.selected);
@@ -267,7 +267,7 @@
     $("levelsList").innerHTML=levels.length?levels.map((level,i)=>'<button class="level-button" type="button" data-level="'+i+'" aria-pressed="'+(d.stateKind==="stationary"&&d.stationaryId===level.id)+'"><span>'+(escapeHtml(level.label||level.id||("Estado propio "+(i+1))))+'</span><strong>'+escapeHtml(fmt(level.energy??level.eigenenergy))+'</strong></button>').join(""):'<span class="muted">El backend aún no ha enviado el espectro.</span>';
     $("emptyState").hidden=Boolean(d.nodes?.length);
     $("timeControls").hidden=!(d.frames?.length);
-    const s=$("stateSelect");s.querySelector('[value="stationary"]').disabled=!(d.stationaryStates?.length);s.querySelector('[value="temporal"]').disabled=!(d.frames?.length);s.querySelector('[value="operator_transformed"]').disabled=d.stateKind!=="operator_transformed";
+    const s=$("stateSelect");s.querySelector('[value="stationary"]').disabled=!(d.stationaryStates?.length);s.querySelector('[value="temporal"]').disabled=!(d.frames?.length);s.querySelector('[value="operator_transformed"]').disabled=d.stateKind!=="operator_transformed";s.querySelector('[value="basis_transformed"]').disabled=d.stateKind!=="basis_transformed";
   }
   function fmt(v){return v===null||v===undefined||!Number.isFinite(Number(v))?"No definido":Number(v).toPrecision(5);}
   function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
@@ -361,7 +361,7 @@
       $("dataNotice").textContent="Se conservó el resultado completo de Python. No se generaron nodos porque el backend todavía no entregó una representación visual con estados, momento, energía y amplitudes.";
       $("emptyState").hidden=false;draw();refreshSessionList();return;
     }
-    state.data=structuredClone(displayPayload);state.baseData=structuredClone(displayPayload);state.selected=displayPayload.nodes[0]?.id??null;state.frame=0;configureStateSpaces(displayPayload);configureAxes(displayPayload);$("stateSelect").value=displayPayload.stateKind==="operator_transformed"?"operator_transformed":displayPayload.stateKind==="temporal"?"temporal":displayPayload.stateKind==="stationary"?"stationary":"ground";
+    state.data=structuredClone(displayPayload);state.baseData=structuredClone(displayPayload);state.selected=displayPayload.nodes[0]?.id??null;state.frame=0;configureStateSpaces(displayPayload);configureAxes(displayPayload);$("stateSelect").value=displayPayload.stateKind==="operator_transformed"?"operator_transformed":displayPayload.stateKind==="basis_transformed"?"basis_transformed":displayPayload.stateKind==="temporal"?"temporal":displayPayload.stateKind==="stationary"?"stationary":"ground";
     if((displayPayload.state_representations||[]).length)applyStateSpace(displayPayload.default_state_space||"mode");
     configureOperatorControls(displayPayload);
     $("presetSelect").value=payload.presetId||$("presetSelect").value;
