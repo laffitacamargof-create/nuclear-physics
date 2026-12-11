@@ -394,7 +394,7 @@
   function getSessionHistory(id){
     return JSON.parse(localStorage.getItem(STORE_PREFIX+"run:"+id)||"[]");
   }
-  function applyFrame(index){const frames=state.baseData?.frames||[];if(!frames.length)return;state.frame=Math.max(0,Math.min(frames.length-1,index));const f=frames[state.frame];state.data={...state.baseData,...f,nodes:f.nodes||state.baseData.nodes,stateKind:"temporal"};$("timeSlider").max=String(frames.length-1);$("timeSlider").value=String(state.frame);$("timeOutput").textContent="t = "+fmt(f.time);renderDetails();draw();}
+  function applyFrame(index){const frames=state.baseData?.frames||[];if(!frames.length)return;state.frame=Math.max(0,Math.min(frames.length-1,index));const f=frames[state.frame];state.data={...state.baseData,...f,nodes:f.nodes||state.baseData.nodes,geometryCycles:f.polygons||f.geometryCycles||state.baseData.geometryCycles||[],stateKind:"temporal"};$("timeSlider").max=String(frames.length-1);$("timeSlider").value=String(state.frame);$("timeOutput").textContent="t = "+fmt(f.time);renderDetails();draw();}
   function stop(){state.playing=false;clearInterval(state.timer);$("playButton").textContent="Reproducir";}
   $("playButton").addEventListener("click",()=>{if(state.playing){stop();return;}if(!state.data?.frames?.length)return;state.playing=true;$("playButton").textContent="Pausar";state.timer=setInterval(()=>{const next=(state.frame+1)%state.data.frames.length;applyFrame(next);},450);});
   $("timeSlider").addEventListener("input",e=>{stop();applyFrame(Number(e.target.value));});
