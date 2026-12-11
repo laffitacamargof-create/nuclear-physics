@@ -992,6 +992,8 @@ def get_run_visualization(run_id: str) -> Dict[str, Any]:
                 "status": record.status,
             },
         )
+    if record.visualization_payload is not None:
+        return record.visualization_payload
     from .visualization import build_visualization_payload
 
     return build_visualization_payload(record)
