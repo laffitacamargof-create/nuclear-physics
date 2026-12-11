@@ -15,6 +15,7 @@ from qcol.visualization import (
     _declared_observable_matrices,
     _build_state_representations,
     build_visualization_payload,
+    build_operator_visualization_payload,
 )
 
 
@@ -254,3 +255,79 @@ class TestWavefunctionBasisRepresentations(unittest.TestCase):
         self.assertAlmostEqual(momentum[0]["basis_eigenvalue"], -2.0)
         self.assertAlmostEqual(abs(complex(momentum[0]["amplitude"]["real"], momentum[0]["amplitude"]["imag"])), 1.0)
         self.assertAlmostEqual(abs(complex(momentum[1]["amplitude"]["real"], momentum[1]["amplitude"]["imag"])), 0.0)
+
+
+class FermionicOperatorVisualizationTests(unittest.TestCase):
+    def test_annihilation_rebuilds_mode_geometry_from_the_transformed_state(self):
+        q0, q1 = cirq.LineQubit.range(2)
+        artifact = SimpleNamespace(
+            artifact_id="operator-artifact",
+            model_id="fermion.general_spin_orbital",
+            mapping="jordan_wigner.v1",
+            n_qubits=2,
+            parameter_symbols=(),
+            ansatz_template=cirq.Circuit(cirq.X(q0)),
+            hamiltonian_payload=QubitOperator("Z0", 1.0),
+            units={"energy": "MeV"},
+            provenance={"quantum_realization": {
+                "initial_state": {"occupied_indices": [0]},
+                "mapping_metadata": {"mode_labels": [
+                    {"index": 0, "metadata": {"momentum": -2.0}},
+                    {"index": 1, "metadata": {"momentum": 3.0}},
+                ], "momentum_unit": "MeV/c"},
+            }},
+        )
+        result = SimpleNamespace(
+            task_id="ground_state_energy",
+            final_parameters=(),
+            reconstructed_energy=-1.0,
+        )
+        record = SimpleNamespace(
+            run_id="operator-transform-run",
+            status="completed",
+            artifact=artifact,
+            result=result,
+        )
+        transformed = build_operator_visualization_payload(
+            record, [{"type": "annihilate", "mode": 0}]
+        )
+        geometry = transformed["fermionic_mode_geometry"]
+        self.assertEqual(transformed["stateKind"], "operator_transformed")
+        self.assertEqual(transformed["operator_transition"]["particle_number_before"], 1.0)
+        self.assertAlmostEqual(transformed["operator_transition"]["particle_number_after"], 0.0)
+        self.assertAlmostEqual(transformed["operator_transition"]["particle_number_change"], -1.0)
+        self.assertTrue(all(node["amplitude"]["real"] == 0.0 for node in geometry["representations"][0]["nodes"]))
+
+    def test_transfer_reconfigures_modes_without_changing_particle_number(self):
+        q0, q1 = cirq.LineQubit.range(2)
+        artifact = SimpleNamespace(
+            artifact_id="operator-transfer-artifact",
+            model_id="fermion.general_spin_orbital",
+            mapping="jordan_wigner.v1",
+            n_qubits=2,
+            parameter_symbols=(),
+            ansatz_template=cirq.Circuit(cirq.X(q0)),
+            hamiltonian_payload=QubitOperator("Z0", 1.0),
+            units={"energy": "MeV"},
+            provenance={"quantum_realization": {
+                "initial_state": {"occupied_indices": [0]},
+                "mapping_metadata": {"mode_labels": [
+                    {"index": 0, "metadata": {"momentum": -2.0}},
+                    {"index": 1, "metadata": {"momentum": 3.0}},
+                ], "momentum_unit": "MeV/c"},
+            }},
+        )
+        record = SimpleNamespace(
+            run_id="operator-transfer-run",
+            status="completed",
+            artifact=artifact,
+            result=SimpleNamespace(task_id="ground_state_energy", final_parameters=(), reconstructed_energy=-1.0),
+        )
+        transformed = build_operator_visualization_payload(
+            record, [{"type": "transfer", "source_mode": 0, "target_mode": 1}]
+        )
+        geometry = transformed["fermionic_mode_geometry"]
+        self.assertAlmostEqual(transformed["operator_transition"]["particle_number_after"], 1.0)
+        nodes = geometry["representations"][0]["nodes"]
+        self.assertAlmostEqual(nodes[0]["occupation_probability"], 0.0)
+        self.assertAlmostEqual(nodes[1]["occupation_probability"], 1.0)
