@@ -82,8 +82,9 @@ class FermionicOccupationLatticeTests(unittest.TestCase):
         hamiltonian[2, 1] = 0.3 - 0.2j
         lattice = build_fermionic_occupation_lattice(state, hamiltonian, 2)
         self.assertEqual(lattice["vertex_semantics"], "complete_fermionic_fock_configurations")
-        self.assertEqual(len(lattice["nodes"]), 2)
-        self.assertEqual({node["bitstring"] for node in lattice["nodes"]}, {"10", "01"})
+        self.assertEqual(len(lattice["nodes"]), 4)
+        self.assertEqual({node["bitstring"] for node in lattice["nodes"]}, {"00", "10", "01", "11"})
+        self.assertEqual(lattice["active_particle_sectors"], [1])
         first = next(node for node in lattice["nodes"] if node["bitstring"] == "10")
         second = next(node for node in lattice["nodes"] if node["bitstring"] == "01")
         self.assertAlmostEqual(first["amplitude"]["real"], 1 / np.sqrt(2))
@@ -110,13 +111,14 @@ class FermionicOccupationLatticeTests(unittest.TestCase):
         state = np.zeros(4, dtype=complex)
         state[0] = 1.0
         lattice = build_fermionic_occupation_lattice(state, np.zeros((4, 4)), 2)
-        self.assertEqual(len(lattice["nodes"]), 1)
-        self.assertEqual(lattice["nodes"][0]["bitstring"], "00")
+        self.assertEqual(len(lattice["nodes"]), 4)
+        vacuum = next(node for node in lattice["nodes"] if node["bitstring"] == "00")
         self.assertAlmostEqual(abs(complex(
-            lattice["nodes"][0]["amplitude"]["real"],
-            lattice["nodes"][0]["amplitude"]["imag"]
+            vacuum["amplitude"]["real"],
+            vacuum["amplitude"]["imag"]
         )), 1.0)
-        self.assertEqual(lattice["nodes"][0]["occupation"], [])
+        self.assertEqual(vacuum["occupation"], [])
+        self.assertEqual(sum(node["probability"] for node in lattice["nodes"]), 1.0)
         self.assertEqual(lattice["active_particle_sectors"], [0])
         self.assertAlmostEqual(lattice["physical_invariants"]["fermion_parity_expectation"], 1.0)
 
@@ -132,7 +134,7 @@ class FermionicOccupationLatticeTests(unittest.TestCase):
             hamiltonian[indices[left], indices[right]] = value
             hamiltonian[indices[right], indices[left]] = value
         lattice = build_fermionic_occupation_lattice(state, hamiltonian, n_modes)
-        self.assertEqual(len(lattice["nodes"]), 3)
+        self.assertEqual(len(lattice["nodes"]), 8)
         self.assertEqual(len(lattice["couplings"]), 3)
         self.assertEqual(len(lattice["cycles"]), 1)
         self.assertEqual(len(lattice["cycles"][0]["vertices"]), 3)
