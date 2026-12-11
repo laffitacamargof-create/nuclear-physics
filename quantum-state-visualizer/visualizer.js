@@ -205,8 +205,8 @@
       ...Object.entries(node.observables||{}).map(([key,value])=>["Observable · "+key,fmt(value)])
     ]:[];
     $("nodeDetails").innerHTML=node?nodeRows.map(([k,v])=>'<div class="detail-line"><span>'+escapeHtml(k)+'</span><strong>'+escapeHtml(v)+'</strong></div>').join(""):'<span class="muted">Selecciona un vértice.</span>';
-    const edges=d.couplings||[],allNodes=d.nodes||[];
-    $("couplingList").innerHTML=edges.length?edges.map(c=>{
+    const edges=d.couplings||[],allNodes=d.nodes||[],hyperedges=d.hyperedges||[];
+    const edgeMarkup=edges.map(c=>{
       const i=allNodes.findIndex(n=>n.id===c.source),j=allNodes.findIndex(n=>n.id===c.target);
       const a=allNodes[i],b=allNodes[j];
       const vector=a&&b?[
@@ -214,10 +214,15 @@
         axisValue(b,j,state.axisY)-axisValue(a,i,state.axisY),
         amplitude(b)-amplitude(a)
       ]:[0,0,0];
-      const weight=complexParts(c.value),phase=Math.atan2(weight.imag,weight.real);
+      const weight=complexParts(c.value??c.weight),phase=Math.atan2(weight.imag,weight.real);
       const complexLabel=fmt(weight.real)+(weight.imag>=0?" + ":" − ")+fmt(Math.abs(weight.imag))+"i";
-      return '<div class="coupling-line"><span>'+escapeHtml(c.source+' ↔ '+c.target)+'<br><small>ΔR = ('+vector.map(v=>Number(v).toPrecision(3)).join(', ')+')</small><br><small>φ(Hᵢⱼ) = '+escapeHtml(fmt(phase))+' rad</small></span><strong>'+escapeHtml(complexLabel)+'<br><small>|Hᵢⱼ| = '+escapeHtml(fmt(c.magnitude))+'</small></strong></div>';
-    }).join(""):'<span class="muted">No se recibieron acoplamientos.</span>';
+      return '<div class="coupling-line"><span>'+escapeHtml(c.source+' ↔ '+c.target)+'<br><small>ΔR visual = ('+vector.map(v=>Number(v).toPrecision(3)).join(', ')+')</small><br><small>φ(w) = '+escapeHtml(fmt(phase))+' rad</small></span><strong>'+escapeHtml(complexLabel)+'<br><small>|w| = '+escapeHtml(fmt(c.magnitude??Math.hypot(weight.real,weight.imag)))+'</small></strong></div>';
+    }).join("");
+    const hyperMarkup=hyperedges.map(edge=>{
+      const semantics=edge.port_semantics||"bidirectional";
+      return '<div class="coupling-line"><span>'+escapeHtml(edge.label||edge.id)+'<br><small>V = {'+escapeHtml((edge.vertices||[]).join(", "))+'}</small><br><small>Entradas: {'+escapeHtml((edge.inputs||[]).join(", "))+'} · Salidas: {'+escapeHtml((edge.outputs||[]).join(", "))+'}</small></span><strong>'+escapeHtml(semantics)+'</strong></div>';
+    }).join("");
+    $("couplingList").innerHTML=(edgeMarkup||(!hyperMarkup?'<span class="muted">No se recibieron acoplamientos binarios.</span>':""))+hyperMarkup;
     const cycles=d.geometryCycles||[];
     $("geometryDetails").innerHTML=cycles.length?cycles.map((cycle,i)=>{
       const points=(cycle.vertices||[]).map(vertex=>allNodes.find((n,k)=>String(n.id)===String(vertex))||allNodes.find((n,k)=>Number(n.vertex_index??k)===Number(vertex))).filter(Boolean);
