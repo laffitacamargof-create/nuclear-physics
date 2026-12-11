@@ -63,6 +63,8 @@
   }
 
   window.QuantumAppVisualBridge = { configure, transfer, hookTransport, get lastRunId() { return lastRunId; } };
+  const defaultFrame = document.getElementById("quantumStateVisualizerFrame");
+  if (defaultFrame) configure({ frame: defaultFrame });
   hookTransport();
   window.addEventListener("qsv:python-run-completed", event => {
     if (!frame?.contentWindow) return;
