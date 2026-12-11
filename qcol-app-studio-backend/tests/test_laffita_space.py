@@ -92,6 +92,24 @@ class TestLaffitaSpace(unittest.TestCase):
         self.assertAlmostEqual(space.polygon_area(polygon), 0.5)
         self.assertAlmostEqual(space.polygon_perimeter(polygon), 2 + 2 ** 0.5)
 
+    def test_nonplanar_polygon_reports_vector_area_not_planar_area(self):
+        nodes = (
+            LaffitaNode("a", 0, 0, 0),
+            LaffitaNode("b", 1, 0, 0),
+            LaffitaNode("c", 1, 1, 0),
+            LaffitaNode("d", 0, 1, 1),
+        )
+        edges = tuple(
+            LaffitaCoupling(a, b, 1)
+            for a, b in (("a", "b"), ("b", "c"), ("c", "d"), ("d", "a"))
+        )
+        polygon = LaffitaPolygon("warped", ("a", "b", "c", "d"))
+        space = LaffitaSpace(nodes, edges, polygons=(polygon,))
+        self.assertFalse(space.polygon_is_planar(polygon))
+        serialized = space.to_dict()["polygons"][0]
+        self.assertEqual(serialized["area_kind"], "oriented_vector_area_norm_for_nonplanar_cycle")
+        self.assertGreater(serialized["planarity_residual"], 0.0)
+
     def test_polygon_rejected_when_boundary_not_coupled(self):
         space = LaffitaSpace(
             (LaffitaNode("a", 0, 0, 1), LaffitaNode("b", 1, 0, 1),
