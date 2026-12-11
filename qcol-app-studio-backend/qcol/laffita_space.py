@@ -385,5 +385,24 @@ def from_fermionic_fock_lattice(
             directed=bool(edge.get("directed", False)),
             metadata={"source": "fermionic_hamiltonian"},
         ))
-    return LaffitaSpace(tuple(nodes), tuple(couplings), name=name,
-                        metadata={"x_observable": x_observable, "y_observable": y_observable})
+    hyperedges = []
+    for index, edge in enumerate(lattice.get("hyperedges", ())):
+        weight = edge.get("weight", edge.get("value", 1.0))
+        if isinstance(weight, Mapping):
+            wr, wi = float(weight.get("real", 0.0)), float(weight.get("imag", 0.0))
+        else:
+            wr, wi = float(complex(weight).real), float(complex(weight).imag)
+        hyperedges.append(LaffitaHyperedge(
+            id=str(edge.get("id", f"hyperedge_{index+1}")),
+            vertices=tuple(map(str, edge.get("vertices", ()))),
+            inputs=tuple(map(str, edge.get("inputs", ()))),
+            outputs=tuple(map(str, edge.get("outputs", ()))),
+            weight_real=wr, weight_imag=wi,
+            label=str(edge.get("label", "fermionic process")),
+            metadata={"source": "fermionic_lattice"},
+        ))
+    return LaffitaSpace(
+        tuple(nodes), tuple(couplings), name=name,
+        metadata={"x_observable": x_observable, "y_observable": y_observable},
+        hyperedges=tuple(hyperedges),
+    )
