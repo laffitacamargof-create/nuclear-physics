@@ -194,6 +194,7 @@ class LaffitaApiTests(unittest.TestCase):
         self.assertAlmostEqual(created["physical_invariants"]["particle_number_expectation"], 1.0)
         self.assertEqual(created["expanded_operations"][0]["ladder_steps"], [{"type": "create", "mode": 0}])
         self.assertEqual(created["reconfiguration"]["node_count"], 2)
+        self.assertAlmostEqual(created["total_operator_norm_factor"], 1.0)
         self.assertEqual(
             created["before_after_invariant_comparison"]["physical"]["particle_number_expectation"]["status"],
             "variant",
