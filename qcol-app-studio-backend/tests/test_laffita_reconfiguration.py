@@ -95,6 +95,13 @@ class LaffitaReconfigurationTests(unittest.TestCase):
         )
         self.assertTrue(round_trip.is_identity)
 
+    def test_basis_change_is_not_a_node_reconfiguration(self):
+        nodes = (LaffitaNode("n0", 0, 0, 1),)
+        source = LaffitaSpace(nodes, metadata={"basis_id": "position"})
+        target = LaffitaSpace(nodes, metadata={"basis_id": "momentum"})
+        with self.assertRaisesRegex(ValueError, "basis change"):
+            reconfigure_space(source, target)
+
     def test_composition_rejects_nonmatching_intermediate_space(self):
         first = reconfigure_space(self.s0, self.s1)
         wrong = reconfigure_space(self.s2, self.s0)
