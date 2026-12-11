@@ -145,6 +145,22 @@ def evolve(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
         )
         for frame in frames:
             frame["hyperedges"] = hyperedges
+        if len(frames) > 1:
+            from .laffita_reconfiguration import reconfigure_space
+            for index in range(1, len(frames)):
+                previous_space = _space_from_payload({
+                    "nodes": frames[index - 1]["nodes"],
+                    "couplings": frames[index - 1]["couplings"],
+                    "hyperedges": frames[index - 1]["hyperedges"],
+                })
+                current_space = _space_from_payload({
+                    "nodes": frames[index]["nodes"],
+                    "couplings": frames[index]["couplings"],
+                    "hyperedges": frames[index]["hyperedges"],
+                })
+                frames[index]["reconfiguration_from_previous"] = reconfigure_space(
+                    previous_space, current_space
+                ).to_dict()
         return {
             "schema_version": "laffita-evolution/1.0",
             "engine": "Espacio de Laffita",
@@ -177,8 +193,8 @@ def _space_from_payload(data: dict[str, Any]):
         amp = _complex_value(amplitude)
         nodes.append(LaffitaNode(
             id=str(item["id"]),
-            o1=float(item.get("o1", item.get("O1"))),
-            o2=float(item.get("o2", item.get("O2"))),
+            o1=float(item.get("o1", item.get("O1", item.get("R_components", {}).get("O1")))),
+            o2=float(item.get("o2", item.get("O2", item.get("R_components", {}).get("O2")))),
             amplitude_real=amp.real,
             amplitude_imag=amp.imag,
             metadata=dict(item.get("metadata", {})),
