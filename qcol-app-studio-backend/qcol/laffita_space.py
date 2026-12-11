@@ -259,8 +259,8 @@ def from_fermionic_fock_lattice(
             },
         ))
     couplings = []
-    for edge in lattice.get("edges", ()):
-        weight = edge.get("weight", edge.get("matrix_element", 1.0))
+    for edge in lattice.get("couplings", ()):
+        weight = edge.get("value", edge.get("weight", edge.get("matrix_element", 1.0)))
         if isinstance(weight, Mapping):
             wr, wi = float(weight.get("real", 0.0)), float(weight.get("imag", 0.0))
         else:
