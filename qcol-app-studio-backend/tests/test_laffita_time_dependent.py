@@ -25,6 +25,22 @@ class LaffitaTimeDependentDynamicsTests(unittest.TestCase):
                 frame["physical_invariants"]["configuration_probability_sum"], 1.0, places=9
             )
 
+    def test_time_dependent_mode_graph_evolution_preserves_mode_semantics(self):
+        from qcol.laffita_dynamics import evolve_laffita_time_dependent_mode_state
+        psi = np.asarray([0, 1], dtype=complex)
+        def hamiltonian_at(time):
+            return np.asarray([[0, 0], [0, time]], dtype=complex)
+        frames = evolve_laffita_time_dependent_mode_state(
+            psi, hamiltonian_at, 1, [0.0, 0.1, 0.2],
+            x_observable="momentum", y_observable="energy",
+            mode_momenta=(0.5,),
+        )
+        self.assertEqual(len(frames), 3)
+        self.assertEqual(frames[0]["vertex_semantics"], "independent_fermionic_field_modes")
+        self.assertTrue(frames[2]["hamiltonian_time_dependent"])
+        self.assertEqual(len(frames[2]["nodes"]), 1)
+        self.assertAlmostEqual(frames[2]["physical_invariants"]["state_norm"], 1.0, places=9)
+
     def test_rejects_non_monotonic_time_grid(self):
         with self.assertRaises(ValueError):
             evolve_laffita_time_dependent_state(
