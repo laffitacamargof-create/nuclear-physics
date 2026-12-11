@@ -304,6 +304,9 @@ class FermionicOperatorVisualizationTests(unittest.TestCase):
         self.assertEqual(transformed["operator_transition"]["particle_number_before"], 1.0)
         self.assertAlmostEqual(transformed["operator_transition"]["particle_number_after"], 0.0)
         self.assertAlmostEqual(transformed["operator_transition"]["particle_number_change"], -1.0)
+        self.assertAlmostEqual(transformed["operator_transition"]["fermion_parity_before"], -1.0)
+        self.assertAlmostEqual(transformed["operator_transition"]["fermion_parity_after"], 1.0)
+        self.assertAlmostEqual(transformed["operator_transition"]["fermion_parity_change"], 2.0)
         self.assertTrue(all(node["amplitude"]["real"] == 0.0 for node in geometry["representations"][0]["nodes"]))
 
     def test_transfer_reconfigures_modes_without_changing_particle_number(self):
@@ -336,6 +339,7 @@ class FermionicOperatorVisualizationTests(unittest.TestCase):
         )
         geometry = transformed["fermionic_mode_geometry"]
         self.assertAlmostEqual(transformed["operator_transition"]["particle_number_after"], 1.0)
+        self.assertAlmostEqual(transformed["operator_transition"]["fermion_parity_change"], 0.0)
         self.assertEqual(transformed["fock_occupation_lattice"]["active_particle_sectors"], [1])
         self.assertEqual(len(transformed["nodes"]), 2)
         moved_node = next(node for node in transformed["nodes"] if node["bitstring"] == "01")
