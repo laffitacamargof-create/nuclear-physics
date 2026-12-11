@@ -68,6 +68,9 @@ class LaffitaReconfigurationTests(unittest.TestCase):
         self.assertEqual(len(transition.added_hyperedges), 0)
         self.assertEqual(len(transition.removed_hyperedges), 0)
         self.assertEqual(len(transition.hyperedge_port_changes), 1)
+        self.assertTrue(
+            compose_reconfigurations(transition, inverse_reconfiguration(transition)).is_identity
+        )
 
     def test_edge_orientation_change_does_not_change_incidence_topology(self):
         nodes = (LaffitaNode("a", 0, 0, 1), LaffitaNode("b", 1, 0, 0))
@@ -76,6 +79,9 @@ class LaffitaReconfigurationTests(unittest.TestCase):
         transition = reconfigure_space(source, target)
         self.assertTrue(transition.topology_preserving)
         self.assertEqual(len(transition.coupling_direction_changes), 1)
+        self.assertTrue(
+            compose_reconfigurations(transition, inverse_reconfiguration(transition)).is_identity
+        )
 
     def test_coupling_weight_change_is_not_mistaken_for_topology_change(self):
         nodes = (LaffitaNode("a", 0, 0, 1), LaffitaNode("b", 1, 0, 0))
