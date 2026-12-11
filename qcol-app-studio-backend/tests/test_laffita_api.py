@@ -210,6 +210,22 @@ class LaffitaApiTests(unittest.TestCase):
         self.assertEqual(annihilated["statevector"][0], {"real": 1.0, "imag": 0.0})
         self.assertAlmostEqual(annihilated["physical_invariants"]["particle_number_expectation"], 0.0)
 
+    def test_apply_transfer_operator_updates_mode_graph(self):
+        result = apply_operators({
+            "n_modes": 2,
+            "graph_type": "mode",
+            "statevector": [0, 0, 1, 0],
+            "hamiltonian": [[0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]],
+            "operations": [{"type": "transfer", "source_mode": 0, "target_mode": 1}],
+            "x_observable": "momentum",
+            "y_observable": "energy",
+            "mode_momenta": [-1, 1],
+        })
+        self.assertEqual(result["graph_type"], "mode")
+        self.assertEqual(result["vertex_semantics"], "independent_fermionic_field_modes")
+        self.assertEqual(result["statevector"][1], {"real": 1.0, "imag": 0.0})
+        self.assertEqual(result["reconfiguration"]["node_count"], 2)
+
     def test_quantum_geometry_endpoint_returns_projective_invariants(self):
         result = quantum_geometry({
             "n_modes": 1,
