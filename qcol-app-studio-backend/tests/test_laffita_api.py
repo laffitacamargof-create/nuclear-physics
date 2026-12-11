@@ -102,6 +102,23 @@ class LaffitaApiTests(unittest.TestCase):
         self.assertAlmostEqual(result["physical_invariants"]["state_norm"], 1.0)
         self.assertEqual(len(result["space"]["nodes"]), 2)
 
+    def test_change_basis_endpoint_builds_energy_eigenbasis(self):
+        result = change_basis({
+            "n_modes": 1,
+            "basis_kind": "energy",
+            "one_body_hamiltonian": [[2]],
+            "statevector": [1, 0],
+            "hamiltonian": [[0, 0], [0, 2]],
+            "observable_matrices": {
+                "x": {"matrix": [[0, 0], [0, 1]], "label": "X"},
+                "y": {"matrix": [[0, 0], [0, 2]], "label": "Y"},
+            },
+            "x_observable": "x",
+            "y_observable": "y",
+        })
+        self.assertEqual(result["basis_kind"], "energy")
+        self.assertAlmostEqual(result["basis_energies"][0], 2.0)
+
     def test_topology_endpoint_reports_binary_and_hypergraph_counts(self):
         result = topology({
             "space": {
