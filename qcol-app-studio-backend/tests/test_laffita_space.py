@@ -1,3 +1,4 @@
+import json
 import unittest
 
 from qcol.laffita_space import (
@@ -70,6 +71,15 @@ class TestLaffitaSpace(unittest.TestCase):
             "overlap", vertices, inputs=("a", "b"), outputs=("b", "c")
         )
         self.assertEqual(overlap.overlapping_ports, ("b",))
+
+    def test_complex_geometry_serialization_is_json_safe(self):
+        space = LaffitaSpace(
+            (LaffitaNode("a", 0, 0, 1), LaffitaNode("b", 1, 0, 1j)),
+            (LaffitaCoupling("a", "b", 1, 1),),
+        )
+        encoded = json.dumps(space.to_dict())
+        self.assertIn('"imag": 1.0', encoded)
+        self.assertIn('"rendered_displacement"', encoded)
 
     def test_chain_and_polygon_graph_support(self):
         space = self.triangle()
