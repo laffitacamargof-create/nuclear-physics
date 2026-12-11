@@ -2,7 +2,7 @@
   "use strict";
   const $ = (id) => document.getElementById(id);
   const canvas = $("stateCanvas"), ctx = canvas.getContext("2d");
-  const state = { data:null, selected:null, yaw:-0.65, pitch:0.42, zoom:1, drag:null, frame:0, playing:false, timer:null, allowedOrigin:location.origin };
+  const state = { data:null, baseData:null, selected:null, yaw:-0.65, pitch:0.42, zoom:1, drag:null, frame:0, playing:false, timer:null, allowedOrigin:location.origin };
   const catalog = {
     jw_ground_state: {
       label:"Fermiones · General spin-orbital · Jordan–Wigner",
@@ -75,16 +75,27 @@
   function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
   function setData(payload){
     if(!payload||!Array.isArray(payload.nodes))throw new Error("Payload inválido: se requiere nodes[].");
-    state.data=structuredClone(payload);state.selected=payload.nodes[0]?.id??null;state.frame=0;
+    state.data=structuredClone(payload);state.baseData=structuredClone(payload);state.selected=payload.nodes[0]?.id??null;state.frame=0;
     $("presetSelect").value=payload.presetId||$("presetSelect").value;
     renderDetails();setStatus("Resultado recibido · "+payload.nodes.length+" estados",true);draw();
   }
-  function applyFrame(index){const frames=state.data?.frames||[];if(!frames.length)return;state.frame=Math.max(0,Math.min(frames.length-1,index));const f=frames[state.frame];state.data={...state.data,...f,nodes:f.nodes||state.data.nodes};$("timeSlider").max=String(frames.length-1);$("timeSlider").value=String(state.frame);$("timeOutput").textContent="t = "+fmt(f.time);renderDetails();draw();}
+  function applyFrame(index){const frames=state.baseData?.frames||[];if(!frames.length)return;state.frame=Math.max(0,Math.min(frames.length-1,index));const f=frames[state.frame];state.data={...state.baseData,...f,nodes:f.nodes||state.baseData.nodes,stateKind:"temporal"};$("timeSlider").max=String(frames.length-1);$("timeSlider").value=String(state.frame);$("timeOutput").textContent="t = "+fmt(f.time);renderDetails();draw();}
   function stop(){state.playing=false;clearInterval(state.timer);$("playButton").textContent="Reproducir";}
   $("playButton").addEventListener("click",()=>{if(state.playing){stop();return;}if(!state.data?.frames?.length)return;state.playing=true;$("playButton").textContent="Pausar";state.timer=setInterval(()=>{const next=(state.frame+1)%state.data.frames.length;applyFrame(next);},450);});
   $("timeSlider").addEventListener("input",e=>{stop();applyFrame(Number(e.target.value));});
   $("viewSelect").addEventListener("change",draw);
-  $("presetSelect").addEventListener("change",()=>{const p=catalog[hSelect.value].presets[presetSelect.value];setStatus(p.label+" · esperando resultado VQE");$("emptyState").hidden=false;$("emptyState").querySelector("span").textContent="Preset configurado ("+p.modes+" modos, "+p.particles+" partícula(s)). El resultado real debe llegar desde el backend.";$("totalEnergy").textContent="—";$("energyUnit").textContent="Esperando resultado VQE";});
+  $("stateSelect").addEventListener("change",e=>{
+    const kind=e.target.value,base=state.baseData;if(!base)return;
+    stop();
+    if(kind==="ground"){state.data=structuredClone(base);state.data.stateKind="ground";state.selected=state.data.nodes[0]?.id??null;renderDetails();draw();return;}
+    if(kind==="stationary"){
+      const item=base.stationaryStates?.[0];if(!item)return;
+      state.data={...base,...item,stateKind:"stationary",energy:item.energy??item.eigenenergy??base.energy};
+      state.selected=state.data.nodes?.[0]?.id??null;renderDetails();draw();return;
+    }
+    if(kind==="temporal"){if(base.frames?.length)applyFrame(0);}
+  });
+  $("presetSelect").addEventListener("change",()=>{state.data=null;state.baseData=null;state.selected=null;stop();draw();const p=catalog[hSelect.value].presets[presetSelect.value];setStatus(p.label+" · esperando resultado VQE");$("emptyState").hidden=false;$("emptyState").querySelector("span").textContent="Preset configurado ("+p.modes+" modos, "+p.particles+" partícula(s)). El resultado real debe llegar desde el backend.";$("totalEnergy").textContent="—";$("energyUnit").textContent="Esperando resultado VQE";});
   hSelect.addEventListener("change",()=>{presetSelect.innerHTML=Object.entries(catalog[hSelect.value].presets).map(([id,p])=>'<option value="'+id+'">'+escapeHtml(p.label)+'</option>').join("");presetSelect.dispatchEvent(new Event("change"));});
   canvas.addEventListener("pointerdown",e=>{state.drag={x:e.clientX,y:e.clientY};canvas.setPointerCapture(e.pointerId);});
   canvas.addEventListener("pointermove",e=>{if(!state.drag)return;const dx=e.clientX-state.drag.x,dy=e.clientY-state.drag.y;state.yaw+=dx*.008;state.pitch=Math.max(-1.2,Math.min(1.2,state.pitch+dy*.008));state.drag={x:e.clientX,y:e.clientY};draw();});
@@ -92,6 +103,6 @@
   canvas.addEventListener("wheel",e=>{e.preventDefault();state.zoom=Math.max(.55,Math.min(2.4,state.zoom*(e.deltaY>0?.92:1.08)));draw();},{passive:false});
   canvas.addEventListener("click",e=>{if(!state.data?.nodes?.length)return;const r=canvas.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top,w=canvas.clientWidth,h=canvas.clientHeight;const nodes=state.data.nodes.map(n=>({...n,_amp:amplitude(n)}));const maxAbs=k=>Math.max(1e-9,...nodes.map(n=>Math.abs(Number(n[k])||0)));const range={x:maxAbs("momentum"),y:maxAbs("energy"),z:Math.max(1,...nodes.map(n=>Math.abs(n._amp)))};let best=null,dist=20;nodes.forEach(n=>{const p=project(n,w,h,range),d=Math.hypot(p.x-x,p.y-y);if(d<dist){dist=d;best=n.id;}});if(best){state.selected=best;renderDetails();draw();}});
   window.addEventListener("message",e=>{if(state.allowedOrigin!=="*"&&e.origin!==state.allowedOrigin)return;if(e.data?.type==="QCOL_STATE_DATA"){try{setData(e.data.payload);}catch(err){setStatus("Error de datos: "+err.message);}}});
-  window.QuantumStateVisualizer={setData,setAllowedOrigin(origin){state.allowedOrigin=origin;},getCatalog:()=>catalog};
+  window.QuantumStateVisualizer={setData,setAllowedOrigin(origin){state.allowedOrigin=origin;},getCatalog:()=>catalog};\n  window.parent!==window&&window.parent.postMessage({type:"QSV_READY"},state.allowedOrigin);
   $("presetSelect").dispatchEvent(new Event("change"));resize();window.addEventListener("resize",resize);
 })();
