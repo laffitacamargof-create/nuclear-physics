@@ -24,7 +24,11 @@
     const scale=Math.min(w,h)*.31*state.zoom,depth=4+pz;
     return {x:w/2+rx*scale*4/depth,y:h*.59-py*scale*4/depth,depth};
   }
-  function axisValue(node,index,axis){return axis==="basis_index"?index:Number(node[axis]);}
+  function axisValue(node,index,axis){
+    if(axis==="basis_index")return index;
+    if(axis.startsWith("observable:"))return Number(node.observables?.[axis.slice(11)]);
+    return Number(node[axis]);
+  }
   function configureAxes(payload){
     const spaces=payload.coordinate_spaces||{},xs=(spaces.x||[]).filter(v=>v.available),ys=(spaces.y||[]).filter(v=>v.available);
     const xsel=$("axisXSelect"),ysel=$("axisYSelect");
