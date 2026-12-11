@@ -306,9 +306,32 @@ def build_fermionic_mode_geometry(
                 "vertices": cycle, "perimeter": perimeter,
                 "area_vector_norm": float(np.linalg.norm(area_vector)),
             })
+        edge_lengths = []
+        for edge in couplings:
+            left = nodes[int(edge["source"].split(":")[-1])]
+            right = nodes[int(edge["target"].split(":")[-1])]
+            left_point = np.asarray([
+                left["observables"].get("momentum", 0.0),
+                left["observables"].get("energy", 0.0),
+                left["amplitude"]["real"],
+            ])
+            right_point = np.asarray([
+                right["observables"].get("momentum", 0.0),
+                right["observables"].get("energy", 0.0),
+                right["amplitude"]["real"],
+            ])
+            edge_lengths.append(float(np.linalg.norm(right_point - left_point)))
         representations.append({
             "id": basis["id"], "label": basis["label"], "unit": basis["unit"],
             "nodes": nodes, "couplings": couplings, "cycles": cycle_metrics,
+            "geometric_invariants": {
+                "edge_count": len(couplings),
+                "cycle_count": len(cycle_metrics),
+                "total_edge_length": float(sum(edge_lengths)),
+                "cycle_perimeters": [item["perimeter"] for item in cycle_metrics],
+                "cycle_area_vector_norms": [item["area_vector_norm"] for item in cycle_metrics],
+                "universally_conserved": False,
+            },
             "one_body_density_matrix": [
                 [{"real": float(v.real), "imag": float(v.imag)} for v in row] for row in D
             ],
@@ -323,6 +346,15 @@ def build_fermionic_mode_geometry(
         for key, spec in operators.items()
         if key != "energy" or free_verified
     ]
+    state_norm = float(np.vdot(psi, psi).real)
+    particle_number = float(np.trace(density).real)
+    density_spectrum = [float(value) for value in np.linalg.eigvalsh(density)]
+    energy_expectation = None
+    one_body_spectrum = None
+    if free_verified:
+        energy_expectation = float((hamiltonian[0, 0] + np.trace(one_body @ density)).real)
+        one_body_spectrum = [float(value) for value in np.linalg.eigvalsh(one_body)]
+
     return {
         "schema_version": "qsv-fermion-2.0",
         "available": True,
@@ -330,7 +362,15 @@ def build_fermionic_mode_geometry(
         "z_semantics": "mode_amplitude_magnitude_sqrt_occupation",
         "fermionic_signs": "canonical_anticommutation_relations",
         "free_hamiltonian_verified": free_verified,
-        "particle_number_expectation": float(np.trace(density).real),
+        "particle_number_expectation": particle_number,
+        "physical_invariants": {
+            "state_norm": state_norm,
+            "particle_number_expectation": particle_number,
+            "natural_occupation_spectrum": density_spectrum,
+            "energy_expectation": energy_expectation,
+            "one_body_hamiltonian_spectrum": one_body_spectrum,
+            "basis_unitary_invariants": ["state_norm", "particle_number_expectation", "natural_occupation_spectrum", "energy_expectation", "one_body_hamiltonian_spectrum"],
+        },
         "mode_count": n_modes,
         "coordinate_spaces": {"x": available, "y": available,
                               "default_x": "momentum" if any(x["id"] == "momentum" for x in available) else (available[0]["id"] if available else None),
