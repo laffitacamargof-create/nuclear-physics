@@ -129,7 +129,7 @@ def _visualization_observables(spin_instance, plugin, parameters=None):
     """Map mode observables only when their physical values are explicitly declared."""
     declared = {}
     parameters = dict(parameters or {})
-    mode_labels = tuple(spin_instance.mode_labels)
+    mode_labels = tuple(sorted(spin_instance.mode_labels, key=lambda mode: int(mode.index)))
 
     def numeric_mode_values(metadata_keys, projection_field=False):
         values = []
