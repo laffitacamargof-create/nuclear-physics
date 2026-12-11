@@ -41,6 +41,13 @@ def _declared_mode_momenta(mapping_metadata: Mapping[str, Any], n_qubits: int):
         raw = [line.strip() for line in raw.splitlines() if line.strip()]
     if not isinstance(raw, (list, tuple)) or len(raw) != n_qubits:
         return None
+    if all(isinstance(item, Mapping) and "index" in item for item in raw):
+        try:
+            raw = sorted(raw, key=lambda item: int(item["index"]))
+        except (TypeError, ValueError):
+            return None
+        if [int(item["index"]) for item in raw] != list(range(n_qubits)):
+            return None
     values = []
     for item in raw:
         if not isinstance(item, Mapping):
