@@ -154,7 +154,7 @@
     $("timeControls").hidden=!(d.frames?.length);
     const s=$("stateSelect");s.querySelector('[value="stationary"]').disabled=!(d.stationaryStates?.length);s.querySelector('[value="temporal"]').disabled=!(d.frames?.length);
   }
-  function fmt(v){return Number.isFinite(Number(v))?Number(v).toPrecision(5):"No definido";}
+  function fmt(v){return v===null||v===undefined||!Number.isFinite(Number(v))?"No definido":Number(v).toPrecision(5);}
   function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
   const STORE_PREFIX="qsv:v1:";
   function stableId(payload){
@@ -191,7 +191,7 @@
         const option=document.createElement("option");option.value=String(i);option.textContent="Modo "+i;select.appendChild(option);
       }
     }
-    const needsSecond=["transfer","pair_create","pair_annihilate"].includes($("operatorTypeSelect").value);
+    const needsSecond=["transfer","annihilate_create","pair_create","pair_annihilate"].includes($("operatorTypeSelect").value);
     $("operatorModeJLabel").hidden=!needsSecond;
     const ready=Boolean(payload.run_id)&&count>0;
     $("applyOperatorButton").disabled=!ready;
