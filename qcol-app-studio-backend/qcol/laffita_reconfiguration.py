@@ -1,8 +1,8 @@
 """Algebra of reconfigurations between Espacio de Laffita configurations.
 
-A reconfiguration is a morphism between two configurations with the same
-identified basis vertices. It records exact changes in observables and
-complex basis amplitudes, as well as explicit coupling-graph edits.
+The transition separates incidence topology from orientation and port semantics.
+It is a groupoid: configurations are objects, basis-preserving transitions are
+morphisms, and composition is defined only for matching intermediate objects.
 """
 from __future__ import annotations
 
@@ -90,20 +90,22 @@ class LaffitaReconfiguration:
     source_signature: str
     target_signature: str
     node_maps: tuple[NodeReconfiguration, ...]
-    added_couplings: tuple[tuple[str, str, bool], ...]
-    removed_couplings: tuple[tuple[str, str, bool], ...]
+    added_couplings: tuple[tuple[str, str], ...]
+    removed_couplings: tuple[tuple[str, str], ...]
     topology_preserving: bool
+    coupling_direction_changes: tuple[tuple[Any, ...], ...] = ()
     added_hyperedges: tuple[tuple[Any, ...], ...] = ()
     removed_hyperedges: tuple[tuple[Any, ...], ...] = ()
+    hyperedge_port_changes: tuple[tuple[Any, ...], ...] = ()
 
     @property
     def is_identity(self) -> bool:
         return (
             self.source_signature == self.target_signature
-            and not self.added_couplings
-            and not self.removed_couplings
-            and not self.added_hyperedges
-            and not self.removed_hyperedges
+            and not self.added_couplings and not self.removed_couplings
+            and not self.coupling_direction_changes
+            and not self.added_hyperedges and not self.removed_hyperedges
+            and not self.hyperedge_port_changes
             and all(
                 item.delta_o1 == 0 and item.delta_o2 == 0
                 and item.delta_amplitude_real == 0
@@ -121,24 +123,34 @@ class LaffitaReconfiguration:
             "node_maps": [item.to_dict() for item in self.node_maps],
             "added_couplings": [list(item) for item in self.added_couplings],
             "removed_couplings": [list(item) for item in self.removed_couplings],
+            "coupling_direction_changes": [list(item) for item in self.coupling_direction_changes],
             "added_hyperedges": [list(item) for item in self.added_hyperedges],
             "removed_hyperedges": [list(item) for item in self.removed_hyperedges],
+            "hyperedge_port_changes": [list(item) for item in self.hyperedge_port_changes],
             "topology_preserving": self.topology_preserving,
             "identity": self.is_identity,
         }
 
 
-def _coupling_key(edge: Any) -> tuple[str, str, bool]:
-    a, b = edge.source, edge.target
-    if not edge.directed and b < a:
-        a, b = b, a
-    return (a, b, bool(edge.directed))
+def _coupling_key(edge: Any) -> tuple[str, str]:
+    """Underlying incidence key; arrow direction is not part of topology."""
+    return tuple(sorted((edge.source, edge.target)))
+
+
+def _coupling_orientation(edge: Any) -> tuple[bool, tuple[str, str] | None]:
+    return (
+        bool(edge.directed),
+        (edge.source, edge.target) if edge.directed else None,
+    )
 
 
 def _hyperedge_key(edge: Any) -> tuple[Any, ...]:
-    return (
-        edge.id, tuple(edge.vertices), tuple(edge.inputs), tuple(edge.outputs),
-    )
+    """Hyperedge incidence identity; port roles are tracked separately."""
+    return (edge.id, tuple(sorted(edge.vertices)))
+
+
+def _hyperedge_ports(edge: Any) -> tuple[tuple[str, ...], tuple[str, ...]]:
+    return tuple(sorted(edge.inputs)), tuple(sorted(edge.outputs))
 
 
 def reconfigure_space(source: LaffitaSpace, target: LaffitaSpace) -> LaffitaReconfiguration:
@@ -149,7 +161,7 @@ def reconfigure_space(source: LaffitaSpace, target: LaffitaSpace) -> LaffitaReco
             "A basis-preserving reconfiguration requires identical node identities; "
             "use an explicit basis transformation for a changed basis."
         )
-    maps = tuple(
+    node_maps = tuple(
         NodeReconfiguration(
             node_id=node_id,
             source_o1=source_nodes[node_id].o1,
@@ -163,22 +175,42 @@ def reconfigure_space(source: LaffitaSpace, target: LaffitaSpace) -> LaffitaReco
         )
         for node_id in sorted(source_nodes)
     )
-    old_edges = {_coupling_key(edge) for edge in source.couplings}
-    new_edges = {_coupling_key(edge) for edge in target.couplings}
-    added, removed = tuple(sorted(new_edges - old_edges)), tuple(sorted(old_edges - new_edges))
-    old_hyperedges = {_hyperedge_key(edge) for edge in source.hyperedges}
-    new_hyperedges = {_hyperedge_key(edge) for edge in target.hyperedges}
-    added_hyperedges = tuple(sorted(new_hyperedges - old_hyperedges))
-    removed_hyperedges = tuple(sorted(old_hyperedges - new_hyperedges))
+
+    old_edges = {_coupling_key(edge): edge for edge in source.couplings}
+    new_edges = {_coupling_key(edge): edge for edge in target.couplings}
+    old_edge_keys, new_edge_keys = set(old_edges), set(new_edges)
+    added_edges = tuple(sorted(new_edge_keys - old_edge_keys))
+    removed_edges = tuple(sorted(old_edge_keys - new_edge_keys))
+    direction_changes = []
+    for key in sorted(old_edge_keys & new_edge_keys):
+        old_orientation = _coupling_orientation(old_edges[key])
+        new_orientation = _coupling_orientation(new_edges[key])
+        if old_orientation != new_orientation:
+            direction_changes.append((key, *old_orientation, *new_orientation))
+
+    old_hyperedges = {_hyperedge_key(edge): edge for edge in source.hyperedges}
+    new_hyperedges = {_hyperedge_key(edge): edge for edge in target.hyperedges}
+    old_hyperedge_keys, new_hyperedge_keys = set(old_hyperedges), set(new_hyperedges)
+    added_hyperedges = tuple(sorted(new_hyperedge_keys - old_hyperedge_keys))
+    removed_hyperedges = tuple(sorted(old_hyperedge_keys - new_hyperedge_keys))
+    port_changes = []
+    for key in sorted(old_hyperedge_keys & new_hyperedge_keys):
+        old_ports = _hyperedge_ports(old_hyperedges[key])
+        new_ports = _hyperedge_ports(new_hyperedges[key])
+        if old_ports != new_ports:
+            port_changes.append((key, *old_ports, *new_ports))
+
     return LaffitaReconfiguration(
         source_signature=space_signature(source),
         target_signature=space_signature(target),
-        node_maps=maps,
-        added_couplings=added,
-        removed_couplings=removed,
-        topology_preserving=not added and not removed and not added_hyperedges and not removed_hyperedges,
+        node_maps=node_maps,
+        added_couplings=added_edges,
+        removed_couplings=removed_edges,
+        coupling_direction_changes=tuple(direction_changes),
         added_hyperedges=added_hyperedges,
         removed_hyperedges=removed_hyperedges,
+        hyperedge_port_changes=tuple(port_changes),
+        topology_preserving=not added_edges and not removed_edges and not added_hyperedges and not removed_hyperedges,
     )
 
 
@@ -186,10 +218,8 @@ def identity_reconfiguration(space: LaffitaSpace) -> LaffitaReconfiguration:
     return reconfigure_space(space, space)
 
 
-def inverse_reconfiguration(
-    transition: LaffitaReconfiguration,
-) -> LaffitaReconfiguration:
-    """Return the inverse morphism, swapping source and target coordinates."""
+def inverse_reconfiguration(transition: LaffitaReconfiguration) -> LaffitaReconfiguration:
+    """Return the inverse morphism, swapping source and target data."""
     inverse_nodes = tuple(
         NodeReconfiguration(
             node_id=item.node_id,
@@ -204,30 +234,55 @@ def inverse_reconfiguration(
         )
         for item in transition.node_maps
     )
+    direction_changes = tuple(
+        (key, target_directed, target_orientation, source_directed, source_orientation)
+        for key, source_directed, source_orientation, target_directed, target_orientation
+        in transition.coupling_direction_changes
+    )
+    port_changes = tuple(
+        (key, target_inputs, target_outputs, source_inputs, source_outputs)
+        for key, source_inputs, source_outputs, target_inputs, target_outputs
+        in transition.hyperedge_port_changes
+    )
     return LaffitaReconfiguration(
         source_signature=transition.target_signature,
         target_signature=transition.source_signature,
         node_maps=inverse_nodes,
         added_couplings=transition.removed_couplings,
         removed_couplings=transition.added_couplings,
-        topology_preserving=transition.topology_preserving,
+        coupling_direction_changes=direction_changes,
         added_hyperedges=transition.removed_hyperedges,
         removed_hyperedges=transition.added_hyperedges,
+        hyperedge_port_changes=port_changes,
+        topology_preserving=transition.topology_preserving,
     )
+
+
+def _compose_changes(first_changes, second_changes):
+    first = {item[0]: item for item in first_changes}
+    second = {item[0]: item for item in second_changes}
+    result = []
+    for key in sorted(set(first) | set(second)):
+        a, b = first.get(key), second.get(key)
+        source = a[1:3] if a is not None else b[1:3]
+        target = b[3:5] if b is not None else a[3:5]
+        if source != target:
+            result.append((key, *source, *target))
+    return tuple(result)
 
 
 def compose_reconfigurations(
     first: LaffitaReconfiguration,
     second: LaffitaReconfiguration,
 ) -> LaffitaReconfiguration:
-    """Compose S0→S1 and S1→S2 into S0→S2; reject mismatched endpoints."""
+    """Compose S0→S1 and S1→S2 into S0→S2."""
     if first.target_signature != second.source_signature:
         raise ValueError("Reconfiguration composition requires matching intermediate spaces.")
     first_nodes = {item.node_id: item for item in first.node_maps}
     second_nodes = {item.node_id: item for item in second.node_maps}
     if set(first_nodes) != set(second_nodes):
         raise ValueError("Composed reconfigurations must preserve the same basis vertex set.")
-    composed = tuple(
+    node_maps = tuple(
         NodeReconfiguration(
             node_id=node_id,
             source_o1=first_nodes[node_id].source_o1,
@@ -241,19 +296,27 @@ def compose_reconfigurations(
         )
         for node_id in sorted(first_nodes)
     )
-    added = (set(first.added_couplings) - set(second.removed_couplings)) | set(second.added_couplings)
-    removed = (set(first.removed_couplings) - set(second.added_couplings)) | set(second.removed_couplings)
-    added -= removed
+    added_edges = (set(first.added_couplings) - set(second.removed_couplings)) | set(second.added_couplings)
+    removed_edges = (set(first.removed_couplings) - set(second.added_couplings)) | set(second.removed_couplings)
+    added_edges -= removed_edges
     added_hyperedges = (set(first.added_hyperedges) - set(second.removed_hyperedges)) | set(second.added_hyperedges)
     removed_hyperedges = (set(first.removed_hyperedges) - set(second.added_hyperedges)) | set(second.removed_hyperedges)
     added_hyperedges -= removed_hyperedges
+    direction_changes = _compose_changes(
+        first.coupling_direction_changes, second.coupling_direction_changes
+    )
+    port_changes = _compose_changes(
+        first.hyperedge_port_changes, second.hyperedge_port_changes
+    )
     return LaffitaReconfiguration(
         source_signature=first.source_signature,
         target_signature=second.target_signature,
-        node_maps=composed,
-        added_couplings=tuple(sorted(added)),
-        removed_couplings=tuple(sorted(removed)),
-        topology_preserving=not added and not removed and not added_hyperedges and not removed_hyperedges,
+        node_maps=node_maps,
+        added_couplings=tuple(sorted(added_edges)),
+        removed_couplings=tuple(sorted(removed_edges)),
+        coupling_direction_changes=direction_changes,
         added_hyperedges=tuple(sorted(added_hyperedges)),
         removed_hyperedges=tuple(sorted(removed_hyperedges)),
+        hyperedge_port_changes=port_changes,
+        topology_preserving=not added_edges and not removed_edges and not added_hyperedges and not removed_hyperedges,
     )
