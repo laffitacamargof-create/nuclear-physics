@@ -133,3 +133,10 @@ Edges are generated only by nonzero off-diagonal mode couplings of the one-body 
 The vacuum state has \(D=0\): all mode nodes have zero X, Y, and Z coordinates and therefore coincide at the origin. A basis transformation \(U\) transforms \(D\), \(h\), and every declared observable as \(U^\dagger (\cdot)U\), after which the geometry is reconstructed from the transformed matrices. No area or perimeter conservation is assumed universally; those quantities are recomputed for actual graph cycles and tested separately against physical invariants.
 
 Fock configurations remain available as an internal diagnostic (fock_configuration_nodes), but they are not the vertices of the mode-level geometric model.
+
+
+## Fermionic operator actions
+
+The operator panel submits ordered transformations to POST /runs/{run_id}/visualization/operator through the existing pyq connector transport. Supported actions are single-mode creation and annihilation, mode transfer \(a_j^\dagger a_i\), reversed order \(a_i a_j^\dagger\), pair creation \(a_i^\dagger a_j^\dagger\), and pair annihilation \(a_j a_i\).
+
+Every ladder step applies the canonical sign \((-1)^{\#\text{ occupied modes below }i}\). Pauli-forbidden actions produce a clear zero-state error. Each nonzero operator result is normalized before the next requested operator; the product of the squared action norms is reported as the cumulative success probability. The geometry is rebuilt from the transformed state, not moved by hand. The operator sequence can be reset to the original optimized VQE state.
