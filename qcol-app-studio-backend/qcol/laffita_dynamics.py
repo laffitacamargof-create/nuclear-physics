@@ -139,6 +139,8 @@ def evolve_laffita_fermionic_state(
     dimension = 1 << int(n_modes)
     if psi0.size != dimension or H.shape != (dimension, dimension):
         raise ValueError("Statevector/Hamiltonian dimensions do not match n_modes.")
+    if not np.all(np.isfinite(psi0.real)) or not np.all(np.isfinite(psi0.imag)):
+        raise ValueError("Initial state entries must be finite.")
     if not np.all(np.isfinite(H.real)) or not np.all(np.isfinite(H.imag)):
         raise ValueError("Hamiltonian entries must be finite.")
     if not np.allclose(H, H.conj().T, atol=1e-9):
@@ -319,6 +321,8 @@ def evolve_laffita_mode_state(
     dimension = 1 << int(n_modes)
     if psi0.size != dimension or H.shape != (dimension, dimension):
         raise ValueError("Statevector/Hamiltonian dimensions do not match n_modes.")
+    if not np.all(np.isfinite(psi0.real)) or not np.all(np.isfinite(psi0.imag)):
+        raise ValueError("Initial state entries must be finite.")
     if not np.all(np.isfinite(H.real)) or not np.all(np.isfinite(H.imag)):
         raise ValueError("Hamiltonian entries must be finite.")
     if not np.allclose(H, H.conj().T, atol=1e-9):
