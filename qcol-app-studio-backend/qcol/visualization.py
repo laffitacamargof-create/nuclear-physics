@@ -13,6 +13,8 @@ import cirq
 import numpy as np
 from openfermion import get_sparse_operator
 
+from qcol.fermionic_geometry import build_fermionic_mode_geometry
+
 
 SCHEMA_VERSION = "qsv-physics/1.1"
 MAX_VISUAL_QUBITS = 8
@@ -339,10 +341,11 @@ def build_visualization_payload(record: Any) -> Dict[str, Any]:
     nodes = []
     for occupation, cirq_index, matrix_index in zip(occupations, cirq_indices, matrix_indices):
         amplitude = complex(statevector[cirq_index])
+        bitstring = "".join("1" if mode in occupation else "0" for mode in range(n_qubits))
         nodes.append({
-            "id": "".join(str(bit) for bit in occupation),
-            "label": "|" + "".join(str(bit) for bit in occupation) + "⟩",
-            "bitstring": "".join(str(bit) for bit in occupation),
+            "id": bitstring,
+            "label": "|" + bitstring + "⟩",
+            "bitstring": bitstring,
             "occupation": list(occupation),
             "momentum": (
                 float(np.real(observable_matrices["momentum"]["matrix"][matrix_index, matrix_index]))
@@ -379,6 +382,18 @@ def build_visualization_payload(record: Any) -> Dict[str, Any]:
         statevector_openfermion_order, matrix_indices, occupations, n_qubits, hamiltonian,
         observable_matrices, mode_momenta, momentum_unit,
         (getattr(artifact, "units", {}) or {}).get("energy", "unspecified"),
+    )
+    mode_geometry = build_fermionic_mode_geometry(
+        statevector_openfermion_order,
+        hamiltonian,
+        n_qubits,
+        observable_matrices=observable_matrices,
+        mode_momenta=mode_momenta,
+        mode_labels=mapping_metadata.get("mode_labels", ()),
+        units={
+            "energy": (getattr(artifact, "units", {}) or {}).get("energy", "unspecified"),
+            "momentum": momentum_unit,
+        },
     )
     return {
         "schema_version": SCHEMA_VERSION,
@@ -423,7 +438,9 @@ def build_visualization_payload(record: Any) -> Dict[str, Any]:
         },
         "modelLabel": "General spin-orbital · Jordan–Wigner",
         "nodes": nodes,
+        "fock_configuration_nodes": nodes,
         "state_representations": state_representations,
+        "fermionic_mode_geometry": mode_geometry,
         "state_observable_spaces": state_observable_spaces,
         "default_state_space": "position",
         "couplings": couplings,
