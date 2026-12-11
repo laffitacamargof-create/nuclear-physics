@@ -173,7 +173,7 @@ class TestWavefunctionBasisRepresentations(unittest.TestCase):
         result = SimpleNamespace(task_id="ground_state_energy", final_parameters=(), reconstructed_energy=-1.0)
         record = SimpleNamespace(run_id="basis-order-run", status="completed", artifact=artifact, result=result)
         payload = build_visualization_payload(record)
-        self.assertTrue(payload["available"])
+        self.assertTrue(payload["available"], payload.get("reason"))
         occupied = next(node for node in payload["nodes"] if node["bitstring"] == "10")
         empty = next(node for node in payload["nodes"] if node["bitstring"] == "01")
         self.assertAlmostEqual(occupied["energy"], -1.0)
