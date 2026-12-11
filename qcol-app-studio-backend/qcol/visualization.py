@@ -570,26 +570,46 @@ def build_operator_visualization_payload(record: Any, operations: list[Mapping[s
             "momentum": mapping_metadata.get("momentum_unit", "unspecified"),
         },
     )
+    active_sectors = occupation_lattice["active_particle_sectors"]
+    transformed_representations = []
+    transformed_spaces = occupation_lattice["coordinate_spaces"]["x"]
+    if len(active_sectors) == 1:
+        transformed_number = int(active_sectors[0])
+        transformed_occupations = tuple(combinations(range(n_modes), transformed_number))
+        transformed_indices = tuple(_openfermion_matrix_index(item, n_modes) for item in transformed_occupations)
+        transformed_representations, transformed_spaces = _build_state_representations(
+            statevector, transformed_indices, transformed_occupations, n_modes,
+            hamiltonian, observable_matrices, mode_momenta,
+            str(mapping_metadata.get("momentum_unit", "unidad de momento")),
+            str(units.get("energy", "unspecified")),
+        )
+    else:
+        transformed_representations = [{
+            "id": "occupation",
+            "label": "Retículo de ocupaciones fermiónicas",
+            "nodes": occupation_lattice["nodes"],
+            "couplings": occupation_lattice["couplings"],
+            "cycles": occupation_lattice["cycles"],
+        }]
+    occupation_lattice["representations"] = transformed_representations
+    occupation_lattice["default_representation"] = (
+        "position" if "position" in observable_matrices
+        and any(item["id"] == "position" for item in transformed_representations)
+        else "occupation"
+    )
     base["fock_occupation_lattice"] = occupation_lattice
     base["nodes"] = occupation_lattice["nodes"]
     base["fock_configuration_nodes"] = occupation_lattice["nodes"]
     base["couplings"] = occupation_lattice["couplings"]
     base["coordinate_spaces"] = occupation_lattice["coordinate_spaces"]
     base["sector"] = {
-        "particle_number": occupation_lattice["active_particle_sectors"][0]
-            if len(occupation_lattice["active_particle_sectors"]) == 1 else None,
-        "active_particle_sectors": occupation_lattice["active_particle_sectors"],
+        "particle_number": active_sectors[0] if len(active_sectors) == 1 else None,
+        "active_particle_sectors": active_sectors,
         "basis_dimension": len(occupation_lattice["nodes"]),
     }
-    base["state_representations"] = [{
-        "id": "occupation",
-        "label": "Retículo de ocupaciones fermiónicas",
-        "nodes": occupation_lattice["nodes"],
-        "couplings": occupation_lattice["couplings"],
-        "cycles": occupation_lattice["cycles"],
-    }]
-    base["default_state_space"] = "occupation"
-    base["state_observable_spaces"] = []
+    base["state_representations"] = transformed_representations
+    base["default_state_space"] = occupation_lattice["default_representation"]
+    base["state_observable_spaces"] = transformed_spaces
     base["operator_sequence"] = applied_sequence
     base["operator_transition"] = {
         "source": "optimized_vqe_ansatz_ideal_cirq_reconstruction",
