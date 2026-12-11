@@ -509,3 +509,117 @@ def quantum_geometry(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
         raise HTTPException(status_code=422, detail={"code": "missing_quantum_geometry_input", "field": str(exc)}) from exc
     except (TypeError, ValueError, OverflowError, ArithmeticError) as exc:
         raise HTTPException(status_code=422, detail={"code": "invalid_quantum_geometry_input", "message": str(exc)}) from exc
+
+
+@router.post("/apply-operators")
+def apply_operators(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
+    """Apply CAR-ordered creation/annihilation processes and return new Laffita geometry."""
+    try:
+        from .fermionic_geometry import (
+            apply_fermionic_operator_sequence,
+            expand_operator_request,
+        )
+        from .laffita_dynamics import (
+            build_laffita_fermionic_snapshot,
+            build_laffita_mode_snapshot,
+        )
+        from .laffita_reconfiguration import reconfigure_space
+
+        n_modes = int(payload["n_modes"])
+        graph_type = str(payload.get("graph_type", "fock"))
+        if graph_type not in {"fock", "mode"}:
+            raise ValueError("graph_type must be 'fock' or 'mode'.")
+        initial = _complex_array(payload["statevector"], name="statevector")
+        dimension = 1 << n_modes
+        if initial.size != dimension:
+            raise ValueError("Statevector dimension does not match n_modes.")
+        hamiltonian = (
+            _complex_array(payload["hamiltonian"], name="hamiltonian", matrix=True)
+            if payload.get("hamiltonian") is not None
+            else np.zeros((dimension, dimension), dtype=np.complex128)
+        )
+        x_name, y_name = str(payload["x_observable"]), str(payload["y_observable"])
+        common = {
+            "x_observable": x_name,
+            "y_observable": y_name,
+            "observable_matrices": payload.get("observable_matrices"),
+            "mode_momenta": payload.get("mode_momenta"),
+            "units": payload.get("units"),
+        }
+        if graph_type == "mode":
+            common["mode_labels"] = payload.get("mode_labels")
+            common["basis_id"] = str(payload.get("basis_id", "independent_fermionic_modes"))
+            build_snapshot = build_laffita_mode_snapshot
+        else:
+            common["basis_id"] = str(payload.get("basis_id", "occupation"))
+            build_snapshot = build_laffita_fermionic_snapshot
+
+        source_space, _ = build_snapshot(initial, hamiltonian, n_modes, **common)
+        current = initial.copy()
+        expanded_operations = []
+        norm_factors = []
+        requests = payload.get("operations", [])
+        if not isinstance(requests, list):
+            raise ValueError("operations must be a JSON array.")
+        for request in requests:
+            expanded = expand_operator_request(request, n_modes)
+            current, factor = apply_fermionic_operator_sequence(current, n_modes, expanded)
+            expanded_operations.append({"request": request, "ladder_steps": expanded})
+            norm_factors.append(float(factor))
+        target_space, diagnostics = build_snapshot(current, hamiltonian, n_modes, **common)
+        transition = reconfigure_space(source_space, target_space).to_dict()
+        serialized = target_space.to_dict()
+        response = {
+            "schema_version": "laffita-operator-state/1.0",
+            "engine": "Espacio de Laffita",
+            "stateKind": "operator_transformed",
+            "graph_type": graph_type,
+            "vertex_semantics": (
+                "independent_fermionic_field_modes" if graph_type == "mode"
+                else "complete_fermionic_fock_configurations"
+            ),
+            "basis_id": serialized["metadata"].get("basis_id"),
+            "amplitude_semantics": (
+                "complex_mode_amplitude_with_relative_coherence_phase" if graph_type == "mode"
+                else "complex_probability_amplitude_in_selected_basis"
+            ),
+            "nodes": serialized["nodes"],
+            "couplings": serialized["couplings"],
+            "polygons": serialized["polygons"],
+            "geometryCycles": serialized["polygons"],
+            "hyperedges": serialized["hyperedges"],
+            "space": serialized,
+            "statevector": [
+                {"real": float(value.real), "imag": float(value.imag)}
+                for value in current
+            ],
+            "expanded_operations": expanded_operations,
+            "operator_norm_factors": norm_factors,
+            "reconfiguration": transition,
+            "physical_invariants": diagnostics["physical_invariants"],
+            "geometric_invariants": diagnostics["geometric_invariants"],
+        }
+        if graph_type == "mode":
+            response["default_state_space"] = "mode:mode"
+            response["fermionic_mode_geometry"] = {
+                "default_representation": "mode",
+                "representations": [{
+                    "id": "mode", "label": "Modos fermiónicos independientes",
+                    "nodes": serialized["nodes"], "couplings": serialized["couplings"],
+                    "cycles": serialized["polygons"],
+                }],
+            }
+            response["state_representations"] = []
+        else:
+            response["default_state_space"] = "occupation"
+            response["state_representations"] = [{
+                "id": "occupation", "label": "Configuraciones completas de Fock",
+                "nodes": serialized["nodes"], "couplings": serialized["couplings"],
+                "cycles": serialized["polygons"],
+            }]
+            response["fermionic_mode_geometry"] = {}
+        return response
+    except KeyError as exc:
+        raise HTTPException(status_code=422, detail={"code": "missing_operator_input", "field": str(exc)}) from exc
+    except (TypeError, ValueError, OverflowError, ArithmeticError) as exc:
+        raise HTTPException(status_code=422, detail={"code": "invalid_operator_sequence", "message": str(exc)}) from exc
