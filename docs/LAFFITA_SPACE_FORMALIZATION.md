@@ -61,6 +61,8 @@ Cada instante genera una instantánea con nodos, amplitudes, acoplamientos, cade
 ### qcol/laffita_basis.py
 Construye las potencias exteriores Λᴹ(U), la representación inducida en Fock
 Γ(U), y transforma estados y operadores entre bases con la convención declarada.
+Incluye constructores unitarios para la base de posición, la transformada de
+Fourier (momento) y la base propia de un Hamiltoniano hermítico (energía).
 
 ### qcol/laffita_reconfiguration.py
 Define las transiciones entre configuraciones con identidad, inversa y
