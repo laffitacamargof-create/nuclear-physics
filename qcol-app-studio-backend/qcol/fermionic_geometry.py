@@ -454,6 +454,12 @@ def build_fermionic_mode_geometry(
         energy_expectation = float((hamiltonian[0, 0] + np.trace(one_body @ density)).real)
         one_body_spectrum = [float(value) for value in np.linalg.eigvalsh(one_body)]
 
+    available_ids = [item["id"] for item in available]
+    default_x = next((key for key in ("momentum", "position", "spin_projection")
+                      if key in available_ids), available_ids[0] if available_ids else None)
+    default_y = "energy" if "energy" in available_ids else next(
+        (key for key in available_ids if key != default_x), default_x
+    )
     return {
         "schema_version": "qsv-fermion-2.0",
         "available": True,
@@ -472,8 +478,7 @@ def build_fermionic_mode_geometry(
         },
         "mode_count": n_modes,
         "coordinate_spaces": {"x": available, "y": available,
-                              "default_x": "momentum" if any(x["id"] == "momentum" for x in available) else (available[0]["id"] if available else None),
-                              "default_y": "energy" if any(x["id"] == "energy" for x in available) else (available[0]["id"] if available else None)},
+                              "default_x": default_x, "default_y": default_y},
         "representations": representations,
         "default_representation": "position" if "position" in operators else "mode",
     }
