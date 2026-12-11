@@ -174,6 +174,12 @@ def build_quantum_realization(
         "encoding_context_id": encoding_context_id,
         # Preserve explicit mode metadata for physical observable-space projections.
         "mode_labels": copy_plain_data(plan.instance.parameters.get("mode_labels", [])),
+        "momentum_unit": (
+            str(plan.instance.parameters.get("momentum_unit"))
+            if str(plan.instance.parameters.get("momentum_unit", "unspecified")).strip().lower()
+            not in {"", "unspecified"}
+            else dict(mapping.mapping_metadata).get("momentum_unit", "unspecified")
+        ),
     }
     realization_id = f"realization-{uuid4().hex[:12]}"
     problem_artifact_id = f"artifact-{uuid4().hex[:12]}"
