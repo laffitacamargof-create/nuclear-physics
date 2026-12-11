@@ -45,6 +45,24 @@ class FermionicModeGeometryTests(unittest.TestCase):
         self.assertEqual(len(active), 2)
         self.assertEqual(active[0]["superposition_group"], active[1]["superposition_group"])
         self.assertAlmostEqual(active[0]["amplitude"]["real"], 1 / np.sqrt(2))
+        self.assertAlmostEqual(geometry["physical_invariants"]["state_norm"], 1.0)
+        self.assertAlmostEqual(geometry["physical_invariants"]["particle_number_expectation"], 1.0)
+        self.assertTrue(np.allclose(
+            geometry["physical_invariants"]["natural_occupation_spectrum"],
+            [0.0, 0.0, 1.0],
+            atol=1e-10,
+        ))
+        for representation in geometry["representations"]:
+            transformed_density = np.asarray([
+                [complex(item["real"], item["imag"]) for item in row]
+                for row in representation["one_body_density_matrix"]
+            ])
+            self.assertAlmostEqual(np.trace(transformed_density).real, 1.0)
+            self.assertTrue(np.allclose(
+                np.linalg.eigvalsh(transformed_density),
+                [0.0, 0.0, 1.0],
+                atol=1e-10,
+            ))
 
     def test_jordan_wigner_free_hamiltonian_is_normal_ordered_and_verified(self):
         n = 2
