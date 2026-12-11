@@ -5,6 +5,8 @@ import cirq
 import numpy as np
 from openfermion import QubitOperator
 
+from qcol.mappings import get_mapping_plugin
+from qcol.models.general_spin_orbital.policies import _visualization_observables
 from qcol.visualization import (
     _cirq_statevector_index,
     _openfermion_matrix_index,
@@ -144,6 +146,25 @@ def test_model_declared_hermitian_observable_is_exposed_as_basis_coordinate():
 
 
 class TestWavefunctionBasisRepresentations(unittest.TestCase):
+    def test_general_fermion_mode_metadata_builds_momentum_position_and_spin_operators(self):
+        modes = (
+            SimpleNamespace(index=0, projection="+1/2", metadata={"momentum": -1.0, "position": 0.0}),
+            SimpleNamespace(index=1, projection="-1/2", metadata={"momentum": 1.0, "position": 1.0}),
+        )
+        spin_instance = SimpleNamespace(mode_labels=modes, n_modes=2)
+        operators = _visualization_observables(
+            spin_instance,
+            get_mapping_plugin("jordan_wigner.v1"),
+        )
+        self.assertEqual(set(operators), {"momentum", "position", "spin_projection"})
+        matrices = _declared_observable_matrices(
+            SimpleNamespace(visualization_observables=operators),
+            2,
+        )
+        self.assertEqual(set(matrices), set(operators))
+        self.assertAlmostEqual(matrices["spin_projection"]["matrix"][1, 1].real, -0.5)
+        self.assertAlmostEqual(matrices["spin_projection"]["matrix"][2, 2].real, 0.5)
+
     def test_position_momentum_energy_and_spin_bases_preserve_state_norm(self):
         statevector = np.zeros(4, dtype=np.complex128)
         statevector[1] = 1.0
