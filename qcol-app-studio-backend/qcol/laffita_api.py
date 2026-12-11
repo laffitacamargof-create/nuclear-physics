@@ -292,9 +292,17 @@ def change_basis(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
             observable_matrices=transformed_observables,
             units=payload.get("units"),
         )
+        serialized_space = space.to_dict()
         return {
             "schema_version": "laffita-basis-transform/1.0",
+            "engine": "Espacio de Laffita",
+            "stateKind": "operator_transformed",
+            "vertex_semantics": "complete_fermionic_fock_configurations",
             "basis_convention": "c_new=U†c_old; O_new=U†OU",
+            "nodes": serialized_space["nodes"],
+            "couplings": serialized_space["couplings"],
+            "geometryCycles": serialized_space["polygons"],
+            "space": serialized_space,
             "statevector": [
                 {"real": float(value.real), "imag": float(value.imag)}
                 for value in transformed_state
