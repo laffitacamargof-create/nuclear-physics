@@ -28,4 +28,6 @@ jobs:
         with:
           lake-package-directory: formalization/lean
           build: true
+          axiom-audit: true
+          axiom-audit-root: Laffita
           use-mathlib-cache: true
