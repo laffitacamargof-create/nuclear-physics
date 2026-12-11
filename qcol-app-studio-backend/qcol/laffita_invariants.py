@@ -120,21 +120,38 @@ def compare_laffita_snapshots(
         topology_snapshots.append({"topology_invariants": top})
     topology = collect_from_sources(topology_snapshots, "topology_invariants", topology_keys, atol, rtol)
 
-    area_values, perimeter_values = [], []
+    area_values, planar_area_values, nonplanar_area_values = [], [], []
+    perimeter_values, planarity_residual_values = [], []
     for snapshot in snapshots:
         geometry = snapshot.get("geometric_invariants", {})
         polygons = geometry.get("polygons", []) if isinstance(geometry, Mapping) else []
         if not isinstance(polygons, list):
             continue
-        areas = [_number(item.get("area")) for item in polygons if isinstance(item, Mapping)]
-        perimeters = [_number(item.get("perimeter")) for item in polygons if isinstance(item, Mapping)]
-        if any(value is None for value in areas + perimeters):
+        records = [item for item in polygons if isinstance(item, Mapping)]
+        areas = [_number(item.get("area")) for item in records]
+        perimeters = [_number(item.get("perimeter")) for item in records]
+        residuals = [_number(item.get("planarity_residual", 0.0)) for item in records]
+        if any(value is None for value in areas + perimeters + residuals):
             continue
+        planar = [
+            _number(item.get("area")) for item in records
+            if item.get("area_kind", "planar_polygon_area") == "planar_polygon_area"
+        ]
+        nonplanar = [
+            _number(item.get("area")) for item in records
+            if item.get("area_kind") == "oriented_vector_area_norm_for_nonplanar_cycle"
+        ]
         area_values.append(sum(areas))
+        planar_area_values.append(sum(value for value in planar if value is not None))
+        nonplanar_area_values.append(sum(value for value in nonplanar if value is not None))
         perimeter_values.append(sum(perimeters))
+        planarity_residual_values.append(max(residuals, default=0.0))
     geometric = {}
     for key, values in (
-        ("total_polygon_area", area_values),
+        ("total_polygon_vector_area_norm", area_values),
+        ("total_planar_polygon_area", planar_area_values),
+        ("total_nonplanar_vector_area_norm", nonplanar_area_values),
+        ("maximum_polygon_planarity_residual", planarity_residual_values),
         ("total_polygon_perimeter", perimeter_values),
     ):
         complete = len(values) == len(snapshots)
