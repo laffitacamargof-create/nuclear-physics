@@ -19,9 +19,9 @@ from qcol.visualization import (
 
 
 def test_cirq_and_openfermion_basis_indices_share_mode_zero_msb_order():
-    occupation = (1, 0, 1, 0)
-    assert _cirq_statevector_index(occupation) == 10
-    assert _openfermion_matrix_index(occupation) == 10
+    occupied_modes = (0, 2)
+    assert _cirq_statevector_index(occupied_modes, 4) == 10
+    assert _openfermion_matrix_index(occupied_modes, 4) == 10
 
 
 def test_visualization_projection_uses_vqe_circuit_and_mapped_hamiltonian():
@@ -191,8 +191,8 @@ class TestWavefunctionBasisRepresentations(unittest.TestCase):
         matrix = matrices["z0"]["matrix"]
         self.assertAlmostEqual(matrix[2, 2].real, -1.0)
         self.assertAlmostEqual(matrix[1, 1].real, 1.0)
-        self.assertEqual(_openfermion_matrix_index((1, 0)), 2)
-        self.assertEqual(_cirq_statevector_index((1, 0)), 2)
+        self.assertEqual(_openfermion_matrix_index((0,), 2), 2)
+        self.assertEqual(_cirq_statevector_index((0,), 2), 2)
 
     def test_general_fermion_mode_metadata_builds_momentum_position_and_spin_operators(self):
         modes = (
