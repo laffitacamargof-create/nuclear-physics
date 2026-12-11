@@ -109,6 +109,8 @@ class LaffitaHyperedge:
     def __post_init__(self) -> None:
         if not self.id or not self.vertices or len(set(self.vertices)) != len(self.vertices):
             raise ValueError("A hyperedge needs an id and distinct incident vertices.")
+        if len(set(self.inputs)) != len(self.inputs) or len(set(self.outputs)) != len(self.outputs):
+            raise ValueError("Hyperedge input and output ports cannot contain duplicates.")
         if not set(self.inputs).issubset(self.vertices):
             raise ValueError("Hyperedge inputs must belong to its incident vertices.")
         if not set(self.outputs).issubset(self.vertices):
@@ -180,6 +182,9 @@ class LaffitaSpace:
             members = structure.nodes if isinstance(structure, LaffitaChain) else structure.vertices
             if any(node_id not in known for node_id in members):
                 raise ValueError(f"Structure {structure.id!r} references an unknown node.")
+        hyperedge_ids = [edge.id for edge in self.hyperedges]
+        if len(hyperedge_ids) != len(set(hyperedge_ids)):
+            raise ValueError("Hyperedge ids must be unique.")
         for hyperedge in self.hyperedges:
             if any(node_id not in known for node_id in hyperedge.vertices):
                 raise ValueError(f"Hyperedge {hyperedge.id!r} references an unknown node.")
