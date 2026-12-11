@@ -2,7 +2,7 @@ import unittest
 
 from fastapi import HTTPException
 
-from qcol.laffita_api import change_basis, compare_invariants, evolve, reconfigure
+from qcol.laffita_api import change_basis, compare_invariants, evolve, reconfigure, topology
 
 
 class LaffitaApiTests(unittest.TestCase):
@@ -101,6 +101,22 @@ class LaffitaApiTests(unittest.TestCase):
         self.assertEqual(result["schema_version"], "laffita-basis-transform/1.0")
         self.assertAlmostEqual(result["physical_invariants"]["state_norm"], 1.0)
         self.assertEqual(len(result["space"]["nodes"]), 2)
+
+    def test_topology_endpoint_reports_binary_and_hypergraph_counts(self):
+        result = topology({
+            "space": {
+                "nodes": [
+                    {"id": "a", "o1": 0, "o2": 0, "amplitude": 1},
+                    {"id": "b", "o1": 1, "o2": 0, "amplitude": 0},
+                ],
+                "hyperedges": [{
+                    "id": "h", "vertices": ["a", "b"],
+                    "inputs": ["a"], "outputs": ["b"],
+                }],
+            }
+        })
+        self.assertEqual(result["invariants"]["hyperedge_count"], 1)
+        self.assertEqual(result["invariants"]["directed_hyperedge_count"], 1)
 
     def test_invalid_input_returns_422(self):
         with self.assertRaises(HTTPException) as raised:
