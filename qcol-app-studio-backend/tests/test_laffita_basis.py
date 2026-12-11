@@ -31,7 +31,7 @@ class LaffitaBasisTransformationTests(unittest.TestCase):
         psi = np.asarray([0, 1, 0, 0], dtype=complex)
         transformed = transform_fock_state_basis(psi, U, 2)
         self.assertAlmostEqual(np.linalg.norm(transformed), 1.0)
-        self.assertTrue(np.allclose(transformed, psi))
+        self.assertTrue(np.allclose(transformed, [0, 0, 1, 0]))
 
     def test_sector_exterior_power_dimension(self):
         U = np.eye(4, dtype=complex)
