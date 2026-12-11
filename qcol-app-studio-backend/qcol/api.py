@@ -999,6 +999,33 @@ def get_run_visualization(run_id: str) -> Dict[str, Any]:
     return build_visualization_payload(record)
 
 
+@app.post("/runs/{run_id}/visualization/operator")
+def apply_run_visualization_operator(
+    run_id: str,
+    payload: Dict[str, Any] = Body(...),
+) -> Dict[str, Any]:
+    """Apply CAR-correct fermionic ladder operators and rebuild the mode geometry."""
+    record = _record(run_id)
+    if record.status != "completed":
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "code": "operator_visualization_requires_completed_run",
+                "message": "Operator transformations require a completed source run.",
+                "status": record.status,
+            },
+        )
+    operations = payload.get("operations", [])
+    try:
+        from .visualization import build_operator_visualization_payload
+        return build_operator_visualization_payload(record, operations)
+    except (TypeError, ValueError) as exc:
+        raise HTTPException(
+            status_code=422,
+            detail={"code": "invalid_fermionic_operator_sequence", "message": str(exc)},
+        ) from exc
+
+
 def _terminal_snapshot_for_advisor(run_id: str) -> Dict[str, Any]:
     snapshot = _record(run_id).snapshot()
     if snapshot.get("status") not in {"completed", "cancelled", "failed"}:
