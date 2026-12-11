@@ -107,7 +107,7 @@ class FermionicOccupationLatticeTests(unittest.TestCase):
         self.assertAlmostEqual(phases_a[0], 0.0)
         self.assertAlmostEqual(phases_a[1], np.pi / 2)
 
-    def test_vacuum_is_the_single_zero_amplitude_occupation_vertex(self):
+    def test_vacuum_is_the_zero_particle_vertex_in_the_full_fock_lattice(self):
         state = np.zeros(4, dtype=complex)
         state[0] = 1.0
         lattice = build_fermionic_occupation_lattice(state, np.zeros((4, 4)), 2)
