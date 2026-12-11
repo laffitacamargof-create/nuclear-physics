@@ -1,0 +1,63 @@
+from types import SimpleNamespace
+
+import cirq
+import numpy as np
+from openfermion import QubitOperator
+
+from qcol.visualization import (
+    _cirq_statevector_index,
+    _openfermion_matrix_index,
+    build_visualization_payload,
+)
+
+
+def test_cirq_and_openfermion_basis_indices_are_converted_explicitly():
+    occupation = (1, 0, 1, 0)
+    assert _cirq_statevector_index(occupation) == 10
+    assert _openfermion_matrix_index(occupation) == 5
+
+
+def test_visualization_projection_uses_vqe_circuit_and_mapped_hamiltonian():
+    q0, q1 = cirq.LineQubit.range(2)
+    artifact = SimpleNamespace(
+        artifact_id="artifact-test",
+        model_id="fermion.general_spin_orbital",
+        mapping="jordan_wigner.v1",
+        n_qubits=2,
+        parameter_symbols=(),
+        ansatz_template=cirq.Circuit(cirq.X(q0)),
+        hamiltonian_payload=QubitOperator("Z0", 1.0),
+        units={"energy": "MeV"},
+        provenance={
+            "quantum_realization": {
+                "initial_state": {"occupied_indices": [0]},
+            },
+        },
+    )
+    result = SimpleNamespace(
+        task_id="ground_state_energy",
+        final_parameters=(),
+        reconstructed_energy=-1.0,
+    )
+    record = SimpleNamespace(
+        run_id="run-visual-test",
+        status="completed",
+        artifact=artifact,
+        result=result,
+    )
+
+    payload = build_visualization_payload(record)
+
+    assert payload["available"] is True
+    assert payload["run_id"] == "run-visual-test"
+    assert payload["n_qubits"] == 2
+    assert payload["sector"]["particle_number"] == 1
+    assert np.isclose(payload["state_norm"], 1.0)
+    assert np.isclose(payload["sector_probability"], 1.0)
+    assert np.isclose(payload["statevector_energy"], -1.0)
+    occupied = next(node for node in payload["nodes"] if node["bitstring"] == "10")
+    empty = next(node for node in payload["nodes"] if node["bitstring"] == "01")
+    assert np.isclose(occupied["amplitude"]["real"], 1.0)
+    assert np.isclose(occupied["amplitude"]["imag"], 0.0)
+    assert np.isclose(occupied["energy"], -1.0)
+    assert np.isclose(empty["energy"], 1.0)
