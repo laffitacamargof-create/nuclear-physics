@@ -32,6 +32,38 @@ def _complex_array(value: Any, *, name: str, matrix: bool = False) -> np.ndarray
         raise ValueError(f"Invalid {name}: {exc}") from exc
 
 
+def _hyperedges_from_payload(items: Any, known_ids: set[str]):
+    from .laffita_space import LaffitaHyperedge
+
+    hyperedges = []
+    for index, item in enumerate(items or []):
+        weight = _complex_value(item.get("weight", 1))
+        edge = LaffitaHyperedge(
+            id=str(item.get("id", f"hyperedge_{index+1}")),
+            vertices=tuple(map(str, item["vertices"])),
+            inputs=tuple(map(str, item.get("inputs", []))),
+            outputs=tuple(map(str, item.get("outputs", []))),
+            weight_real=weight.real,
+            weight_imag=weight.imag,
+            label=str(item.get("label", "hyperconnection")),
+            metadata=dict(item.get("metadata", {})),
+        )
+        if not set(edge.vertices).issubset(known_ids):
+            raise ValueError(f"Hyperedge {edge.id!r} references an unknown basis-state node.")
+        hyperedges.append({
+            "id": edge.id,
+            "vertices": list(edge.vertices),
+            "inputs": list(edge.inputs),
+            "outputs": list(edge.outputs),
+            "port_semantics": edge.port_semantics,
+            "overlapping_ports": list(edge.overlapping_ports),
+            "weight": {"real": edge.weight.real, "imag": edge.weight.imag},
+            "label": edge.label,
+            "metadata": dict(edge.metadata),
+        })
+    return hyperedges
+
+
 @router.post("/evolve")
 def evolve(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
     """Generate a time series of basis-resolved Laffita-space configurations.
@@ -107,6 +139,12 @@ def evolve(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
             method = "exact_exponential_for_static_H"
 
         first = frames[0]
+        hyperedges = _hyperedges_from_payload(
+            payload.get("hyperedges", []),
+            {str(node["id"]) for node in first["nodes"]},
+        )
+        for frame in frames:
+            frame["hyperedges"] = hyperedges
         return {
             "schema_version": "laffita-evolution/1.0",
             "engine": "Espacio de Laffita",
@@ -119,6 +157,7 @@ def evolve(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
             "couplings": first["couplings"],
             "chains": first["chains"],
             "polygons": first["polygons"],
+            "hyperedges": hyperedges,
             "frames": frames,
         }
     except KeyError as exc:
