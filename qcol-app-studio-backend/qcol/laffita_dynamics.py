@@ -237,6 +237,7 @@ def build_laffita_mode_snapshot(
     mode_momenta: Sequence[float] | None = None,
     mode_labels: Sequence[Any] | None = None,
     units: Mapping[str, str] | None = None,
+    structural_edges: Sequence[Mapping[str, Any]] | None = None,
     name: str = "Espacio de Laffita · modos",
     basis_id: str = "independent_fermionic_modes",
 ) -> tuple[LaffitaSpace, dict[str, Any]]:
@@ -251,6 +252,7 @@ def build_laffita_mode_snapshot(
         mode_momenta=None if mode_momenta is None else tuple(mode_momenta),
         mode_labels=mode_labels,
         units=units,
+        structural_edges=structural_edges,
     )
     representations = geometry.get("representations", [])
     representation = next(
@@ -304,8 +306,10 @@ def build_laffita_mode_snapshot(
             weight_real=float(edge["value"]["real"]),
             weight_imag=float(edge["value"]["imag"]),
             label=str(edge.get("label", "mode Hamiltonian coupling")),
-            directed=False,
-            metadata={"physical_origin": "one-body Hamiltonian"},
+            directed=bool(edge.get("directed", False)),
+            structural=bool(edge.get("structural", True)),
+            active=bool(edge.get("active", True)),
+            metadata={"physical_origin": "one-body Hamiltonian", **dict(edge.get("metadata", {}))},
         )
         for edge in representation.get("couplings", [])
     )
@@ -343,6 +347,7 @@ def evolve_laffita_mode_state(
     mode_momenta: Sequence[float] | None = None,
     mode_labels: Sequence[Any] | None = None,
     units: Mapping[str, str] | None = None,
+    structural_edges: Sequence[Mapping[str, Any]] | None = None,
     basis_id: str = "independent_fermionic_modes",
 ) -> list[dict[str, Any]]:
     """Static-H evolution projected onto the independent fermionic mode graph."""
@@ -375,6 +380,7 @@ def evolve_laffita_mode_state(
             mode_momenta=mode_momenta,
             mode_labels=mode_labels,
             units=units,
+            structural_edges=structural_edges,
             name=f"Espacio de Laffita · modos · t={time:g}",
             basis_id=basis_id,
         )
@@ -426,6 +432,7 @@ def evolve_laffita_time_dependent_mode_state(
     mode_momenta: Sequence[float] | None = None,
     mode_labels: Sequence[Any] | None = None,
     units: Mapping[str, str] | None = None,
+    structural_edges: Sequence[Mapping[str, Any]] | None = None,
     basis_id: str = "independent_fermionic_modes",
 ) -> list[dict[str, Any]]:
     """Midpoint-exponential evolution projected onto independent fermionic modes."""
@@ -468,6 +475,7 @@ def evolve_laffita_time_dependent_mode_state(
             mode_momenta=mode_momenta,
             mode_labels=mode_labels,
             units=units,
+            structural_edges=structural_edges,
             name=f"Espacio de Laffita · modos · t={time:g}",
         )
         payload = space.to_dict()
