@@ -808,17 +808,26 @@ def build_operator_visualization_payload(record: Any, operations: list[Mapping[s
         else "occupation"
     )
     base["fock_occupation_lattice"] = occupation_lattice
-    base["nodes"] = occupation_lattice["nodes"]
     base["fock_configuration_nodes"] = occupation_lattice["nodes"]
-    base["couplings"] = occupation_lattice["couplings"]
-    base["coordinate_spaces"] = occupation_lattice["coordinate_spaces"]
+    default_mode_representation = next(
+        (item for item in geometry.get("representations", [])
+         if item.get("id") == geometry.get("default_representation")),
+        geometry.get("representations", [{}])[0],
+    )
+    base["nodes"] = default_mode_representation.get("nodes", [])
+    base["couplings"] = default_mode_representation.get("couplings", [])
+    base["polygons"] = default_mode_representation.get("cycles", [])
+    base["geometryCycles"] = base["polygons"]
+    base["graph_type"] = "mode"
+    base["vertex_semantics"] = "independent_fermionic_field_modes"
+    base["coordinate_spaces"] = geometry.get("coordinate_spaces", {})
     base["sector"] = {
         "particle_number": active_sectors[0] if len(active_sectors) == 1 else None,
         "active_particle_sectors": active_sectors,
         "basis_dimension": len(occupation_lattice["nodes"]),
     }
     base["state_representations"] = occupation_lattice["representations"]
-    base["default_state_space"] = occupation_lattice["default_representation"]
+    base["default_state_space"] = "mode:" + str(geometry.get("default_representation", "mode"))
     base["state_observable_spaces"] = transformed_spaces
     base["operator_sequence"] = applied_sequence
     base["statevector"] = [_complex_json(value) for value in statevector]
