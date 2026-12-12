@@ -120,7 +120,7 @@
     ctx.clearRect(0,0,w,h);
     const g=ctx.createRadialGradient(w*.5,h*.48,10,w*.5,h*.5,Math.max(w,h)*.7);g.addColorStop(0,"#172b40");g.addColorStop(1,"#09111b");ctx.fillStyle=g;ctx.fillRect(0,0,w,h);
     const data=state.data;if(!data||!data.nodes?.length){drawAxes(w,h);return;}
-    const nodes=data.nodes.map((n,i)=>({...n,_basisIndex:i,_x:axisValue(n,i,state.axisX),_y:axisValue(n,i,state.axisY),_amp:state.data?.current_state_space==="partial:configuration"&&Array.isArray(n.projected_position3d)?Number(n.projected_position3d[2]):amplitude(n)}));
+    const nodes=data.nodes.map((n,i)=>({...n,_basisIndex:i,_x:axisValue(n,i,state.axisX),_y:axisValue(n,i,state.axisY),_amp:geometricHeight(n)}));
     const maxAbs=(arr,key)=>Math.max(1e-9,...arr.map(n=>Math.abs(Number(n[key])||0)));
     const range={x:maxAbs(nodes,"_x"),y:maxAbs(nodes,"_y"),z:Math.max(1,...nodes.map(n=>Math.abs(n._amp)))};
     const points=new Map(nodes.map(n=>[n.id,{...project(n,w,h,range),node:n}]));
@@ -237,6 +237,10 @@
   }
   function complexPhase(value,fallback){const z=complexParts(value);return (z.real!==0||z.imag!==0)?Math.atan2(z.imag,z.real):(Number(fallback)||0);}
   function amplitude(n){return complexMagnitude(n.amplitude);}
+  function geometricHeight(n){
+    return state.data?.current_state_space==="partial:configuration"&&Array.isArray(n.projected_position3d)
+      ?Number(n.projected_position3d[2]):amplitude(n);
+  }
   function zValueLabel(){
     return state.data?.vertex_semantics==="independent_fermionic_field_modes"||state.data?.graph_type==="mode"
       ?"√Nᵢ (|cᵢ| en el sector de una partícula)"
@@ -282,7 +286,7 @@
       const vector=a&&b?[
         axisValue(b,j,state.axisX)-axisValue(a,i,state.axisX),
         axisValue(b,j,state.axisY)-axisValue(a,i,state.axisY),
-        amplitude(b)-amplitude(a)
+        geometricHeight(b)-geometricHeight(a)
       ]:[0,0,0];
       const weight=complexParts(c.value??c.weight),phase=Math.atan2(weight.imag,weight.real);
       const complexLabel=fmt(weight.real)+(weight.imag>=0?" + ":" − ")+fmt(Math.abs(weight.imag))+"i";
@@ -307,7 +311,7 @@
       const coords=points.map(n=>[
         axisValue(n,allNodes.indexOf(n),state.axisX)/rangeX,
         axisValue(n,allNodes.indexOf(n),state.axisY)/rangeY,
-        (state.data.current_state_space==="partial:configuration"&&n.partial_position?Number(n.partial_position.z):amplitude(n))/rangeZ
+        geometricHeight(n)/rangeZ
       ]);
       let perimeter=0,area=[0,0,0];
       for(let k=0;k<coords.length;k++){
