@@ -100,7 +100,7 @@
       ...base,
       nodes:structuredClone(rep.nodes),
       couplings:structuredClone(rep.couplings||[]),
-      basisLabel:(isMode?"Espacio de Laffita · modos · ":"Espacio de Laffita · configuraciones · ")+rep.label,
+      basisLabel:(id==="partial:configuration"?"Espacio de Laffita · coincidencia parcial · ":isMode?"Espacio de Laffita · modos · ":"Espacio de Laffita · configuraciones · ")+rep.label,
       current_state_space:id,
       x_observable:base.x_observable||base.state_observable_spaces?.[0]?.id||state.axisX,
       y_observable:base.y_observable||state.axisY,
@@ -111,7 +111,7 @@
     configureAxes(state.data,true);
     $("axisZLegend").textContent="Z · amplitud en "+rep.label;
     $("basisCaption").textContent=state.data.basisLabel;
-    $("visualTitle").textContent=isMode?"Espacio de Laffita · grafo de modos":"Espacio de Laffita · grafo de configuraciones";
+    $("visualTitle").textContent=id==="partial:configuration"?"Espacio de Laffita · configuraciones parciales":isMode?"Espacio de Laffita · grafo de modos":"Espacio de Laffita · grafo de configuraciones";
     renderDetails();draw();
   }
   function draw(){
