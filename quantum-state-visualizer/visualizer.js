@@ -162,6 +162,32 @@
       ctx.strokeStyle=selected?"#59a9ff":"#fff2";ctx.lineWidth=selected?2:1;ctx.stroke();
       if(nodes.length<=32||p.node.probability>1e-10||selected){ctx.fillStyle="#e8eef6";ctx.font="11px system-ui";ctx.fillText(p.node.label||p.node.id,p.x+10,p.y-10);}
     });
+    const modePoints=new Map(nodes.map(n=>[Number(n.metadata?.mode_index),points.get(n.id)]).filter(([index,point])=>Number.isFinite(index)&&point));
+    const drawCollectiveMarker=(position,label,members,color,dash)=>{
+      if(!position||!Number.isFinite(Number(position.x))||!Number.isFinite(Number(position.y))||!Number.isFinite(Number(position.z)))return;
+      const pseudo={_x:Number(position.x),_y:Number(position.y),_amp:Number(position.z)};
+      const center=project(pseudo,w,h,range);
+      (members||[]).forEach(index=>{
+        const member=modePoints.get(Number(index));if(!member)return;
+        ctx.beginPath();ctx.setLineDash(dash||[4,4]);ctx.moveTo(member.x,member.y);ctx.lineTo(center.x,center.y);
+        ctx.strokeStyle=color;ctx.lineWidth=1.3;ctx.stroke();ctx.setLineDash([]);
+      });
+      ctx.beginPath();ctx.arc(center.x,center.y,12,0,Math.PI*2);
+      ctx.setLineDash(dash||[4,3]);ctx.strokeStyle=color;ctx.lineWidth=2;ctx.stroke();ctx.setLineDash([]);
+      ctx.fillStyle=color;ctx.font="10px system-ui";ctx.fillText(label,center.x+14,center.y+4);
+    };
+    (data.partial_configuration_groups||[]).forEach(group=>{
+      if(group.coincident_position)drawCollectiveMarker(
+        group.coincident_position,"π · "+group.id,group.mode_indices,"rgba(241,189,98,.95)",[3,4]
+      );
+    });
+    (data.collective_overlaps||[]).forEach(group=>{
+      drawCollectiveMarker(
+        group.collective_position,"Σ · "+group.label,group.mode_indices,
+        group.entangled_across_declared_cut?"rgba(183,142,255,.98)":"rgba(150,165,180,.85)",
+        group.entangled_across_declared_cut?[6,3]:[2,5]
+      );
+    });
     const zBasis=$("stateSpaceSelect").selectedOptions[0]?.textContent||state.data.current_state_space||state.data.default_state_space||"posición";
     const xLabel=$("axisXSelect").selectedOptions[0]?.textContent||state.axisX;
     const yLabel=$("axisYSelect").selectedOptions[0]?.textContent||state.axisY;
@@ -203,6 +229,9 @@
     const node=(d.nodes||[]).find(n=>n.id===state.selected);
     const nodeRows=node?[
       ["Configuración de Fock",node.label||node.id],["Modos ocupados",(node.occupation||[]).join(", ")||"Vacío"],["Número de fermiones",fmt(node.particle_number)],["Amplitud compleja Aₙ",formatComplex(node.amplitude)],["Módulo |Aₙ|",fmt(complexMagnitude(node.amplitude))],["Probabilidad de la base |Aₙ|²",fmt(node.probability)],["Fase arg(Aₙ)",fmt(node.amplitude?.phase??node.relative_phase)],["Coordenada de representación Z",fmt(amplitude(node))],["Momento",fmt(node.momentum)],["Energía diagonal",fmt(node.energy)],
+      ...(node.metadata?.mode_index!==undefined?[["Modo fermiónico",node.metadata.mode_index],["Ocupación esperada",fmt(node.metadata.occupation_probability)],["Fase relativa de coherencia",fmt(node.metadata.relative_phase)]]:[]),
+      ...((node.partial_configuration_groups||[]).length?[["Coincidencia por configuración parcial",(node.partial_configuration_groups||[]).join(", ")]]:[]),
+      ...((node.collective_groups||[]).length?[["Solapamientos colectivos",(node.collective_groups||[]).join(", ")]]:[]),
       ...Object.entries(node.observables||{}).map(([key,value])=>["Observable · "+key,fmt(value)])
     ]:[];
     $("nodeDetails").innerHTML=node?nodeRows.map(([k,v])=>'<div class="detail-line"><span>'+escapeHtml(k)+'</span><strong>'+escapeHtml(v)+'</strong></div>').join(""):'<span class="muted">Selecciona un vértice.</span>';
@@ -249,6 +278,15 @@
       const backendArea=Number.isFinite(Number(cycle.area))?'<span>Área del motor: '+fmt(cycle.area)+' · '+escapeHtml(cycle.area_kind||"tipo no declarado")+'</span>':"";
       return '<div class="geometry-cycle"><strong>Ciclo '+(i+1)+' · '+escapeHtml((cycle.vertices||[]).join(" → "))+'</strong><span>Perímetro visual (X,Y,Z actuales): '+fmt(perimeter)+'</span><span>Área vectorial visual: '+fmt(areaNorm)+'</span>'+backendArea+'<span>Planaridad: '+planarity+' · residuo '+fmt(cycle.planarity_residual)+'</span></div>';
     }).join(""):'<span class="muted">No hay ciclos cerrados en el grafo de acoplamientos. No se calcula área ni perímetro de un polígono inexistente.</span>';
+    if((d.partial_configuration_groups||[]).length||(d.collective_overlaps||[]).length){
+      const partialMarkup=(d.partial_configuration_groups||[]).map(group=>
+        '<div class="geometry-cycle"><strong>Coincidencia parcial · '+escapeHtml(group.id)+'</strong><span>Modos completos distintos: '+escapeHtml((group.mode_indices||[]).join(", "))+'</span><span>Posición compartida representacional: '+escapeHtml(JSON.stringify(group.coincident_position))+'</span><span>Regla: '+escapeHtml(group.coincidence_rule||"no declarada")+'</span></div>'
+      ).join("");
+      const collectiveMarkup=(d.collective_overlaps||[]).map(group=>
+        '<div class="geometry-cycle"><strong>Solapamiento colectivo · '+escapeHtml(group.label||group.id)+'</strong><span>Modos: '+escapeHtml((group.mode_indices||[]).join(", "))+'</span><span>Entrelazamiento según el corte declarado: '+(group.entangled_across_declared_cut?"sí":"no")+'</span><span>Intensidad normalizada: '+fmt(group.collective_intensity)+'</span><span>Posición colectiva: '+escapeHtml(JSON.stringify(group.collective_position))+'</span><span>Conjuntos solapados: '+escapeHtml((group.overlapping_collective_sets||[]).join(", ")||"ninguno")+'</span></div>'
+      ).join("");
+      $("geometryDetails").innerHTML+=partialMarkup+collectiveMarkup;
+    }
     const transition=d.reconfiguration_from_previous;
     if(transition){
       const changed=(transition.node_maps||[]).filter(item=>item.delta_O1!==0||item.delta_O2!==0||item.delta_A?.real!==0||item.delta_A?.imag!==0).length;
