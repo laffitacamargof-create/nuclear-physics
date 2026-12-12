@@ -477,6 +477,19 @@ def change_basis(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
             basis_id=basis_id,
         )
         serialized_space = space.to_dict()
+        mode_space, mode_diagnostics = build_laffita_mode_snapshot(
+            transformed_state,
+            transformed_hamiltonian,
+            n_modes,
+            x_observable=x_name,
+            y_observable=y_name,
+            observable_matrices=transformed_observables,
+            mode_labels=payload.get("new_mode_labels", payload.get("mode_labels")),
+            units=payload.get("units"),
+            basis_id=basis_id,
+            name="Espacio de Laffita · modos · " + basis_kind,
+        )
+        serialized_mode_space = mode_space.to_dict()
         return {
             "schema_version": "laffita-basis-transform/1.0",
             "engine": "Espacio de Laffita",
@@ -514,6 +527,19 @@ def change_basis(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
                 for key, spec in transformed_observables.items()
             },
             "space": space.to_dict(),
+            "fermionic_mode_geometry": {
+                "default_representation": "mode",
+                "mode_count": n_modes,
+                "physical_invariants": mode_diagnostics["physical_invariants"],
+                "representations": [{
+                    "id": "mode",
+                    "label": "Modos independientes · " + basis_kind,
+                    "nodes": serialized_mode_space["nodes"],
+                    "couplings": serialized_mode_space["couplings"],
+                    "cycles": serialized_mode_space["polygons"],
+                }],
+            },
+            "mode_graph": serialized_mode_space,
             "physical_invariants": diagnostics["physical_invariants"],
             "geometric_invariants": diagnostics["geometric_invariants"],
             "basis_covariance": {
