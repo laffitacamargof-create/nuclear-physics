@@ -229,12 +229,12 @@ def _adjacency(nodes: Sequence[Mapping[str, Any]], edges: Sequence[Mapping[str, 
     return matrix
 
 
-def _hyperedge_signature(edges, mapping, target_ids):
+def _hyperedge_signature(edges, mapping):
     signatures = []
     for edge in edges:
-        vertices = tuple(sorted(target_ids[mapping[item]] for item in edge["vertices"]))
-        inputs = tuple(sorted(target_ids[mapping[item]] for item in edge.get("inputs", [])))
-        outputs = tuple(sorted(target_ids[mapping[item]] for item in edge.get("outputs", [])))
+        vertices = tuple(sorted(mapping[item] for item in edge["vertices"]))
+        inputs = tuple(sorted(mapping[item] for item in edge.get("inputs", [])))
+        outputs = tuple(sorted(mapping[item] for item in edge.get("outputs", [])))
         signatures.append((vertices, inputs, outputs, edge.get("port_semantics", "bidirectional")))
     return sorted(signatures)
 
@@ -308,8 +308,8 @@ def compare_laffita_equivalence(
                 return False
             if depth == n:
                 id_map = {source_ids[i]: target_ids[j] for i, j in mapping_indices.items()}
-                if _hyperedge_signature(source_hyper, id_map, target_ids) != _hyperedge_signature(
-                    target_hyper, {value: value for value in target_ids}, target_ids
+                if _hyperedge_signature(source_hyper, id_map) != _hyperedge_signature(
+                    target_hyper, {value: value for value in target_ids}
                 ):
                     return False
                 solution = dict(mapping_indices)
