@@ -149,6 +149,40 @@ visualizador las respuestas que contienen nodos. Las operaciones permitidas
 son evolución, aplicación de operadores fermiónicos, cambio de base,
 reconfiguración, topología, geometría cuántica y comparación de invariantes.
 
+## Capa de muchos cuerpos y solapamientos colectivos
+
+El endpoint `POST /laffita/many-body` integra ahora la parte del formalismo que
+no estaba cubierta por el primer núcleo geométrico:
+
+- Calcula la jerarquía de correlaciones fermiónicas
+  `Γ^(p)_{I;J}=⟨a†_{i1}...a†_{ip} a_{jp}...a_{j1}⟩`, respetando el orden CAR.
+- Construye matrices de densidad reducidas para particiones de modos mediante
+  reordenamiento fermiónico con su signo de permutación.
+- Calcula pureza, entropía lineal, entropía de von Neumann y espectro reducido.
+- Agrupa modos completos mediante una proyección parcial explícita
+  `π: M → C`, por las claves declaradas en `partial_keys`; no identifica
+  modos distintos aunque compartan configuración parcial.
+- Admite conjuntos colectivos superpuestos. Para un subconjunto propio calcula
+  el entrelazamiento del corte `S | Sᶜ`; para el conjunto completo calcula el
+  mínimo de entropía lineal normalizada sobre biparticiones, como candidato de
+  entrelazamiento genuinamente multipartito.
+- Conserva la posición individual de cada modo y añade posiciones colectivas
+  representacionales. La coordenada colectiva Z se construye como
+  `ell_E * sqrt(eta_normalizada)`; la regla y escala quedan explícitas en la
+  respuesta y no se presentan como magnitudes espaciales físicas.
+
+La respuesta distingue explícitamente geometría, correlación, entrelazamiento,
+identidad del modo y pertenencia a hiperaristas. Una hiperarista nunca se
+interpreta automáticamente como certificado de entrelazamiento. El puente de
+Quantum App expone la operación `many-body` y el visualizador dibuja por
+separado coincidencias parciales y solapamientos colectivos.
+
+Límite computacional: el endpoint de vector de estado admite hasta 12 modos.
+Para más de 8 modos, si no se especifica `correlation_max_order`, la jerarquía
+se limita por defecto al segundo orden para evitar una expansión combinatoria
+incontrolada. Esto es un límite del cálculo denso actual, no una restricción
+matemática del formalismo.
+
 ## Primera capa formal en Lean
 
 El proyecto `formalization/lean` contiene una primera formalización verificable:
