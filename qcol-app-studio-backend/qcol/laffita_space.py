@@ -302,7 +302,10 @@ class LaffitaSpace:
                 "position3d": list(n.position3d), "amplitude": {
                     "real": n.amplitude.real, "imag": n.amplitude.imag,
                     "modulus": abs(n.amplitude), "phase": n.phase,
-                }, "probability": n.probability, "metadata": dict(n.metadata),
+                }, "probability": n.probability,
+                **({"occupation_probability": float(n.metadata["occupation_probability"])}
+                   if "occupation_probability" in n.metadata else {}),
+                "metadata": dict(n.metadata),
             } for n in self.nodes],
             "couplings": [{
                 "source": e.source, "target": e.target,
