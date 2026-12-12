@@ -10,6 +10,14 @@ from .laffita_space import LaffitaCoupling, LaffitaNode, LaffitaSpace
 from .laffita_topology import enumerate_simple_cycles, topology_invariants
 
 
+def _serialize_statevector(state: Sequence[complex]) -> list[dict[str, float]]:
+    values = np.asarray(state, dtype=np.complex128).reshape(-1)
+    return [
+        {"real": float(value.real), "imag": float(value.imag)}
+        for value in values
+    ]
+
+
 def _observable_value(node: Mapping[str, Any], key: str) -> float:
     observables = node.get("observables", {})
     for candidate in (key, f"observable:{key}"):
@@ -180,6 +188,7 @@ def evolve_laffita_fermionic_state(
         states.append(psi_t.copy())
         snapshots.append({
             "time": time,
+            "statevector": _serialize_statevector(psi_t),
             "nodes": payload["nodes"],
             "couplings": payload["couplings"],
             "chains": payload["chains"],
@@ -363,6 +372,7 @@ def evolve_laffita_mode_state(
         states.append(psi_t.copy())
         snapshots.append({
             "time": time,
+            "statevector": _serialize_statevector(psi_t),
             "nodes": payload["nodes"],
             "couplings": payload["couplings"],
             "chains": payload["chains"],
@@ -454,6 +464,7 @@ def evolve_laffita_time_dependent_mode_state(
         states.append(psi.copy())
         snapshots.append({
             "time": time,
+            "statevector": _serialize_statevector(psi_t),
             "nodes": payload["nodes"],
             "couplings": payload["couplings"],
             "chains": payload["chains"],
@@ -555,6 +566,7 @@ def evolve_laffita_time_dependent_state(
         states.append(psi.copy())
         snapshots.append({
             "time": time,
+            "statevector": _serialize_statevector(psi),
             "nodes": payload["nodes"],
             "couplings": payload["couplings"],
             "chains": payload["chains"],
