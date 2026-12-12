@@ -146,6 +146,22 @@
           </div>
           <div id="manyBodyStatus" class="muted">Se habilita al recibir un estado fermiónico con amplitudes completas.</div>
         </section>
+        <section class="panel many-body-panel">
+          <div class="panel-heading compact"><div><h2>Evolución abierta · Lindblad</h2><p>Dinámica de matrices de densidad con operadores de salto fermiónicos</p></div></div>
+          <label>Tiempos de muestreo · JSON
+            <textarea id="openSystemTimes" rows="2">[0, 1, 2, 4, 6]</textarea>
+          </label>
+          <label>Operadores de salto y tasas · JSON
+            <textarea id="openSystemJumps" rows="3" placeholder='[{"type":"annihilate","mode":0,"rate":0.2}]'>[]</textarea>
+          </label>
+          <label>Hamiltonianos dependientes del tiempo · JSON opcional
+            <textarea id="openSystemHamiltonianSamples" rows="2" placeholder="Una matriz compleja por cada tiempo de muestreo"></textarea>
+          </label>
+          <div class="operator-actions">
+            <button id="runOpenSystemButton" type="button" disabled>Ejecutar evolución abierta</button>
+          </div>
+          <div id="openSystemStatus" class="muted">Requiere estado y Hamiltoniano completos.</div>
+        </section>
         <section class="panel">
           <div class="panel-heading compact"><div><h2>Geometría del retículo</h2><p>Polígonos construidos por ciclos reales del Hamiltoniano</p></div></div>
           <div id="geometryDetails" class="geometry-details"><span class="muted">No hay ciclos cerrados declarados.</span></div>
