@@ -264,13 +264,16 @@
     const nodeRows=node?[
       [isModeNode?"Modo fermiónico":"Configuración de Fock",node.label||node.id],
       ...(!isModeNode?[["Modos ocupados",(node.occupation||[]).join(", ")||"Vacío"],["Número de fermiones",fmt(node.particle_number)]]:[]),
-      [isModeNode?"Representante complejo de coherencia":"Amplitud compleja Cₙ",
-        node.metadata?.amplitude_phase_known===false
-          ?"módulo "+fmt(complexMagnitude(node.amplitude))+" · fase indeterminada"
-          :formatComplex(node.amplitude)],
-      ["Módulo de amplitud / altura Z",fmt(complexMagnitude(node.amplitude))],
-      [isModeNode?"Ocupación esperada Nᵢ = |Zᵢ|²":"Probabilidad de configuración |Cₙ|²",fmt(node.probability)],
-      ["Fase compleja",node.metadata?.amplitude_phase_known===false?"indeterminada por falta de coherencia":fmt(node.amplitude?.phase??node.relative_phase)],
+      [isModeNode?"Coordenada de ocupación Zᵢ = √Nᵢ":"Amplitud compleja de configuración Cₙ",
+        isModeNode?fmt(complexMagnitude(node.amplitude)):formatComplex(node.amplitude)],
+      [isModeNode?"Ocupación esperada Nᵢ = |Zᵢ|²":"Módulo |Cₙ|",fmt(isModeNode?(node.metadata?.occupation_probability??node.probability):complexMagnitude(node.amplitude))],
+      [isModeNode?"Probabilidad de ocupación del modo":"Probabilidad de configuración |Cₙ|²",fmt(node.probability)],
+      [isModeNode?"Fase de Zᵢ":"Fase de Cₙ",
+        isModeNode?"no aplica: Zᵢ es real y no negativa":fmt(node.amplitude?.phase??node.relative_phase)],
+      ...(isModeNode?[
+        ["Fase relativa de coherencia",node.metadata?.relative_phase===null||node.metadata?.relative_phase===undefined?"no determinada":fmt(node.metadata.relative_phase)+" rad"],
+        ["Coherencias Γᵢⱼ",JSON.stringify(node.metadata?.coherence_row||[])]
+      ]:[]),
       ["Vector geométrico Rᵢ",JSON.stringify([Number(node.o1??node.O1??0),Number(node.o2??node.O2??0),complexMagnitude(node.amplitude)])],
       ["Observable X",fmt(node.o1??node.O1??node.observables?.[state.axisX])],
       ["Observable Y",fmt(node.o2??node.O2??node.observables?.[state.axisY])],
