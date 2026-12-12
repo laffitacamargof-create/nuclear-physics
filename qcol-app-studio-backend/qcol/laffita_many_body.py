@@ -286,6 +286,18 @@ def _car_reordered_ppt_diagnostic(
     rho_global = np.outer(psi, psi.conj()) if pure else _density_matrix(raw, n_modes)
     subsystem = tuple(int(mode) for mode in subsystem_modes)
     complement = tuple(mode for mode in range(n_modes) if mode not in subsystem)
+    if not complement:
+        return {
+            "status": "no_bipartition",
+            "negativity": None,
+            "normalized_negativity": None,
+            "logarithmic_negativity_bits": None,
+            "partial_transpose_eigenvalues": [],
+            "subsystem_dimensions": [1 << len(subsystem), 1],
+            "local_parity_superselection_applied": bool(parity_superselection),
+            "criterion": "no_complementary_subsystem",
+            "interpretation": "A full-mode set does not define a bipartition.",
+        }
     ordered_modes = subsystem + complement
     d_a, d_b = 1 << len(subsystem), 1 << len(complement)
     dimension = 1 << n_modes
@@ -563,6 +575,7 @@ def analyze_many_body_laffita(
         result = {
             "id": group_id,
             "label": str(item.get("label", group_id)),
+            "state_kind": "pure" if pure else "mixed",
             "mode_indices": list(members),
             "members": [f"mode:{mode}" for mode in members],
             "entanglement_criterion": criterion,
@@ -605,8 +618,8 @@ def analyze_many_body_laffita(
             and set(result["mode_indices"]) & set(other["mode_indices"])
         ]
 
-    # Relational entanglement is recorded only when a declared pure-state
-    # bipartition has actually been evaluated and passes the chosen criterion.
+    # Relational entanglement is recorded only when a declared cut passes its
+    # applicable pure-state accessible-entropy or mixed-state PPT criterion.
     # It is not inferred from geometric coincidence or from a Hamiltonian edge.
     entanglement_hyperedges = []
     for group in collective_results:
@@ -625,12 +638,13 @@ def analyze_many_body_laffita(
             "active": True,
             "metadata": {
                 "relationship_type": "entanglement_candidate",
-                "state_kind": "pure",
+                "state_kind": group["state_kind"],
                 "partition": {
                     "subsystem_modes": metrics.get("subsystem_modes", []),
                     "complement_modes": metrics.get("complement_modes", []),
                 },
                 "criterion": group["entanglement_criterion"],
+                "mixed_state_ppt_diagnostic": metrics.get("mixed_state_separability_diagnostic"),
                 "entangled_across_declared_cut": True,
                 "genuine_multipartite_entanglement_candidate": group[
                     "genuine_multipartite_entanglement_candidate"
@@ -639,8 +653,9 @@ def analyze_many_body_laffita(
                 "entropy_bits": metrics.get("entropy_bits"),
                 "fermionic_parity_superselection_enforced": bool(parity_superselection),
                 "interpretation": (
-                    "state-dependent relation from the declared pure-state mode cut; "
-                    "parity-superselection accessibility is not imposed"
+                    "state-dependent relation from the declared fermionic mode cut; "
+                    "pure states use parity-resolved accessible entropy and mixed states use a "
+                    "CAR-reordered PPT witness with dimension-dependent sufficiency"
                 ),
             },
         })
@@ -698,6 +713,9 @@ def analyze_many_body_laffita(
                 if parity_superselection else "ordinary mode-bipartition entanglement with parity superselection disabled"
             ),
             "mixed_state_entanglement_requires_separability_criterion": not pure,
+            "mixed_state_ppt_scope": (
+                "NPT proves entanglement; PPT proves separability only for 2x2 cuts and is inconclusive for larger cuts"
+            ),
             "collective_cut": (
                 "S versus complement for proper subsets; minimum over bipartitions for the full pure mode set"
                 if pure else "mixed-state reduced entropy is subsystem mixedness, not an entanglement certificate"
