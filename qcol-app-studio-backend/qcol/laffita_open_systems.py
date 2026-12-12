@@ -81,6 +81,7 @@ def evolve_laffita_lindblad(
     mode_momenta: Sequence[float] | None = None,
     mode_labels: Sequence[Any] | None = None,
     units: Mapping[str, str] | None = None,
+    structural_edges: Sequence[Mapping[str, Any]] | None = None,
     method: str = "DOP853",
     rtol: float = 1e-9,
     atol: float = 1e-11,
@@ -220,6 +221,7 @@ def evolve_laffita_lindblad(
                 mode_momenta=mode_momenta,
                 mode_labels=mode_labels,
                 units=units,
+                structural_edges=structural_edges,
                 name=f"Espacio de Laffita · abierto · t={time:g}",
                 basis_id="independent_fermionic_modes",
             )
