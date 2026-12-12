@@ -103,9 +103,12 @@ class LaffitaApiTests(unittest.TestCase):
                 "vertices": ["00", "10"],
                 "inputs": ["00"],
                 "outputs": ["10"],
+                "weight": {"real": 0, "imag": 0},
             }],
         })
         self.assertEqual(result["hyperedges"][0]["port_semantics"], "directed")
+        self.assertTrue(result["hyperedges"][0]["structural"])
+        self.assertFalse(result["hyperedges"][0]["active"])
         self.assertEqual(result["frames"][1]["hyperedges"][0]["outputs"], ["10"])
 
     def test_reconfiguration_endpoint_returns_coordinate_transition(self):
