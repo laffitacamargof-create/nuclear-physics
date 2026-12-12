@@ -8,6 +8,53 @@ import numpy as np
 from .laffita_space import LaffitaSpace
 
 
+def _metric_axiom_report(matrix: np.ndarray, *, tolerance: float = 1e-9) -> dict[str, Any]:
+    """Numerically test the defining metric axioms; never assume them."""
+    values = np.asarray(matrix, dtype=float)
+    if values.ndim != 2 or values.shape[0] != values.shape[1] or not np.all(np.isfinite(values)):
+        return {"status": "insufficient_data", "reason": "distance matrix must be finite and square"}
+    count = values.shape[0]
+    symmetry_residual = float(np.max(np.abs(values - values.T))) if count else 0.0
+    diagonal_residual = float(np.max(np.abs(np.diag(values)))) if count else 0.0
+    minimum_distance = float(np.min(values)) if values.size else 0.0
+    triangle_violation = 0.0
+    for i in range(count):
+        for j in range(count):
+            for k in range(count):
+                triangle_violation = max(
+                    triangle_violation, float(values[i, j] - values[i, k] - values[k, j])
+                )
+    separation_violations = sum(
+        1 for i in range(count) for j in range(i + 1, count)
+        if abs(float(values[i, j])) <= tolerance
+    )
+    nonnegative = minimum_distance >= -tolerance
+    symmetric = symmetry_residual <= tolerance
+    zero_diagonal = diagonal_residual <= tolerance
+    triangle = triangle_violation <= tolerance
+    separated = separation_violations == 0
+    metric = nonnegative and symmetric and zero_diagonal and triangle and separated
+    pseudometric = nonnegative and symmetric and zero_diagonal and triangle and not separated
+    return {
+        "status": "metric" if metric else "pseudometric" if pseudometric else "not_metric",
+        "axioms": {
+            "nonnegative": nonnegative,
+            "symmetric": symmetric,
+            "zero_diagonal": zero_diagonal,
+            "separation_of_distinct_nodes": separated,
+            "triangle_inequality": triangle,
+        },
+        "diagnostics": {
+            "minimum_distance": minimum_distance,
+            "symmetry_residual": symmetry_residual,
+            "diagonal_residual": diagonal_residual,
+            "maximum_triangle_violation": max(0.0, triangle_violation),
+            "separation_violations": separation_violations,
+            "tolerance": tolerance,
+        },
+    }
+
+
 def analyze_laffita_geometry(
     space: LaffitaSpace,
     *,
@@ -174,6 +221,7 @@ def analyze_laffita_geometry(
                 "candidate_many_body_correlation_metric_not_universal_physical_metric"
                 if available else "insufficient_mode_occupation_or_coherence_metadata"
             ),
+            "metric_axioms": _metric_axiom_report(corr_distances) if available else None,
         }
     if metric_scales is not None and candidate_distances is None:
         result["candidate_complex_amplitude_metric"] = {
@@ -191,5 +239,6 @@ def analyze_laffita_geometry(
             },
             "formula": "ell*sqrt((ΔO1/s_o1)^2+(ΔO2/s_o2)^2+|ΔA|^2/s_amplitude^2)",
             "status": "candidate_representation_metric_not_universal_physical_metric",
+            "metric_axioms": _metric_axiom_report(candidate_distances),
         }
     return result
