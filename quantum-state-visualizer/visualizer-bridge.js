@@ -101,7 +101,7 @@
     if (message?.type === "QSV_LAFFITA_REQUEST") {
       try {
         const result = await requestLaffita(message.operation, message.payload);
-        frame.contentWindow.postMessage({ type: "QSV_LAFFITA_RESULT", operation: message.operation, ok: true }, targetOrigin || event.origin);
+        frame.contentWindow.postMessage({ type: "QSV_LAFFITA_RESULT", operation: message.operation, ok: true, result }, targetOrigin || event.origin);
       } catch (error) {
         frame.contentWindow.postMessage({
           type: "QSV_LAFFITA_RESULT", operation: message.operation,
