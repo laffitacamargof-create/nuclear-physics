@@ -312,7 +312,7 @@
     $("levelsList").innerHTML=levels.length?levels.map((level,i)=>'<button class="level-button" type="button" data-level="'+i+'" aria-pressed="'+(d.stateKind==="stationary"&&d.stationaryId===level.id)+'"><span>'+(escapeHtml(level.label||level.id||("Estado propio "+(i+1))))+'</span><strong>'+escapeHtml(fmt(level.energy??level.eigenenergy))+'</strong></button>').join(""):'<span class="muted">El backend aún no ha enviado el espectro.</span>';
     $("emptyState").hidden=Boolean(d.nodes?.length);
     $("timeControls").hidden=!(d.frames?.length);
-    const s=$("stateSelect");s.querySelector('[value="stationary"]').disabled=!(d.stationaryStates?.length);s.querySelector('[value="temporal"]').disabled=!(d.frames?.length);s.querySelector('[value="operator_transformed"]').disabled=d.stateKind!=="operator_transformed";s.querySelector('[value="basis_transformed"]').disabled=d.stateKind!=="basis_transformed";
+    const s=$("stateSelect");s.querySelector('[value="stationary"]').disabled=!(d.stationaryStates?.length);s.querySelector('[value="temporal"]').disabled=!(d.frames?.length);s.querySelector('[value="operator_transformed"]').disabled=d.stateKind!=="operator_transformed";s.querySelector('[value="basis_transformed"]').disabled=d.stateKind!=="basis_transformed";s.querySelector('[value="many_body"]').disabled=d.stateKind!=="many_body";
   }
   function fmt(v){return v===null||v===undefined||!Number.isFinite(Number(v))?"No definido":Number(v).toPrecision(5);}
   function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
@@ -396,6 +396,7 @@
       const collectiveSets=JSON.parse(collectiveText);
       if(!Array.isArray(collectiveSets))throw new Error("Los conjuntos colectivos deben ser un arreglo JSON.");
       const partialKeys=$("manyBodyPartialKeys").value.split(",").map(value=>value.trim()).filter(Boolean);
+      if(state.axisX==="basis_index"||state.axisY==="basis_index")throw new Error("Selecciona dos observables físicos de la base de modos; el índice de base no es un observable.");
       const payload={
         n_modes:nModes,statevector,
         hamiltonian:data.hamiltonian,
