@@ -45,6 +45,33 @@ class LaffitaManyBodyTests(unittest.TestCase):
         metrics = density_matrix_entanglement(rho)
         self.assertAlmostEqual(metrics["linear_entropy"], 0.0)
 
+    def test_mixed_density_matrix_supports_correlators_and_fermionic_partial_trace(self):
+        rho = np.eye(4, dtype=complex) / 4
+        hierarchy = fermionic_correlation_hierarchy(rho, 2, max_order=2)
+        self.assertEqual(hierarchy["state_kind"], "mixed")
+        gamma = np.array([
+            [complex(item["real"], item["imag"]) for item in row]
+            for row in hierarchy["correlations"]["1"]["tensor"]
+        ])
+        np.testing.assert_allclose(gamma, np.eye(2) * 0.5, atol=1e-10)
+        reduced = fermionic_reduced_density_matrix(rho, 2, [0])
+        np.testing.assert_allclose(reduced, np.eye(2) / 2, atol=1e-10)
+
+    def test_mixed_state_entropy_is_not_mislabeled_as_entanglement(self):
+        rho = np.eye(4, dtype=complex) / 4
+        result = analyze_many_body_laffita(
+            rho, 2, collective_sets=[{"id": "mode-zero", "modes": [0]}]
+        )
+        collective = result["collective_overlaps"][0]
+        self.assertIsNone(collective["entangled_across_declared_cut"])
+        self.assertIsNone(collective["collective_position"])
+        self.assertEqual(
+            collective["entanglement_criterion"],
+            "mixed_state_requires_explicit_separability_criterion",
+        )
+        self.assertTrue(result["semantics"]["mixed_state_entanglement_requires_separability_criterion"])
+        self.assertEqual(result["global_state"]["state_kind"], "mixed")
+
     def test_partial_configuration_groups_keep_complete_modes_distinct(self):
         labels = [
             {"n": 2, "l": 1, "ml": 0, "ms": "+1/2"},
