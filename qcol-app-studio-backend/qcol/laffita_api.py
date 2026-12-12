@@ -1,4 +1,4 @@
-"""HTTP endpoints for the independent Espacio de Laffita engine."""
+"""HTTP endpoints for the Representación Fermiónica de Laffita (RFL) engine."""
 from __future__ import annotations
 
 from typing import Any
@@ -8,7 +8,7 @@ import hashlib
 import numpy as np
 from fastapi import APIRouter, Body, HTTPException
 
-router = APIRouter(prefix="/laffita", tags=["Espacio de Laffita"])
+router = APIRouter(prefix="/laffita", tags=["Representación Fermiónica de Laffita"])
 
 
 def _complex_value(value: Any) -> complex:

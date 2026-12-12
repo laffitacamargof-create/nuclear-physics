@@ -1,4 +1,4 @@
-# Quantum State Visualizer (microfrontend)
+# Quantum State Visualizer — Representación Fermiónica de Laffita (microfrontend)
 
 Standalone HTML/CSS/JS visualization module for Quantum App Nuclear Physics.
 
@@ -53,7 +53,7 @@ The selector includes the currently implemented bounded Jordan–Wigner ground-s
 - `two_modes_one_particle`
 - `four_modes_two_particles`
 
-Selecting a preset configures the model context. The Python projection in `qcol.visualization` reconstructs the ideal Cirq state of the optimized JW ansatz and derives diagonal energies and off-diagonal couplings from the mapped Hamiltonian. The exact classical reference vector is not labelled as the VQE state. Momentum remains absent until supplied by the physical model. Temporal evolution and QAE are extension points, not implemented backend capabilities.
+Selecting a preset configures the model context. The Python projection in `qcol.visualization` reconstructs the ideal Cirq state of the optimized JW ansatz and derives diagonal energies and off-diagonal couplings from the mapped Hamiltonian. The exact classical reference vector is not labelled as the VQE state. Momentum remains absent until supplied by the physical model. The RFL backend also exposes separate endpoints for closed-system evolution, open-system evolution, basis changes, reconfiguration, topology, geometry, quantum geometry, many-body analysis and invariant comparisons. QAE circuit preparation and execution remain the responsibility of the app's QAE workflow; the visualizer consumes supplied results and does not claim to execute QAE.
 
 ## Security
 
