@@ -71,6 +71,8 @@ def compare_laffita_snapshots(
         "output_port_count", "bidirectional_hyperedge_count",
         "input_only_hyperedge_count", "output_only_hyperedge_count",
         "directed_hyperedge_count", "overlapping_port_vertex_count",
+        "active_edge_count", "inactive_structural_edge_count",
+        "active_hyperedge_count", "inactive_structural_hyperedge_count",
     )
     geometric_keys = ("total_polygon_area", "total_polygon_perimeter")
 
