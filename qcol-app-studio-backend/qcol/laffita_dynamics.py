@@ -48,7 +48,7 @@ def _geometric_summary(space: LaffitaSpace) -> dict[str, Any]:
         "topology": topology_invariants(space),
         "cycle_phase_invariants": cycle_phase_invariants(space),
         "polygons": polygons,
-        "total_polygon_area": float(sum(areas)),
+        "total_polygon_area": float(sum(planar)),
         "total_polygon_vector_area_norm": float(sum(areas)),
         "total_planar_polygon_area": float(sum(planar)),
         "total_nonplanar_vector_area_norm": float(sum(nonplanar)),
