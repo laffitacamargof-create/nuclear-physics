@@ -464,6 +464,8 @@ def analyze_many_body_laffita(
             "port_semantics": "bidirectional",
             "weight": {"real": float(group["collective_intensity"]), "imag": 0.0},
             "label": "Candidato de entrelazamiento · " + group["label"],
+            "structural": True,
+            "active": True,
             "metadata": {
                 "relationship_type": "entanglement_candidate",
                 "state_kind": "pure",
