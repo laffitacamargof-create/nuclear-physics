@@ -2,7 +2,7 @@ import unittest
 
 from fastapi import HTTPException
 
-from qcol.laffita_api import apply_operators, change_basis, compare_invariants, evolve, many_body, quantum_geometry, reconfigure, topology
+from qcol.laffita_api import apply_operators, change_basis, compare_invariants, evolve, geometry, many_body, quantum_geometry, reconfigure, topology
 
 
 class LaffitaApiTests(unittest.TestCase):
@@ -164,6 +164,26 @@ class LaffitaApiTests(unittest.TestCase):
         })
         self.assertEqual(result["basis_kind"], "energy")
         self.assertAlmostEqual(result["basis_energies"][0], 2.0)
+
+    def test_geometry_endpoint_returns_candidate_complex_amplitude_metric(self):
+        result = geometry({
+            "space": {
+                "nodes": [
+                    {"id": "a", "o1": 0, "o2": 0, "amplitude": {"real": 1, "imag": 0}},
+                    {"id": "b", "o1": 3, "o2": 4, "amplitude": {"real": 0, "imag": 1}},
+                ],
+            },
+            "metric_scales": {"s_o1": 3, "s_o2": 4, "s_amplitude": 1, "length_scale": 2},
+        })
+        self.assertEqual(result["schema_version"], "laffita-geometry/1.0")
+        self.assertAlmostEqual(
+            result["geometry"]["candidate_complex_amplitude_metric"]["distance_matrix"][0][1],
+            4.0,
+        )
+        self.assertAlmostEqual(
+            result["geometry"]["pairwise_amplitude_relations"][0]["relative_phase_difference"],
+            1.5707963267948966,
+        )
 
     def test_topology_endpoint_reports_binary_and_hypergraph_counts(self):
         result = topology({
