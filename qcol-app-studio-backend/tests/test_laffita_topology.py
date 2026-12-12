@@ -21,6 +21,35 @@ class LaffitaTopologyTests(unittest.TestCase):
             ),
         )
 
+    def test_cycle_phase_is_gauge_invariant_under_local_mode_rephasing(self):
+        import cmath
+        from qcol.laffita_topology import cycle_phase_invariants
+        from qcol.laffita_space import LaffitaCoupling, LaffitaNode, LaffitaSpace
+
+        theta = [0.2, -0.7, 1.1]
+        edges = (
+            LaffitaCoupling("a", "b", *(
+                cmath.exp(1j * (theta[1] - theta[0])).real,
+                cmath.exp(1j * (theta[1] - theta[0])).imag,
+            )),
+            LaffitaCoupling("b", "c", *(
+                cmath.exp(1j * (theta[2] - theta[1])).real,
+                cmath.exp(1j * (theta[2] - theta[1])).imag,
+            )),
+            LaffitaCoupling("a", "c", *(
+                cmath.exp(1j * (theta[2] - theta[0])).real,
+                cmath.exp(1j * (theta[2] - theta[0])).imag,
+            )),
+        )
+        space = LaffitaSpace(
+            nodes=tuple(LaffitaNode(key, 0, 0, 0) for key in ("a", "b", "c")),
+            couplings=edges,
+        )
+        phases = cycle_phase_invariants(space)
+        self.assertEqual(len(phases), 1)
+        self.assertTrue(phases[0]["defined"])
+        self.assertAlmostEqual(phases[0]["cycle_phase_radians"], 0.0, places=9)
+
     def test_components_and_cycle_rank(self):
         self.assertEqual(len(connected_components(self.space)), 2)
         self.assertEqual(cycle_rank(self.space), 2)
