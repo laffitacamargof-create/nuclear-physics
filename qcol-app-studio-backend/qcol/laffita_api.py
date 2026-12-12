@@ -264,6 +264,7 @@ def evolve(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
             "mode_momenta": payload.get("mode_momenta"),
             "mode_labels": payload.get("mode_labels"),
             "units": payload.get("units"),
+            "coordinate_spaces": first.get("coordinate_spaces", {}),
             "observable_matrices": {
                 key: {
                     **{k: v for k, v in spec.items() if k != "matrix"},
@@ -550,6 +551,7 @@ def change_basis(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
                 "default_representation": "mode",
                 "mode_count": n_modes,
                 "physical_invariants": mode_diagnostics["physical_invariants"],
+                "coordinate_spaces": mode_diagnostics["coordinate_spaces"],
                 "representations": [{
                     "id": "mode",
                     "label": "Modos independientes · " + basis_kind,
@@ -559,6 +561,7 @@ def change_basis(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
                 }],
             } if serialized_mode_space is not None else None),
             "mode_graph": serialized_mode_space,
+            "coordinate_spaces": mode_diagnostics["coordinate_spaces"],
             "mode_graph_unavailable_reason": None,
             "physical_invariants": mode_diagnostics["physical_invariants"],
             "geometric_invariants": mode_diagnostics["geometric_invariants"],
