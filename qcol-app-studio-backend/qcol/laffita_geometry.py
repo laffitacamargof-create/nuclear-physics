@@ -115,6 +115,7 @@ def analyze_laffita_geometry(
         ]
         mode_indices = [node.metadata.get("mode_index") for node in nodes]
         coherence = {}
+        coherence_complete = all("coherence_row" in node.metadata for node in nodes)
         for i, node in enumerate(nodes):
             for entry in node.metadata.get("coherence_row", []):
                 coherence[(mode_indices[i], int(entry["mode"]))] = complex(
@@ -127,7 +128,11 @@ def analyze_laffita_geometry(
                 right = nodes[j]
                 ni, nj = occupation[i], occupation[j]
                 mi, mj = mode_indices[i], mode_indices[j]
-                gamma = coherence.get((mi, mj)) if mi is not None and mj is not None else None
+                gamma = (
+                    coherence.get((mi, mj), 0.0 + 0.0j)
+                    if coherence_complete and mi is not None and mj is not None
+                    else None
+                )
                 if ni is None or nj is None or gamma is None:
                     available = False
                     continue
