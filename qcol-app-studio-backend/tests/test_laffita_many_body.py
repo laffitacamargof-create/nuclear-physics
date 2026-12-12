@@ -85,7 +85,7 @@ class LaffitaManyBodyTests(unittest.TestCase):
             "mixed_state_requires_explicit_separability_criterion",
         )
         self.assertTrue(result["semantics"]["mixed_state_entanglement_requires_separability_criterion"])
-        self.assertFalse(result["semantics"]["fermionic_parity_superselection_enforced"])
+        self.assertTrue(result["semantics"]["fermionic_parity_superselection_enforced"])
         self.assertEqual(result["global_state"]["state_kind"], "mixed")
 
     def test_partial_configuration_groups_keep_complete_modes_distinct(self):
@@ -116,6 +116,7 @@ class LaffitaManyBodyTests(unittest.TestCase):
                 {"id": "all", "modes": [0, 1, 2]},
             ],
             mode_nodes=nodes,
+            parity_superselection=False,
         )
         self.assertEqual(result["node_collective_memberships"]["0"], ["ab", "ac", "all"])
         self.assertTrue(result["collective_overlaps"][0]["overlapping_collective_sets"] == ["ac", "all"])
@@ -144,12 +145,40 @@ class LaffitaManyBodyTests(unittest.TestCase):
         self.assertAlmostEqual(group["coincident_position"]["x"], 0.5)
         self.assertTrue(result["semantics"]["partial_coincidence_is_not_mode_identity"])
 
+    def test_local_parity_superselection_removes_inaccessible_single_mode_bell_coherence(self):
+        state = np.zeros(4, dtype=complex)
+        state[0] = 1 / np.sqrt(2)
+        state[3] = 1 / np.sqrt(2)
+        result = analyze_many_body_laffita(
+            state, 2, collective_sets=[{"id": "bell", "modes": [0]}],
+            parity_superselection=True,
+        )
+        group = result["collective_overlaps"][0]
+        self.assertTrue(result["semantics"]["fermionic_parity_superselection_enforced"])
+        self.assertAlmostEqual(group["entanglement"]["accessible_entanglement_entropy_bits"], 0.0)
+        self.assertGreater(group["entanglement"]["entropy_bits"], 0.0)
+        self.assertFalse(group["entangled_across_declared_cut"])
+
+    def test_parity_fixed_encoded_entanglement_remains_accessible(self):
+        state = np.zeros(16, dtype=complex)
+        state[0] = 1 / np.sqrt(2)
+        state[15] = 1 / np.sqrt(2)
+        result = analyze_many_body_laffita(
+            state, 4, collective_sets=[{"id": "encoded-bell", "modes": [0, 1]}],
+            parity_superselection=True,
+        )
+        group = result["collective_overlaps"][0]
+        self.assertTrue(group["entangled_across_declared_cut"])
+        self.assertAlmostEqual(group["entanglement"]["accessible_entanglement_entropy_bits"], 1.0)
+        self.assertGreater(group["collective_intensity"], 0.0)
+
     def test_full_mode_set_uses_minimum_over_bipartitions(self):
         state = np.zeros(8, dtype=complex)
         state[0] = 1 / np.sqrt(2)
         state[7] = 1 / np.sqrt(2)
         result = analyze_many_body_laffita(
-            state, 3, collective_sets=[{"id": "ghz", "modes": [0, 1, 2]}]
+            state, 3, collective_sets=[{"id": "ghz", "modes": [0, 1, 2]}],
+            parity_superselection=False,
         )
         group = result["collective_overlaps"][0]
         self.assertEqual(
