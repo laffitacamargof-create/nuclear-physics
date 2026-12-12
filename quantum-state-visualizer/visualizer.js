@@ -622,6 +622,24 @@
     const frames=state.data?.frames||[];if(frames.length<2)return;
     sendEngineRequest("compare-invariants",{snapshots:frames},"geometryEngineStatus","Comparando invariantes físicos, geométricos y topológicos entre frames…");
   }
+  function runEquivalenceComparison(){
+    const frames=state.data?.frames||[];
+    if(frames.length<2){
+      $("geometryEngineStatus").textContent="La clasificación requiere dos espacios comparables; genera primero una evolución o proporciona dos frames.";
+      return;
+    }
+    const source=frames[0],target=frames[frames.length-1];
+    const toSpace=frame=>({
+      nodes:frame.nodes||[],couplings:frame.couplings||[],
+      polygons:frame.polygons||frame.geometryCycles||[],
+      hyperedges:frame.hyperedges||[],metadata:frame.metadata||{}
+    });
+    sendEngineRequest("equivalence",{
+      source:toSpace(source),target:toSpace(target),
+      source_physical:source.physical_invariants||{},
+      target_physical:target.physical_invariants||{}
+    },"geometryEngineStatus","Clasificando equivalencia topológica, geométrica y física por separado…");
+  }
   function runManyBodyAnalysis(){
     const data=state.data;
     if(!data)return;
@@ -835,6 +853,7 @@
   $("runQuantumGeometryButton").addEventListener("click",runQuantumGeometryAnalysis);
   $("runReconfigurationButton").addEventListener("click",runFrameReconfiguration);
   $("runInvariantComparisonButton").addEventListener("click",runInvariantComparison);
+  $("runEquivalenceComparisonButton").addEventListener("click",runEquivalenceComparison);
   $("runManyBodyButton").addEventListener("click",runManyBodyAnalysis);
   $("runOpenSystemButton").addEventListener("click",runOpenSystemEvolution);
   $("operatorTypeSelect").addEventListener("change",()=>configureOperatorControls(state.data||{}));
