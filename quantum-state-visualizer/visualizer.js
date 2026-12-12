@@ -489,11 +489,14 @@
   }
   function activeFrameData(data){const frame=data?.frames?.[state.frame];return frame?{...data,...frame}:data;}
   function currentLaffitaSpace(){
-    const data=activeFrameData(state.data||{});
-    return data.space&&Array.isArray(data.space.nodes)?data.space:{
-      nodes:data.nodes||[],couplings:data.couplings||[],chains:data.chains||[],
-      polygons:data.polygons||data.geometryCycles||[],hyperedges:data.hyperedges||[],
-      metadata:data.metadata||{}
+    const data=activeFrameData(state.data||{}),source=data.space||{};
+    return {
+      nodes:data.nodes||source.nodes||[],
+      couplings:data.couplings||source.couplings||[],
+      chains:data.chains||source.chains||[],
+      polygons:data.polygons||data.geometryCycles||source.polygons||[],
+      hyperedges:data.hyperedges||source.hyperedges||[],
+      metadata:data.metadata||source.metadata||{}
     };
   }
   function sendEngineRequest(operation,payload,statusId,message){
