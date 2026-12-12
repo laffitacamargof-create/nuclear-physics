@@ -144,10 +144,15 @@ def _fermionic_reordered_coefficient(
 
 
 def fermionic_reduced_density_matrix(
-    state: Sequence[complex], n_modes: int, subsystem_modes: Sequence[int]
+    state: Sequence[complex] | Sequence[Sequence[complex]],
+    n_modes: int,
+    subsystem_modes: Sequence[int],
 ) -> np.ndarray:
-    """Mode reduced density matrix after a signed fermionic mode reordering."""
-    psi = _statevector(state, n_modes)
+    """Fermionic mode partial trace after a signed reordering of modes."""
+    raw = np.asarray(state, dtype=np.complex128)
+    pure = raw.ndim == 1
+    psi = _statevector(raw, n_modes) if pure else None
+    rho_global = None if pure else _density_matrix(raw, n_modes)
     subsystem = tuple(int(mode) for mode in subsystem_modes)
     if not subsystem or len(set(subsystem)) != len(subsystem):
         raise ValueError("A subsystem must contain distinct mode indices.")
@@ -156,16 +161,29 @@ def fermionic_reduced_density_matrix(
     complement = tuple(mode for mode in range(n_modes) if mode not in subsystem)
     ordered_modes = subsystem + complement
     d_a, d_b = 1 << len(subsystem), 1 << len(complement)
-    coefficient_matrix = np.zeros((d_a, d_b), dtype=np.complex128)
-    for old_index, amplitude in enumerate(psi):
-        occupied = _occupied(old_index, n_modes)
-        new_index, sign = _fermionic_reordered_coefficient(
-            occupied, ordered_modes, n_modes
-        )
-        coefficient_matrix[new_index >> len(complement), new_index & (d_b - 1)] = sign * amplitude
-    rho = coefficient_matrix @ coefficient_matrix.conj().T
-    rho = 0.5 * (rho + rho.conj().T)
-    return rho
+    dimension = 1 << n_modes
+    if pure:
+        coefficient_matrix = np.zeros((d_a, d_b), dtype=np.complex128)
+        for old_index, amplitude in enumerate(psi):
+            occupied = _occupied(old_index, n_modes)
+            new_index, sign = _fermionic_reordered_coefficient(
+                occupied, ordered_modes, n_modes
+            )
+            coefficient_matrix[new_index >> len(complement), new_index & (d_b - 1)] = sign * amplitude
+        reduced = coefficient_matrix @ coefficient_matrix.conj().T
+    else:
+        permutation = np.zeros((dimension, dimension), dtype=np.complex128)
+        for old_index in range(dimension):
+            occupied = _occupied(old_index, n_modes)
+            new_index, sign = _fermionic_reordered_coefficient(
+                occupied, ordered_modes, n_modes
+            )
+            permutation[new_index, old_index] = sign
+        reordered = permutation @ rho_global @ permutation.conj().T
+        tensor = reordered.reshape(d_a, d_b, d_a, d_b)
+        reduced = np.trace(tensor, axis1=1, axis2=3)
+    reduced = 0.5 * (reduced + reduced.conj().T)
+    return reduced
 
 
 def density_matrix_entanglement(rho: Sequence[Sequence[complex]]) -> dict[str, float]:
