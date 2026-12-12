@@ -218,7 +218,7 @@
       ?"Vértices: configuraciones completas de Fock |n⟩, con nᵢ∈{0,1}."
       :"Vértices: estados propios de la base "+zBasis+".";
     $("dataNotice").textContent=state.data.vertex_semantics==="complete_fermionic_fock_configurations"
-      ?vertexDescription+" La altura geométrica sigue Z="+zValueLabel()+"; la probabilidad es |A|² y la fase se conserva como atributo complejo, no como coordenada Z. X: "+xLabel+(state.axisX==="basis_index"?" (coordenada auxiliar, no observable físico)":"")+". Y: "+yLabel+(state.axisY==="basis_index"?" (coordenada auxiliar, no observable físico)":"")+". Aristas: elementos no nulos del Hamiltoniano transformado entre configuraciones. "+(state.data.geometryWarning||"")
+      ?vertexDescription+" La altura geométrica sigue Z="+zValueLabel()+"; la probabilidad de configuración es Pₙ=|Cₙ|² y la fase se conserva como atributo complejo, no como coordenada Z. X: "+xLabel+(state.axisX==="basis_index"?" (coordenada auxiliar, no observable físico)":"")+". Y: "+yLabel+(state.axisY==="basis_index"?" (coordenada auxiliar, no observable físico)":"")+". Aristas: elementos no nulos del Hamiltoniano transformado entre configuraciones. "+(state.data.geometryWarning||"")
       :"Vértices: modos fermiónicos independientes. Z = √Nᵢ; en el sector de una partícula coincide con |cᵢ|. La fase solo se declara cuando la fija una coherencia disponible. X: "+xLabel+". Y: "+yLabel+". Las aristas son acoplamientos explícitos del Hamiltoniano. No se infiere acoplamiento por proximidad.";
   }
   function drawAxes(w,h){
