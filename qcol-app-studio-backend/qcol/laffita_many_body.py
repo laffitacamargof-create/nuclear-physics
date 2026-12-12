@@ -251,9 +251,14 @@ def analyze_many_body_laffita(
             y = float(np.mean([float(item["o2"]) for item in coords]))
             z = float(np.mean([float(item["amplitude"]["modulus"]) for item in coords]))
             group["coincident_position"] = {"x": x, "y": y, "z": z}
+            group["partial_occupation_expectation"] = float(sum(
+                abs(complex(item["amplitude"]["real"], item["amplitude"].get("imag", 0.0))) ** 2
+                for item in coords
+            ))
             group["coincidence_rule"] = "arithmetic_mean_over_complete_modes_with_equal_partial_label"
         else:
             group["coincident_position"] = None
+            group["partial_occupation_expectation"] = None
             group["coincidence_rule"] = "coordinates_not_supplied"
         partial_positions.append(group)
 
