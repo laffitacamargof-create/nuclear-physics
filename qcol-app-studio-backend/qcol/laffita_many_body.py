@@ -546,12 +546,28 @@ def analyze_many_body_laffita(
                 )
                 genuine_multipartite_candidate = False
         else:
-            metrics = _partition_metrics(state_data, n_modes, members)
-            intensity = None
-            entangled = None
-            criterion = "mixed_state_requires_explicit_separability_criterion"
+            metrics = _partition_metrics(
+                state_data, n_modes, members,
+                parity_superselection=parity_superselection,
+            )
+            ppt = metrics["mixed_state_separability_diagnostic"]
+            intensity = (
+                ppt["normalized_negativity"] if ppt["status"] == "npt_entangled"
+                else 0.0 if ppt["status"] == "ppt_separable_2x2"
+                else None
+            )
+            entangled = (
+                True if ppt["status"] == "npt_entangled"
+                else False if ppt["status"] == "ppt_separable_2x2"
+                else None
+            )
+            criterion = ppt["criterion"] + ":" + ppt["status"]
             genuine_multipartite_candidate = None
-            metrics["interpretation"] = "subsystem_mixedness_only; not an entanglement certificate"
+            metrics["interpretation"] = (
+                "NPT witness establishes entanglement" if entangled is True
+                else "PPT establishes separability for this 2x2 cut" if entangled is False
+                else "PPT is inconclusive for this mixed-state subsystem dimension"
+            )
 
         coords = [node_by_index[mode] for mode in members if mode in node_by_index]
         if len(coords) == len(members):
