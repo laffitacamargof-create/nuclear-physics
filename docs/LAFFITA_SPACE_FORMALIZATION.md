@@ -298,6 +298,9 @@ pruebas matemáticas generales.
 - Las aristas binarias distinguen `structural=true` de `active=true`. Una relación estructural sobrevive con coeficiente nulo; la activación se recalcula desde el Hamiltoniano en cada instante. Se conservan dirección, orientación y peso complejo.
 - Las hiperaristas distinguen igualmente existencia estructural y activación. Los términos normales de interacción se conservan aunque su coeficiente sea cero; `hyperedge_samples` permite actualizar el peso por instante sin borrar la relación.
 - Las hiperaristas de entrelazamiento se generan únicamente cuando una partición de estado puro declarada supera el criterio calculado. Se etiquetan como candidatas con su partición y alcance; no se deducen de la proximidad geométrica ni de una conexión del Hamiltoniano.
+- Las distancias candidatas se someten a comprobaciones numéricas de no negatividad, simetría, diagonal nula, separación y desigualdad triangular. La distancia de correlación puede fallar los axiomas y entonces se informa como no métrica; no se le asigna esa condición por definición.
+- El clasificador de equivalencia evalúa por separado isomorfismo topológico (incluidas direcciones y puertos), isometría de distancias geométricas y coincidencia de firmas de invariantes físicos. La firma física es evidencia numérica limitada, no una demostración de igualdad de todas las predicciones.
+- Cadenas y polígonos se aceptan como objetos ordenados explícitos y se validan contra las aristas estructurales. Los ciclos generados automáticamente son una capa adicional.
 - La proyección VQE y la reconstrucción después de operadores CAR serializan los nodos canónicos como objetos Laffita completos `(O1,O2,A)`; las configuraciones de Fock permanecen en `fock_configuration_nodes` y `fock_occupation_lattice`.
 
 ## Estado de implementación
