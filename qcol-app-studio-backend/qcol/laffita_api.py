@@ -762,6 +762,7 @@ def evolve_open(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
             "hyperedges": hyperedges,
             "physical_invariants": first["physical_invariants"],
             "geometric_invariants": first.get("geometric_invariants"),
+            "coordinate_spaces": first.get("coordinate_spaces", {}),
             "hamiltonian": [
                 [{"real": float(value.real), "imag": float(value.imag)} for value in row]
                 for row in hamiltonian
