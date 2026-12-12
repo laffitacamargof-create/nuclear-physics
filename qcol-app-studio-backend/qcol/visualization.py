@@ -542,7 +542,7 @@ def build_visualization_payload(record: Any) -> Dict[str, Any]:
         "fermionic_mode_geometry": mode_geometry,
         "fock_occupation_lattice": occupation_lattice,
         "state_observable_spaces": state_observable_spaces,
-        "default_state_space": occupation_lattice["default_representation"],
+        "default_state_space": "mode:" + str(mode_geometry.get("default_representation", "mode")),
         "couplings": occupation_lattice["couplings"],
         "provenance": {
             "run_id": run_id,
