@@ -117,11 +117,11 @@ def cycle_phase_invariants(space: LaffitaSpace) -> list[dict[str, object]]:
         for source, target in zip(cycle.vertices, cycle.vertices[1:] + cycle.vertices[:1]):
             forward = [
                 edge for edge in space.couplings
-                if edge.source == source and edge.target == target
+                if edge.structural and edge.source == source and edge.target == target
             ]
             reverse = [
                 edge for edge in space.couplings
-                if edge.source == target and edge.target == source and not edge.directed
+                if edge.structural and edge.source == target and edge.target == source and not edge.directed
             ]
             candidates = forward + reverse
             if len(candidates) != 1:
