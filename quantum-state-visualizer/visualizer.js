@@ -144,6 +144,15 @@
       ctx.strokeStyle="rgba(89,169,255,.52)";
       ctx.lineWidth=1.2;ctx.fill();ctx.stroke();
     });
+    let declaredChains=[];
+    try{declaredChains=JSON.parse($("laffitaChains").value.trim()||"[]");}catch(_error){}
+    [...(data.chains||[]),...declaredChains].forEach(chain=>{
+      const vertices=(chain.nodes||chain.vertices||[]).map(id=>points.get(String(id))).filter(Boolean);
+      if(vertices.length<2)return;
+      ctx.beginPath();ctx.moveTo(vertices[0].x,vertices[0].y);
+      vertices.slice(1).forEach(point=>ctx.lineTo(point.x,point.y));
+      ctx.strokeStyle="rgba(255,205,115,.8)";ctx.lineWidth=2;ctx.setLineDash([7,4]);ctx.stroke();ctx.setLineDash([]);
+    });
     (data.couplings||[]).forEach(c=>{
       const a=points.get(c.source),b=points.get(c.target);if(!a||!b)return;
       const rawWeight=c.value??c.weight;
@@ -314,7 +323,9 @@
       const relationState=c.structural===false?"relación no estructural":c.active===false?"relación estructural · coeficiente inactivo":"relación estructural · acoplamiento activo";
       return '<div class="coupling-line"><span>'+escapeHtml(c.source+' ↔ '+c.target)+'<br><small>'+escapeHtml(relationState)+(c.directed?" · dirigida":" · no dirigida")+'</small><br><small>ΔR visual = ('+vector.map(v=>Number(v).toPrecision(3)).join(', ')+')</small><br><small>ΔA = '+escapeHtml(deltaALabel)+'</small><br><small>φ(w) = '+escapeHtml(fmt(phase))+' rad</small></span><strong>'+escapeHtml(complexLabel)+'<br><small>|w| = '+escapeHtml(fmt(c.magnitude??Math.hypot(weight.real,weight.imag)))+'</small></strong></div>';
     }).join("");
-    const hyperMarkup=hyperedges.map(edge=>{
+        const chains=data.chains||[];
+    const chainMarkup=chains.map(chain=>'<div class="coupling-line"><span>'+escapeHtml(chain.id||"cadena")+'<br><small>Ruta ordenada: '+escapeHtml((chain.nodes||chain.vertices||[]).join(" → "))+'</small></span><strong>cadena</strong></div>').join("");
+const hyperMarkup=hyperedges.map(edge=>{
       const semantics=edge.port_semantics||"bidirectional";
       const relation=edge.metadata?.relationship_type;
       const relationLabel=relation==="entanglement_candidate"?"Relación de entrelazamiento candidata":edge.metadata?.physical_origin||"Interacción estructural";
