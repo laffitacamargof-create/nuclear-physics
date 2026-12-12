@@ -44,8 +44,6 @@ class LaffitaApiTests(unittest.TestCase):
         self.assertEqual(result["vertex_semantics"], "independent_fermionic_field_modes")
         self.assertEqual(result["amplitude_semantics"], "complex_mode_amplitude_with_relative_coherence_phase")
         self.assertEqual(len(result["nodes"]), 2)
-        self.assertEqual(result["hyperedges"][0]["port_semantics"], "directed")
-        self.assertEqual(result["hyperedges"][0]["overlapping_ports"], ["mode:0", "mode:1"])
         self.assertEqual(len(result["frames"][1]["nodes"]), 2)
         self.assertEqual(result["default_state_space"], "mode:mode")
         self.assertEqual(result["frames"][0]["metadata"]["basis_id"], "independent_fermionic_modes")
@@ -285,6 +283,8 @@ class LaffitaApiTests(unittest.TestCase):
         self.assertTrue(result["collective_overlaps"][0]["genuine_multipartite_entanglement_candidate"])
         self.assertEqual(result["correlation_hierarchy"]["max_order_computed"], 2)
         self.assertEqual(len(result["nodes"]), 2)
+        self.assertEqual(result["hyperedges"][0]["port_semantics"], "directed")
+        self.assertEqual(result["hyperedges"][0]["overlapping_ports"], ["mode:0", "mode:1"])
 
     def test_invalid_input_returns_422(self):
         with self.assertRaises(HTTPException) as raised:
