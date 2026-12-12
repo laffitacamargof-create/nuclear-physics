@@ -588,6 +588,7 @@ def build_visualization_payload(record: Any) -> Dict[str, Any]:
             "energy": (getattr(artifact, "units", {}) or {}).get("energy", "unspecified"),
             "momentum": momentum_unit,
         },
+        structural_edges=mapping_metadata.get("structural_edges", mapping_metadata.get("mode_edges", [])),
     )
     mode_geometry = _serialize_laffita_mode_representations(mode_geometry)
     occupation_lattice = build_fermionic_occupation_lattice(
@@ -757,6 +758,7 @@ def build_operator_visualization_payload(record: Any, operations: list[Mapping[s
         mode_momenta=mode_momenta, mode_labels=mapping_metadata.get("mode_labels", ()),
         units={"energy": units.get("energy", "unspecified"),
                "momentum": mapping_metadata.get("momentum_unit", "unspecified")},
+        structural_edges=mapping_metadata.get("structural_edges", mapping_metadata.get("mode_edges", [])),
     )
     geometry = _serialize_laffita_mode_representations(geometry)
     base["fermionic_mode_geometry"] = geometry
