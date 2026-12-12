@@ -505,7 +505,7 @@ def geometry(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
 def topology(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
     """Validate and return binary-graph and hypergraph topology diagnostics."""
     try:
-        from .laffita_topology import enumerate_simple_cycles, topology_invariants
+        from .laffita_topology import cycle_phase_invariants, enumerate_simple_cycles, topology_invariants
         space = _space_from_payload(payload["space"])
         polygons = enumerate_simple_cycles(
             space,
@@ -515,6 +515,7 @@ def topology(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
         return {
             "schema_version": "laffita-topology/1.0",
             "invariants": topology_invariants(space),
+            "cycle_phase_invariants": cycle_phase_invariants(space),
             "generated_cycles": [
                 {"id": item.id, "vertices": list(item.vertices)}
                 for item in polygons
