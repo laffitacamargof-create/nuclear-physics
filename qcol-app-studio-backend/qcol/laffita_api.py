@@ -950,6 +950,10 @@ def many_body(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
             collective_scale=float(payload.get("collective_scale", 1.0)),
             correlation_max_order=None if maximum_order is None else int(maximum_order),
         )
+        interaction_hyperedges.extend(analysis.get("entanglement_hyperedges", []))
+        # The returned hypergraph contains two explicitly typed layers:
+        # Hamiltonian/interactions and criterion-backed entanglement relations.
+        serialized["hyperedges"] = interaction_hyperedges
         partial_memberships = {}
         for group in analysis["partial_configuration_groups"]:
             for mode in group["mode_indices"]:
@@ -1033,6 +1037,11 @@ def many_body(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
             "couplings": serialized["couplings"],
             "polygons": serialized["polygons"],
             "hyperedges": serialized["hyperedges"],
+            "interaction_hyperedges": [
+                edge for edge in interaction_hyperedges
+                if edge.get("metadata", {}).get("relationship_type") != "entanglement_candidate"
+            ],
+            "entanglement_hyperedges": analysis.get("entanglement_hyperedges", []),
             "physical_invariants": diagnostics.get("physical_invariants"),
             "geometric_invariants": diagnostics.get("geometric_invariants"),
             **analysis,
