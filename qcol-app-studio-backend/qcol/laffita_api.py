@@ -623,15 +623,23 @@ def quantum_geometry(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
 
 @router.post("/many-body")
 def many_body(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
-    """Compute full fermionic correlators, partial coincidences and collective overlaps."""
+    """Compute fermionic correlators and geometry for pure or mixed global states."""
     try:
         from .laffita_dynamics import build_laffita_mode_snapshot
         from .laffita_many_body import analyze_many_body_laffita
 
         n_modes = int(payload["n_modes"])
         if n_modes < 1 or n_modes > 12:
-            raise ValueError("The statevector engine supports 1 to 12 fermionic modes per many-body request.")
-        state = _complex_array(payload["statevector"], name="statevector")
+            raise ValueError("The dense many-body engine supports 1 to 12 fermionic modes per request.")
+        pure = "statevector" in payload
+        mixed = "density_matrix" in payload
+        if pure == mixed:
+            raise ValueError("Provide exactly one of statevector or density_matrix.")
+        state = _complex_array(
+            payload["statevector"] if pure else payload["density_matrix"],
+            name="statevector" if pure else "density_matrix",
+            matrix=mixed,
+        )
         dimension = 1 << n_modes
         hamiltonian = (
             _complex_array(payload["hamiltonian"], name="hamiltonian", matrix=True)
@@ -640,32 +648,84 @@ def many_body(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
         )
         if hamiltonian.shape != (dimension, dimension):
             raise ValueError("Hamiltonian dimension does not match n_modes.")
-        x_observable = str(payload["x_observable"])
-        y_observable = str(payload["y_observable"])
-        observable_matrices = payload.get("observable_matrices")
-        if observable_matrices:
-            observable_matrices = {
-                key: {
-                    **{k: v for k, v in spec.items() if k != "matrix"},
-                    "matrix": _complex_array(
-                        spec["matrix"], name=f"observable_matrices.{key}.matrix", matrix=True
-                    ),
-                }
-                for key, spec in observable_matrices.items()
-            }
         mode_labels = payload.get("mode_labels")
-        mode_space, diagnostics = build_laffita_mode_snapshot(
-            state, hamiltonian, n_modes,
-            x_observable=x_observable,
-            y_observable=y_observable,
-            observable_matrices=observable_matrices,
-            mode_momenta=payload.get("mode_momenta"),
-            mode_labels=mode_labels,
-            units=payload.get("units"),
-            basis_id=str(payload.get("basis_id", "independent_fermionic_modes")),
-        )
-        serialized = mode_space.to_dict()
-        known_mode_ids = {str(node["id"]) for node in serialized["nodes"]}
+        diagnostics: dict[str, Any] = {}
+        if pure:
+            x_observable = str(payload["x_observable"])
+            y_observable = str(payload["y_observable"])
+            observable_matrices = payload.get("observable_matrices")
+            if observable_matrices:
+                observable_matrices = {
+                    key: {
+                        **{k: v for k, v in spec.items() if k != "matrix"},
+                        "matrix": _complex_array(
+                            spec["matrix"], name=f"observable_matrices.{key}.matrix", matrix=True
+                        ),
+                    }
+                    for key, spec in observable_matrices.items()
+                }
+            mode_space, diagnostics = build_laffita_mode_snapshot(
+                state, hamiltonian, n_modes,
+                x_observable=x_observable,
+                y_observable=y_observable,
+                observable_matrices=observable_matrices,
+                mode_momenta=payload.get("mode_momenta"),
+                mode_labels=mode_labels,
+                units=payload.get("units"),
+                basis_id=str(payload.get("basis_id", "independent_fermionic_modes")),
+            )
+            serialized = mode_space.to_dict()
+        else:
+            x_observable = payload.get("x_observable")
+            y_observable = payload.get("y_observable")
+            supplied_space = payload.get("space")
+            if isinstance(supplied_space, dict):
+                serialized = dict(supplied_space)
+            else:
+                serialized = {
+                    "nodes": list(payload.get("mode_nodes", [])),
+                    "couplings": list(payload.get("couplings", [])),
+                    "polygons": list(payload.get("polygons", [])),
+                    "hyperedges": [],
+                    "metadata": {"representation": "mixed_state_mode_geometry_if_supplied"},
+                }
+            serialized.setdefault("nodes", [])
+            serialized.setdefault("couplings", [])
+            serialized.setdefault("polygons", [])
+            serialized.setdefault("hyperedges", [])
+            serialized.setdefault("metadata", {})
+            gamma = None
+            if "statevector" not in payload:
+                preliminary = analyze_many_body_laffita(
+                    state, n_modes, correlation_max_order=1
+                )
+                gamma = np.asarray([
+                    [complex(value["real"], value["imag"]) for value in row]
+                    for row in preliminary["one_body_correlation_matrix"]
+                ], dtype=np.complex128)
+            diagnostics = {
+                "physical_invariants": {
+                    "state_norm": float(np.trace(state).real),
+                    "particle_number_expectation": float(np.trace(gamma).real) if gamma is not None else None,
+                    "natural_occupation_spectrum": (
+                        [float(value) for value in np.linalg.eigvalsh(gamma)]
+                        if gamma is not None else None
+                    ),
+                    "energy_expectation": float(np.trace(state @ hamiltonian).real),
+                    "fermion_parity_expectation": float(sum(
+                        ((-1) ** index.bit_count()) * float(np.real(state[index, index]))
+                        for index in range(dimension)
+                    )),
+                },
+                "geometric_invariants": {
+                    "topology": None,
+                    "polygons": serialized["polygons"],
+                    "status": "mode_geometry_supplied_by_caller" if serialized["nodes"] else "geometry_not_supplied_for_mixed_state",
+                },
+            }
+
+        known_mode_ids = {f"mode:{mode}" for mode in range(n_modes)}
+        known_mode_ids.update(str(node["id"]) for node in serialized["nodes"] if "id" in node)
         interaction_hyperedges = _hyperedges_from_payload(
             payload.get("hyperedges", []), known_mode_ids
         )
@@ -673,15 +733,30 @@ def many_body(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
             payload.get("interaction_terms", []), n_modes, known_mode_ids
         ))
         serialized["hyperedges"] = interaction_hyperedges
+
         mode_nodes = []
         for node in serialized["nodes"]:
             metadata = node.get("metadata", {})
+            mode_index = metadata.get("mode_index", node.get("mode_index"))
+            if mode_index is None:
+                continue
+            if "R_components" in node:
+                o1, o2 = node["R_components"]["O1"], node["R_components"]["O2"]
+            else:
+                observables = node.get("observables", {})
+                o1 = node.get("o1", observables.get(x_observable, 0.0))
+                o2 = node.get("o2", observables.get(y_observable, 0.0))
+            amplitude = node.get("amplitude", {})
+            if "modulus" not in amplitude and "real" not in amplitude:
+                occupation = node.get("occupation_probability", metadata.get("occupation_probability", 0.0))
+                amplitude = {"real": float(np.sqrt(max(0.0, float(occupation)))), "imag": 0.0}
             mode_nodes.append({
-                "mode_index": metadata.get("mode_index"),
-                "o1": node["R_components"]["O1"],
-                "o2": node["R_components"]["O2"],
-                "amplitude": node["amplitude"],
+                "mode_index": int(mode_index),
+                "o1": float(o1),
+                "o2": float(o2),
+                "amplitude": amplitude,
             })
+
         maximum_order = payload.get("correlation_max_order")
         if maximum_order is None and n_modes > 8:
             maximum_order = 2
@@ -700,7 +775,8 @@ def many_body(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
             for mode in group["mode_indices"]:
                 partial_memberships.setdefault(str(mode), []).append(group["id"])
         for node in serialized["nodes"]:
-            mode_index = node.get("metadata", {}).get("mode_index")
+            metadata = node.get("metadata", {})
+            mode_index = metadata.get("mode_index", node.get("mode_index"))
             node["partial_configuration_groups"] = partial_memberships.get(str(mode_index), [])
             node["collective_groups"] = analysis["node_collective_memberships"].get(str(mode_index), [])
         analysis["correlation_hierarchy"]["truncated_by_complexity_policy"] = bool(
@@ -714,9 +790,10 @@ def many_body(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
         partial_projection_nodes = []
         for original in serialized["nodes"]:
             projected = dict(original)
-            mode_index = projected.get("metadata", {}).get("mode_index")
+            metadata = projected.get("metadata", {})
+            mode_index = metadata.get("mode_index", projected.get("mode_index"))
             group = partial_group_by_mode.get(int(mode_index)) if mode_index is not None else None
-            if group and group.get("coincident_position") is not None:
+            if group and group.get("coincident_position") is not None and "position3d" in projected:
                 projected["individual_position3d"] = list(projected["position3d"])
                 projected["partial_position"] = dict(group["coincident_position"])
                 projected["projected_position3d"] = [
@@ -739,19 +816,26 @@ def many_body(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
             "preserves_individual_positions": True,
             "partial_map": "pi: complete fermionic mode -> selected partial quantum numbers",
         }
-        return {
-            "schema_version": "laffita-many-body-engine/1.0",
+        state_fields = (
+            {"statevector": [
+                {"real": float(value.real), "imag": float(value.imag)} for value in state
+            ]}
+            if pure else
+            {"density_matrix": [
+                [{"real": float(value.real), "imag": float(value.imag)} for value in row]
+                for row in state
+            ]}
+        )
+        response = {
+            "schema_version": "laffita-many-body/1.0",
             "engine": "Espacio de Laffita",
             "graph_type": "mode",
+            "state_kind": "pure" if pure else "mixed",
+            "stateKind": "many_body",
             "x_observable": x_observable,
             "y_observable": y_observable,
             "n_modes": n_modes,
             "mode_count": n_modes,
-            "stateKind": "many_body",
-            "statevector": [
-                {"real": float(value.real), "imag": float(value.imag)}
-                for value in state
-            ],
             "hamiltonian": [
                 [{"real": float(value.real), "imag": float(value.imag)} for value in row]
                 for row in hamiltonian
@@ -759,7 +843,10 @@ def many_body(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
             "mode_momenta": payload.get("mode_momenta"),
             "mode_labels": mode_labels,
             "vertex_semantics": "independent_fermionic_field_modes",
-            "amplitude_semantics": "complex_basis_amplitudes_retained; mode_embedding_uses_sqrt_occupation_and_relative_coherence",
+            "amplitude_semantics": (
+                "complex_basis_amplitudes_retained; mode_embedding_uses_sqrt_occupation_and_relative_coherence"
+                if pure else "mixed_density_matrix; mode_occupation_is_not_a_pure_state_amplitude"
+            ),
             "space": serialized,
             "partial_configuration_projection": partial_projection,
             "default_state_space": "mode:mode",
@@ -767,10 +854,12 @@ def many_body(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
             "couplings": serialized["couplings"],
             "polygons": serialized["polygons"],
             "hyperedges": serialized["hyperedges"],
-            "physical_invariants": diagnostics["physical_invariants"],
-            "geometric_invariants": diagnostics["geometric_invariants"],
+            "physical_invariants": diagnostics.get("physical_invariants"),
+            "geometric_invariants": diagnostics.get("geometric_invariants"),
             **analysis,
+            **state_fields,
         }
+        return response
     except KeyError as exc:
         raise HTTPException(status_code=422, detail={"code": "missing_many_body_input", "field": str(exc)}) from exc
     except (TypeError, ValueError, OverflowError, ArithmeticError) as exc:
