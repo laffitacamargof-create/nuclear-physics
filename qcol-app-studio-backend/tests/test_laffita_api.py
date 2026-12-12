@@ -74,6 +74,7 @@ class LaffitaApiTests(unittest.TestCase):
     def test_time_dependent_endpoint_interpolates_hermitian_samples(self):
         result = evolve({
             "n_modes": 1,
+            "graph_type": "fock",
             "initial_state": [{"real": 1, "imag": 0}, {"real": 0, "imag": 0}],
             "hamiltonian_samples": [
                 {"time": 0.0, "matrix": [[0, 0], [0, 0]]},
