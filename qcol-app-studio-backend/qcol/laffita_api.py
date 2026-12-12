@@ -545,7 +545,11 @@ def geometry(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
     try:
         from .laffita_geometry import analyze_laffita_geometry
         space = _space_from_payload(payload["space"])
-        result = analyze_laffita_geometry(space, metric_scales=payload.get("metric_scales"))
+        result = analyze_laffita_geometry(
+            space,
+            metric_scales=payload.get("metric_scales"),
+            correlation_metric_scales=payload.get("correlation_metric_scales"),
+        )
         return {
             "schema_version": "laffita-geometry/1.0",
             "engine": "Espacio de Laffita",
