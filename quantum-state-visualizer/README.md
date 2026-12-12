@@ -158,3 +158,9 @@ The Euclidean perimeter and area of a polygon in this embedding are geometric de
 
 
 The interface renders graph cycles as filled polygons. Their perimeter and vector-area magnitude are computed in the same per-axis normalized coordinates used by the canvas, so they describe the displayed embedding rather than a universal physical invariant. The separate invariant panel reports state norm, particle-number expectation and sector probabilities, fermion-parity expectation, energy expectation, probability normalization, and the one-body natural-occupation spectrum when available. Under a unitary basis change, compare the physical invariants separately from graph connectivity and normalized polygon measures.
+
+## Many-body entanglement and parity
+
+The many-body analysis computes the fermionic correlation hierarchy with the public convention `Gamma[i,j] = <a_i† a_j>`, CAR-reordered reduced density matrices, and collective-mode diagnostics. Local parity superselection is enabled by default: for a pure state with definite global parity, the reported accessible entanglement is resolved into local parity sectors. If the global state mixes parity sectors, that accessible measure is marked unavailable rather than guessed. The control can be disabled explicitly when the physical model does not impose that restriction.
+
+For mixed states, reduced-state entropy is reported as mixedness only. No entanglement hyperedge is created without a declared separability criterion. Pure-state entanglement hyperedges are state-dependent candidates and carry the partition, criterion and parity scope in their metadata.
