@@ -1070,10 +1070,21 @@ def apply_operators(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
             else np.zeros((dimension, dimension), dtype=np.complex128)
         )
         x_name, y_name = str(payload["x_observable"]), str(payload["y_observable"])
+        observable_matrices = payload.get("observable_matrices")
+        if observable_matrices:
+            observable_matrices = {
+                key: {
+                    **{k: v for k, v in spec.items() if k != "matrix"},
+                    "matrix": _complex_array(
+                        spec["matrix"], name=f"observable_matrices.{key}.matrix", matrix=True
+                    ),
+                }
+                for key, spec in observable_matrices.items()
+            }
         common = {
             "x_observable": x_name,
             "y_observable": y_name,
-            "observable_matrices": payload.get("observable_matrices"),
+            "observable_matrices": observable_matrices,
             "mode_momenta": payload.get("mode_momenta"),
             "units": payload.get("units"),
         }
