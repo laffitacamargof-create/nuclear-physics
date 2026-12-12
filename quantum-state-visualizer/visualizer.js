@@ -449,6 +449,7 @@
       const interactionTerms=JSON.parse($("manyBodyInteractionTerms").value.trim()||"[]");
       const hyperedges=JSON.parse($("laffitaHyperedges").value.trim()||"[]");
       if(!Array.isArray(interactionTerms)||!Array.isArray(hyperedges))throw new Error("Interacciones e hiperaristas deben ser arreglos JSON.");
+      if(graphType==="fock"&&(interactionTerms.length||hyperedges.length))throw new Error("Las hiperaristas y las interacciones de orden superior requieren la representación de modos.");
       const payload={n_modes:n,statevector:initial,hamiltonian:data.hamiltonian,graph_type:graphType,
         x_observable:state.axisX,y_observable:state.axisY,operations:[request],
         observable_matrices:data.observable_matrices,mode_momenta:data.mode_momenta,
@@ -542,6 +543,7 @@
       if(!Array.isArray(interactionTerms)||!Array.isArray(hyperedges))throw new Error("Las interacciones y las hiperaristas deben ser arreglos JSON.");
       if(!Array.isArray(times)||!times.length)throw new Error("Los tiempos deben ser un arreglo JSON no vacío.");
       if(samples&&(!Array.isArray(samples)||samples.length<2||!samples.every(item=>item&&Number.isFinite(Number(item.time))&&Array.isArray(item.matrix))))throw new Error("Las muestras deben tener formato [{time,matrix},…].");
+      if(graphType==="fock"&&(interactionTerms.length||hyperedges.length))throw new Error("Las hiperaristas y las interacciones de orden superior pertenecen al grafo de modos; selecciona esa representación.");
       const payload={n_modes:n,initial_state:initial,hamiltonian:data.hamiltonian,times,
         x_observable:state.axisX,y_observable:state.axisY,graph_type:graphType,
         mode_momenta:data.mode_momenta,mode_labels:data.mode_labels,units:data.units,
