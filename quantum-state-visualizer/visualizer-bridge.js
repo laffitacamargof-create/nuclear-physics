@@ -94,8 +94,21 @@
 
   window.addEventListener("message", async event => {
     const message = event.data;
-    if (event.source !== frame?.contentWindow || message?.type !== "QSV_OPERATOR_REQUEST") return;
+    if (event.source !== frame?.contentWindow) return;
     if (targetOrigin && event.origin !== targetOrigin) return;
+    if (message?.type === "QSV_LAFFITA_REQUEST") {
+      try {
+        const result = await requestLaffita(message.operation, message.payload);
+        frame.contentWindow.postMessage({ type: "QSV_LAFFITA_RESULT", operation: message.operation, ok: true }, targetOrigin || event.origin);
+      } catch (error) {
+        frame.contentWindow.postMessage({
+          type: "QSV_LAFFITA_RESULT", operation: message.operation,
+          ok: false, error: String(error?.message || error)
+        }, targetOrigin || event.origin);
+      }
+      return;
+    }
+    if (message?.type !== "QSV_OPERATOR_REQUEST") return;
     const runId = String(message.run_id || "");
     if (!runId || !Array.isArray(message.operations)) return;
     try {
