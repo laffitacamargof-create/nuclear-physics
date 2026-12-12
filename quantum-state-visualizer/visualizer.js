@@ -104,8 +104,8 @@
       current_state_space:id,
       x_observable:base.x_observable||base.state_observable_spaces?.[0]?.id||state.axisX,
       y_observable:base.y_observable||state.axisY,
-      vertex_semantics:isMode?"independent_fermionic_field_modes":"complete_fermionic_fock_configurations",
-      geometryCycles:structuredClone(rep.cycles||[])
+      vertex_semantics:id==="partial:configuration"||isMode||base.graph_type==="mode"?"independent_fermionic_field_modes":"complete_fermionic_fock_configurations",
+      geometryCycles:structuredClone(rep.cycles||rep.polygons||[])
     };
     state.selected=state.data.nodes[0]?.id??null;
     configureAxes(state.data,true);
@@ -287,7 +287,7 @@
       const coords=points.map(n=>[
         axisValue(n,allNodes.indexOf(n),state.axisX)/rangeX,
         axisValue(n,allNodes.indexOf(n),state.axisY)/rangeY,
-        amplitude(n)/rangeZ
+        (state.data.current_state_space==="partial:configuration"&&n.partial_position?Number(n.partial_position.z):amplitude(n))/rangeZ
       ]);
       let perimeter=0,area=[0,0,0];
       for(let k=0;k<coords.length;k++){
