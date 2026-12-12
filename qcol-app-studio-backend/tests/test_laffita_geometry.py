@@ -17,6 +17,7 @@ class LaffitaGeometryTests(unittest.TestCase):
         )
         candidate = result["candidate_complex_amplitude_metric"]["distance_matrix"]
         self.assertAlmostEqual(candidate[0][1], 4.0)
+        self.assertEqual(result["candidate_complex_amplitude_metric"]["metric_axioms"]["status"], "metric")
         pair = result["pairwise_amplitude_relations"][0]
         self.assertAlmostEqual(pair["delta_amplitude_modulus"], 0.0)
         self.assertAlmostEqual(pair["delta_probability"], 0.0)
@@ -45,6 +46,33 @@ class LaffitaGeometryTests(unittest.TestCase):
         self.assertTrue(metric["available"])
         expected = np.sqrt(1 + 4 + (0.5 - np.sqrt(0.75))**2 + 0.05)
         self.assertAlmostEqual(metric["distance_matrix"][0][1], expected)
+
+    def test_candidate_correlation_distance_is_not_assumed_to_be_a_metric(self):
+        root_two = np.sqrt(0.5)
+        space = LaffitaSpace(nodes=(
+            LaffitaNode("a", 0, 0, root_two, metadata={
+                "mode_index": 0, "occupation_probability": 0.5,
+                "coherence_row": [{"mode": 2, "real": 0.5, "imag": 0.0}],
+            }),
+            LaffitaNode("b", 0, 0, root_two, metadata={
+                "mode_index": 1, "occupation_probability": 0.5,
+                "coherence_row": [],
+            }),
+            LaffitaNode("c", 0, 0, root_two, metadata={
+                "mode_index": 2, "occupation_probability": 0.5,
+                "coherence_row": [{"mode": 0, "real": 0.5, "imag": 0.0}],
+            }),
+        ))
+        result = analyze_laffita_geometry(
+            space,
+            correlation_metric_scales={
+                "s_o1": 1, "s_o2": 1, "s_occupation": 1, "s_coherence": 1,
+            },
+        )
+        report = result["candidate_correlation_metric"]["metric_axioms"]
+        self.assertEqual(report["status"], "not_metric")
+        self.assertFalse(report["axioms"]["triangle_inequality"])
+        self.assertGreater(report["diagnostics"]["maximum_triangle_violation"], 0.0)
 
     def test_euclidean_gram_and_affine_rank(self):
         space = LaffitaSpace(nodes=(
