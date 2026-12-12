@@ -275,7 +275,7 @@ def evolve(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
                 for key, spec in (observable_matrices or {}).items()
             },
             "amplitude_semantics": (
-                "complex_mode_amplitude_with_relative_coherence_phase"
+                "sqrt_mode_occupation_with_coherences_stored_separately"
                 if graph_type == "mode"
                 else "complex_probability_amplitude_in_selected_basis"
             ),
@@ -1143,7 +1143,7 @@ def apply_operators(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
             ),
             "basis_id": serialized["metadata"].get("basis_id"),
             "amplitude_semantics": (
-                "complex_mode_amplitude_with_relative_coherence_phase" if graph_type == "mode"
+                "sqrt_mode_occupation_with_coherences_stored_separately" if graph_type == "mode"
                 else "complex_probability_amplitude_in_selected_basis"
             ),
             "nodes": serialized["nodes"],
