@@ -2,7 +2,7 @@ import unittest
 
 from fastapi import HTTPException
 
-from qcol.laffita_api import apply_operators, change_basis, compare_invariants, evolve, quantum_geometry, reconfigure, topology
+from qcol.laffita_api import apply_operators, change_basis, compare_invariants, evolve, many_body, quantum_geometry, reconfigure, topology
 
 
 class LaffitaApiTests(unittest.TestCase):
@@ -236,6 +236,27 @@ class LaffitaApiTests(unittest.TestCase):
         self.assertEqual(result["schema_version"], "laffita-quantum-geometry/1.0")
         self.assertEqual(result["quantum_geometry"]["snapshot_count"], 2)
         self.assertEqual(len(result["hamiltonian_spectral_invariants"]["eigenvalues"]), 2)
+
+    def test_many_body_endpoint_returns_correlators_partial_groups_and_collective_overlaps(self):
+        result = many_body({
+            "n_modes": 2,
+            "statevector": [1 / 2**0.5, 0, 0, 1 / 2**0.5],
+            "hamiltonian": [[0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]],
+            "x_observable": "momentum",
+            "y_observable": "energy",
+            "mode_momenta": [-1, 1],
+            "mode_labels": [
+                {"n": 1, "l": 0, "ml": 0, "ms": "+1/2"},
+                {"n": 1, "l": 0, "ml": 0, "ms": "-1/2"},
+            ],
+            "partial_keys": ["n", "l", "ml"],
+            "collective_sets": [{"id": "spin-pair", "modes": [0, 1]}],
+        })
+        self.assertEqual(result["schema_version"], "laffita-many-body-engine/1.0")
+        self.assertEqual(result["partial_configuration_groups"][0]["mode_indices"], [0, 1])
+        self.assertTrue(result["collective_overlaps"][0]["entangled_across_declared_cut"] is False)
+        self.assertEqual(result["correlation_hierarchy"]["max_order_computed"], 2)
+        self.assertEqual(len(result["nodes"]), 2)
 
     def test_invalid_input_returns_422(self):
         with self.assertRaises(HTTPException) as raised:
