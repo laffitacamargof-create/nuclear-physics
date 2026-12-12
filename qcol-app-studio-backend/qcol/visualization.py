@@ -74,6 +74,25 @@ def _declared_mode_momenta(mapping_metadata: Mapping[str, Any], n_qubits: int):
     return tuple(values)
 
 
+def _normalized_mode_labels(mapping_metadata: Mapping[str, Any], n_qubits: int):
+    raw = mapping_metadata.get("mode_labels", ())
+    if isinstance(raw, str):
+        raw = [line.strip() for line in raw.splitlines() if line.strip()]
+    if not isinstance(raw, (list, tuple)) or len(raw) != n_qubits:
+        return raw
+    if all(isinstance(item, Mapping) and "index" in item for item in raw):
+        raw = sorted(raw, key=lambda item: int(item["index"]))
+    normalized = []
+    for index, item in enumerate(raw):
+        if isinstance(item, Mapping):
+            metadata = item.get("metadata", {})
+            metadata = metadata if isinstance(metadata, Mapping) else {}
+            normalized.append({**dict(item), **dict(metadata), "index": index})
+        else:
+            normalized.append({"index": index, "label": str(item)})
+    return normalized
+
+
 def _occupation_momentum(occupation: tuple[int, ...], mode_momenta):
     if mode_momenta is None:
         return None
@@ -366,6 +385,7 @@ def build_visualization_payload(record: Any) -> Dict[str, Any]:
     if not isinstance(mapping_metadata, Mapping):
         mapping_metadata = {}
     mode_momenta = _declared_mode_momenta(mapping_metadata, n_qubits)
+    mode_labels = _normalized_mode_labels(mapping_metadata, n_qubits)
     observable_matrices = _declared_observable_matrices(artifact, n_qubits)
     occupations = tuple(combinations(range(n_qubits), particle_number))
     cirq_indices = tuple(_cirq_statevector_index(item, n_qubits) for item in occupations)
@@ -427,7 +447,7 @@ def build_visualization_payload(record: Any) -> Dict[str, Any]:
         n_qubits,
         observable_matrices=observable_matrices,
         mode_momenta=mode_momenta,
-        mode_labels=mapping_metadata.get("mode_labels", ()),
+        mode_labels=mode_labels,
         units={
             "energy": (getattr(artifact, "units", {}) or {}).get("energy", "unspecified"),
             "momentum": momentum_unit,
@@ -469,7 +489,7 @@ def build_visualization_payload(record: Any) -> Dict[str, Any]:
         "hamiltonian": [
             [_complex_json(value) for value in row] for row in hamiltonian
         ],
-        "mode_labels": mapping_metadata.get("mode_labels"),
+        "mode_labels": mode_labels,
         "mode_momenta": mode_momenta,
         "observable_matrices": {
             key: {
