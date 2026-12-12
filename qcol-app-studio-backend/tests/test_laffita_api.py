@@ -252,7 +252,7 @@ class LaffitaApiTests(unittest.TestCase):
             "partial_keys": ["n", "l", "ml"],
             "collective_sets": [{"id": "spin-pair", "modes": [0, 1]}],
         })
-        self.assertEqual(result["schema_version"], "laffita-many-body-engine/1.0")
+        self.assertEqual(result["schema_version"], "laffita-many-body/1.0")
         self.assertEqual(result["partial_configuration_groups"][0]["mode_indices"], [0, 1])
         self.assertTrue(result["collective_overlaps"][0]["genuine_multipartite_entanglement_candidate"])
         self.assertEqual(result["correlation_hierarchy"]["max_order_computed"], 2)
