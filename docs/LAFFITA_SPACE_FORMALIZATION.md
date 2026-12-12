@@ -43,8 +43,11 @@ La álgebra se expone mediante POST /laffita/reconfigure.
 
 ### qcol/laffita_space.py
 Define nodos con amplitud compleja, acoplamientos con pesos complejos, cadenas y polígonos; valida identificadores y referencias; calcula desplazamientos complejos, área vectorial orientada, perímetro y
-residuo de planaridad. En ciclos no planos etiqueta la magnitud como norma del
-área vectorial, no como área superficial. La topología no se infiere de distancias.
+residuo de planaridad. En ciclos no planos informa por separado la norma del
+área vectorial y el área superficial de una triangulación en abanico desde el
+primer vértice; la regla de triangulación queda serializada y no se confunde
+con un área superficial única independiente de la triangulación. La topología
+no se infiere de distancias.
 
 ### qcol/laffita_topology.py
 Construye cadenas desde caminos declarados y polígonos desde ciclos del grafo de acoplamiento. Calcula componentes conexos, rango cíclico (β₁ = E − V + β₀) y característica de Euler. La enumeración de todos los ciclos simples puede crecer exponencialmente y por eso tiene un límite configurable.
@@ -175,8 +178,11 @@ tensor de inercia y rango afín. También informa por pares:
 - fase relativa;
 - probabilidades de interferencia `|A_i+A_j|²` y `|A_i-A_j|²`.
 
-Cuando se proporcionan escalas positivas, evalúa la métrica candidata del
-documento:
+Cuando las fases relativas están determinadas por las coherencias, y se
+proporcionan escalas positivas, evalúa la métrica candidata del documento.
+Si alguna fase necesaria es indeterminada, el motor retira esa métrica y las
+diferencias complejas/interferencias dependientes de ella en lugar de asignar
+una fase arbitraria:
 `d_ij=ell*sqrt((ΔO1/s1)^2+(ΔO2/s2)^2+|ΔA|^2/sA^2)`.
 La respuesta la etiqueta como métrica representacional candidata, dependiente
 de la convención de fase de la base, no como distancia física universal.
@@ -268,6 +274,9 @@ El proyecto `formalization/lean` contiene una primera formalización verificable
 - `Laffita.Algebra`: amplitud compleja, no negatividad de la probabilidad,
   expansión normalizada, desplazamientos nodales y leyes de identidad,
   composición asociativa e inversa de la reconfiguración.
+- `Laffita.Geometry`: altura de amplitud Z=|c|, identidad Born P=Z²,
+  altura generalizada √N, no negatividad de una distancia candidata compleja
+  y no negatividad de probabilidades de interferencia.
 - `Laffita.Hypergraph`: conjuntos de entradas/salidas independientes,
   clasificación de los cuatro casos y demostración de que una misma entidad
   puede pertenecer simultáneamente a entradas y salidas.
