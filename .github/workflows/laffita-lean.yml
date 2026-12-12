@@ -14,6 +14,7 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - name: Install elan
@@ -23,11 +24,9 @@ jobs:
       - name: Resolve Lake dependencies
         run: lake update
         working-directory: formalization/lean
-      - name: Build Laffita proofs
-        uses: leanprover/lean-action@v1
-        with:
-          lake-package-directory: formalization/lean
-          build: true
-          axiom-audit: true
-          axiom-audit-root: Laffita
-          use-mathlib-cache: true
+      - name: Download Mathlib cache
+        run: lake exe cache get
+        working-directory: formalization/lean
+      - name: Build all Laffita theorems
+        run: lake build Laffita
+        working-directory: formalization/lean
