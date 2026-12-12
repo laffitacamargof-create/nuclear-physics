@@ -284,7 +284,7 @@ def _node_amplitude_modulus(node: Mapping[str, Any]) -> float:
 
 
 def analyze_many_body_laffita(
-    state: Sequence[complex],
+    state: Sequence[complex] | Sequence[Sequence[complex]],
     n_modes: int,
     *,
     mode_labels: Sequence[Any] | None = None,
@@ -295,10 +295,25 @@ def analyze_many_body_laffita(
     collective_scale: float = 1.0,
     correlation_max_order: int | None = None,
 ) -> dict[str, Any]:
-    """Compute partial coincidences, overlapping collective groups and correlators."""
-    psi = _statevector(state, n_modes)
+    """Analyze pure or mixed fermionic states without conflating mixedness and entanglement."""
+    raw = np.asarray(state, dtype=np.complex128)
+    pure = raw.ndim == 1
+    psi = _statevector(raw, n_modes) if pure else None
+    rho = None if pure else _density_matrix(raw, n_modes)
+    state_data = psi if pure else rho
     if not np.isfinite(collective_scale) or collective_scale <= 0:
         raise ValueError("collective_scale must be finite and positive.")
+
+    hierarchy = fermionic_correlation_hierarchy(
+        state_data, n_modes, max_order=correlation_max_order
+    )
+    one_body = hierarchy["correlations"]["1"]
+    one_body_complex = np.asarray([
+        [complex(item["real"], item["imag"]) for item in row]
+        for row in one_body["tensor"]
+    ], dtype=np.complex128)
+    occupations = np.clip(np.real(np.diag(one_body_complex)), 0.0, 1.0)
+
     groups = partial_configuration_groups(mode_labels, n_modes, partial_keys)
     node_by_index = {
         int(node.get("mode_index")): node
@@ -309,25 +324,22 @@ def analyze_many_body_laffita(
     for group in groups:
         members = group["mode_indices"]
         coords = [node_by_index[index] for index in members if index in node_by_index]
+        partial_occupation = float(sum(float(occupations[mode]) for mode in members))
+        group["partial_occupation_expectation"] = partial_occupation
         if coords and len(coords) == len(members):
             x = float(np.mean([float(item["o1"]) for item in coords]))
             y = float(np.mean([float(item["o2"]) for item in coords]))
-            partial_occupation = float(sum(
-                _node_amplitude_modulus(item) ** 2
-                for item in coords
-            ))
             z = float(np.sqrt(partial_occupation))
             group["coincident_position"] = {"x": x, "y": y, "z": z}
-            group["partial_occupation_expectation"] = partial_occupation
             group["coincidence_rule"] = "arithmetic_mean_for_O1_O2_and_sqrt_of_summed_mode_occupations_for_Z"
         else:
             group["coincident_position"] = None
-            group["partial_occupation_expectation"] = None
-            group["coincidence_rule"] = "coordinates_not_supplied"
+            group["coincidence_rule"] = "partial_occupation_computed_but_geometric_coordinates_not_supplied"
         partial_positions.append(group)
 
     collective_results = []
     memberships: dict[int, list[str]] = {index: [] for index in range(n_modes)}
+    used_ids: set[str] = set()
     for index, item in enumerate(collective_sets or []):
         members = tuple(int(mode) for mode in item.get("modes", []))
         if not members or len(set(members)) != len(members):
@@ -335,40 +347,62 @@ def analyze_many_body_laffita(
         if any(mode < 0 or mode >= n_modes for mode in members):
             raise ValueError("A collective set references a mode outside the register.")
         group_id = str(item.get("id", f"collective_{index+1}"))
-        if set(members) == set(range(n_modes)) and n_modes >= 2:
-            partitions = []
-            anchor = min(members)
-            remaining = [mode for mode in members if mode != anchor]
-            for size in range(0, len(remaining) + 1):
-                for tail in combinations(remaining, size):
-                    left = tuple(sorted((anchor, *tail)))
-                    if len(left) == n_modes:
-                        continue
-                    partitions.append(_partition_metrics(psi, n_modes, left))
-            metrics = min(
-                partitions,
-                key=lambda part: part["normalized_cut_entanglement_intensity"],
-            )
-            intensity = metrics["normalized_cut_entanglement_intensity"]
-            criterion = "minimum_normalized_linear_entropy_over_all_bipartitions"
-            entangled = bool(intensity > entanglement_tolerance)
-            genuine_multipartite_candidate = entangled
+        if group_id in used_ids:
+            raise ValueError("Collective set identifiers must be unique.")
+        used_ids.add(group_id)
+
+        if pure:
+            if set(members) == set(range(n_modes)) and n_modes >= 2:
+                partitions = []
+                anchor = min(members)
+                remaining = [mode for mode in members if mode != anchor]
+                for size in range(0, len(remaining) + 1):
+                    for tail in combinations(remaining, size):
+                        left = tuple(sorted((anchor, *tail)))
+                        if len(left) == n_modes:
+                            continue
+                        partitions.append(_partition_metrics(state_data, n_modes, left))
+                metrics = min(
+                    partitions,
+                    key=lambda part: part["normalized_cut_entanglement_intensity"],
+                )
+                intensity = metrics["normalized_cut_entanglement_intensity"]
+                criterion = "minimum_normalized_linear_entropy_over_all_bipartitions"
+                entangled = bool(intensity > entanglement_tolerance)
+                genuine_multipartite_candidate = entangled
+            else:
+                metrics = _partition_metrics(state_data, n_modes, members)
+                intensity = metrics["normalized_cut_entanglement_intensity"]
+                entangled = bool(metrics["cut_defined"] and intensity > entanglement_tolerance)
+                criterion = "pure_state_mode_cut_linear_entropy"
+                genuine_multipartite_candidate = False
         else:
-            metrics = _partition_metrics(psi, n_modes, members)
-            intensity = metrics["normalized_cut_entanglement_intensity"]
-            entangled = bool(metrics["cut_defined"] and intensity > entanglement_tolerance)
-            criterion = "pure_state_mode_cut_linear_entropy"
-            genuine_multipartite_candidate = False
+            metrics = _partition_metrics(state_data, n_modes, members)
+            intensity = None
+            entangled = None
+            criterion = "mixed_state_requires_explicit_separability_criterion"
+            genuine_multipartite_candidate = None
+            metrics["interpretation"] = "subsystem_mixedness_only; not an entanglement certificate"
+
         coords = [node_by_index[mode] for mode in members if mode in node_by_index]
         if len(coords) == len(members):
             x = float(item["x"]) if "x" in item else float(np.mean([float(node["o1"]) for node in coords]))
             y = float(item["y"]) if "y" in item else float(np.mean([float(node["o2"]) for node in coords]))
             xy_rule = "explicit_collective_observables" if "x" in item and "y" in item else "arithmetic_mean_of_member_observables"
+        elif "x" in item and "y" in item:
+            x, y = float(item["x"]), float(item["y"])
+            xy_rule = "explicit_collective_observables"
         else:
-            x = float(item["x"]) if "x" in item else 0.0
-            y = float(item["y"]) if "y" in item else 0.0
-            xy_rule = "explicit_collective_observables" if "x" in item and "y" in item else "origin_placeholder_coordinates_unavailable"
-        z = collective_scale * float(np.sqrt(intensity)) if entangled else 0.0
+            x = y = None
+            xy_rule = "coordinates_not_supplied"
+        z = (
+            collective_scale * float(np.sqrt(intensity))
+            if pure and entangled and intensity is not None else None
+        )
+        collective_position = (
+            {"x": x, "y": y, "z": z}
+            if pure and entangled and x is not None and y is not None else None
+        )
         result = {
             "id": group_id,
             "label": str(item.get("label", group_id)),
@@ -378,11 +412,11 @@ def analyze_many_body_laffita(
             "genuine_multipartite_entanglement_candidate": genuine_multipartite_candidate,
             "entangled_across_declared_cut": entangled,
             "collective_intensity": intensity,
-            "collective_position": {"x": x, "y": y, "z": z},
+            "collective_position": collective_position,
             "collective_coordinate_rule": {
                 "xy": xy_rule,
-                "z": "collective_scale*sqrt(normalized_linear_entropy)",
-                "scale": collective_scale,
+                "z": "collective_scale*sqrt(normalized_linear_entropy)" if pure else None,
+                "scale": collective_scale if pure else None,
             },
             "overlap_semantics": (
                 "representational_shared_collective_position; individual node identities and positions are retained"
@@ -390,7 +424,7 @@ def analyze_many_body_laffita(
             "entanglement": metrics,
         }
         collective_results.append(result)
-        if entangled:
+        if entangled is True:
             for mode in members:
                 memberships[mode].append(group_id)
 
@@ -398,27 +432,44 @@ def analyze_many_body_laffita(
         result["overlapping_collective_sets"] = [
             other["id"] for other in collective_results
             if other["id"] != result["id"]
+            and result["entangled_across_declared_cut"] is True
+            and other["entangled_across_declared_cut"] is True
+            and set(result["mode_indices"]) & set(other["mode_indices"])
+        ]
+        result["candidate_set_intersections"] = [
+            other["id"] for other in collective_results
+            if other["id"] != result["id"]
             and set(result["mode_indices"]) & set(other["mode_indices"])
         ]
 
-    hierarchy = fermionic_correlation_hierarchy(
-        psi, n_modes, max_order=correlation_max_order
-    )
-    one_body = hierarchy["correlations"]["1"]
-    one_body_complex = np.asarray([
-        [complex(item["real"], item["imag"]) for item in row]
-        for row in one_body["tensor"]
-    ], dtype=np.complex128)
-    return {
-        "schema_version": "laffita-many-body/1.0",
-        "global_state": {
+    global_state: dict[str, Any]
+    if pure:
+        global_state = {
+            "state_kind": "pure",
             "basis_amplitudes": [
                 {"real": float(value.real), "imag": float(value.imag),
                  "probability": float(abs(value) ** 2)}
                 for value in psi
             ],
             "norm": float(np.vdot(psi, psi).real),
-        },
+        }
+    else:
+        eigenvalues = np.clip(np.linalg.eigvalsh(rho), 0.0, 1.0)
+        nonzero = eigenvalues[eigenvalues > 1e-14]
+        global_state = {
+            "state_kind": "mixed",
+            "density_matrix": [
+                [{"real": float(value.real), "imag": float(value.imag)} for value in row]
+                for row in rho
+            ],
+            "trace": float(np.trace(rho).real),
+            "purity": float(np.sum(eigenvalues ** 2)),
+            "von_neumann_entropy_nats": float(-np.sum(nonzero * np.log(nonzero))),
+        }
+
+    return {
+        "schema_version": "laffita-many-body/1.0",
+        "global_state": global_state,
         "partial_configuration_groups": partial_positions,
         "collective_overlaps": collective_results,
         "node_collective_memberships": {
@@ -432,6 +483,10 @@ def analyze_many_body_laffita(
             "collective_overlap_is_not_a_physical_space_coincidence": True,
             "correlation_is_not_entanglement": True,
             "hyperedges_are_not_entanglement_certificates": True,
-            "collective_cut": "S versus complement for proper subsets; minimum over bipartitions for the full pure mode set",
+            "mixed_state_entanglement_requires_separability_criterion": not pure,
+            "collective_cut": (
+                "S versus complement for proper subsets; minimum over bipartitions for the full pure mode set"
+                if pure else "mixed-state reduced entropy is subsystem mixedness, not an entanglement certificate"
+            ),
         },
     }
