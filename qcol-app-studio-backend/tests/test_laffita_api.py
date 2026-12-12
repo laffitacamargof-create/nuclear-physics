@@ -44,6 +44,8 @@ class LaffitaApiTests(unittest.TestCase):
         self.assertEqual(result["vertex_semantics"], "independent_fermionic_field_modes")
         self.assertEqual(result["amplitude_semantics"], "complex_mode_amplitude_with_relative_coherence_phase")
         self.assertEqual(len(result["nodes"]), 2)
+        self.assertEqual(result["hyperedges"][0]["port_semantics"], "directed")
+        self.assertEqual(result["hyperedges"][0]["overlapping_ports"], ["mode:0", "mode:1"])
         self.assertEqual(len(result["frames"][1]["nodes"]), 2)
         self.assertEqual(result["default_state_space"], "mode:mode")
         self.assertEqual(result["frames"][0]["metadata"]["basis_id"], "independent_fermionic_modes")
@@ -271,6 +273,12 @@ class LaffitaApiTests(unittest.TestCase):
             ],
             "partial_keys": ["n", "l", "ml"],
             "collective_sets": [{"id": "spin-pair", "modes": [0, 1]}],
+            "interaction_terms": [{
+                "id": "density-density",
+                "creation_modes": [0, 1],
+                "annihilation_modes": [0, 1],
+                "coefficient": 0.5,
+            }],
         })
         self.assertEqual(result["schema_version"], "laffita-many-body/1.0")
         self.assertEqual(result["partial_configuration_groups"][0]["mode_indices"], [0, 1])
