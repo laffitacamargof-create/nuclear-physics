@@ -35,12 +35,12 @@ When embedding connector.html as the iframe URL instead, the parent can call `co
 
 ## Payload contract
 
-- `nodes[].id`, `label`: stable basis-state identity.
-- `nodes[].momentum`: X coordinate, only when the selected basis makes this value well-defined or the host has computed a declared per-node projection.
-- `nodes[].energy`: Y coordinate, such as a diagonal Hamiltonian element in the declared basis. It is not automatically the total energy.
-- `nodes[].amplitude`: real magnitude or complex value `{real, imag}`; Z uses the magnitude.
-- `nodes[].phase`: optional phase in radians; for complex amplitudes it is derived from the real/imaginary components.
-- `couplings[]`: off-diagonal Hamiltonian matrix elements. Edges are created from these values, never from geometric proximity.
+- In the canonical graph, `nodes[].id` identifies an independent fermionic mode, not a particle or a Fock configuration.
+- `nodes[].o1` and `nodes[].o2` are the selected mode-resolved physical-observable coordinates.
+- `nodes[].amplitude` is the nonnegative mode coordinate (Z_i=\sqrt{D_{ii}}); its square is the expected occupation (D_{ii}). In the one-particle sector it equals (|c_i|).
+- Complex relative phases and coherence are stored in the one-body density matrix `D_ij` / `coherence_row`, not invented as a phase of (Z_i).
+- `couplings[]` contains nonzero off-diagonal one-body Hamiltonian matrix elements. Edges are created from these values, never from geometric proximity.
+- The full Fock statevector and `fock_occupation_lattice` remain available as auxiliary state/configuration data; their coefficients (C_n) are not the vertices of the canonical mode graph.
 - `energy`: total expectation/optimized energy reported by the backend.
 - `frames[]`: optional time-dependent node/coupling snapshots with `time` and `nodes`; used for temporal playback.
 - `stationaryStates[]`: optional eigenstate records with eigenenergy and node amplitudes.
@@ -61,7 +61,7 @@ Only messages from the same origin are accepted by default. Configure `window.Qu
 
 ## Eight-qubit envelope
 
-The browser engine accepts a declared `n_qubits` value from 1 to 8 and up to 256 basis-configuration nodes. A node is a basis configuration, not an individual qubit. Fixed-particle-number sectors may contain fewer nodes (for example, 28 states for eight modes and two particles).
+The browser engine accepts a declared `n_qubits` value from 1 to 8. The canonical Laffita graph contains one node per independent fermionic mode (at most 8 here). Its auxiliary Fock configuration lattice may contain up to 256 basis configurations; fixed-particle-number sectors may contain fewer (for example, 28 states for eight modes and two particles).
 
 This is the visualizer's data envelope only. The current Python mapping-analysis route reaches eight modes, but the accepted Jordan–Wigner VQE execution cell remains bounded to 2–4 modes. The current model contract also declares a four-qubit simulator limit. See [8-qubit integration and reuse plan](./8-qubit-integration.md) before claiming eight-qubit physical execution.
 
@@ -79,7 +79,7 @@ The existing ecosystem connectors remain in place. On completion, the backend ca
 
 ## Observable spaces and axes (schema qsv-physics/1.1)
 
-The vertical coordinate Z is reserved for the selected state amplitude representation: |cᵢ|, |cᵢ|², or arg(cᵢ). X and Y are independently selected from the physical coordinate spaces declared by the backend.
+The canonical vertical coordinate is (Z_i=|c_i|) in a one-particle state and (Z_i=\sqrt{D_{ii}}=\sqrt{\langle n_i\rangle}) for a general many-body state. Thus (Z_i^2) is the mode occupation probability/expectation. The complex phase is not a vertical coordinate: relative phase and coherence remain in the off-diagonal entries (D_{ij}). X and Y are independently selected from the physical coordinate spaces declared by the backend.
 
 The backend emits coordinate_spaces.x and coordinate_spaces.y. Each entry has an id, label, unit, and availability flag. Unavailable observables are not offered in the selectors. If no physical momentum is declared, X falls back to basis index and the UI says explicitly that this is not momentum.
 
@@ -101,11 +101,11 @@ Model plugins may additionally expose artifact.visualization_observables as a ma
 This keeps the visualizer independent of particle species. A neutrino, electron, proton, or another fermion model can expose its own operators and units without hardcoding particle-specific axes in the renderer.
 
 
-## Wavefunction representation selector (Z axis)
+## Auxiliary Fock-basis representations
 
-The Z-axis selector chooses the basis in which the same optimized quantum state is expanded. The default is the computational configuration basis (the position representation when the model defines its modes as position modes). The backend also constructs momentum, energy, and any model-declared Hermitian observable eigenbases.
+The state-representation selector also exposes the complete Fock-configuration lattice and optional basis expansions of the same optimized state. These are auxiliary views; they do not replace the canonical mode graph.
 
-For a selected basis operator O, the backend restricts O to the fixed-particle sector, verifies Hermiticity, diagonalizes it, and calculates coefficients cₐ = ⟨oₐ|ψ⟩. Z displays |cₐ|, |cₐ|², or arg(cₐ). These are coefficients of the same state in a different basis, not a new physical simulation.
+For a selected Hermitian basis operator O, the backend restricts O to the fixed-particle sector, verifies Hermiticity, diagonalizes it, and calculates Fock-sector coefficients (C_a=\langle o_a|\Psi\rangle). The auxiliary Fock view can display (|C_a|), (|C_a|^2), or relative phase. These coefficients describe the same state in a different basis, not a new physical simulation.
 
 X and Y remain independently selectable observables. For each basis vector |oₐ⟩, the backend supplies the expectation values ⟨oₐ|A|oₐ⟩ and ⟨oₐ|B|oₐ⟩. Energy, momentum, and model-declared spin or other operators can therefore be chosen on either horizontal axis when defined. A missing operator is not fabricated. In a degenerate eigenspace, the numerical eigensolver chooses an orthonormal basis within that subspace; individual coefficients there depend on that convention, while total probability in the degenerate subspace is invariant.
 
@@ -139,7 +139,7 @@ Fock configurations remain available as an internal diagnostic (fock_configurati
 
 The operator panel submits ordered transformations to POST /runs/{run_id}/visualization/operator through the existing pyq connector transport. Supported actions are single-mode creation and annihilation, mode transfer \(a_j^\dagger a_i\), reversed order \(a_i a_j^\dagger\), pair creation \(a_i^\dagger a_j^\dagger\), and pair annihilation \(a_j a_i\).
 
-Every ladder step applies the canonical sign \((-1)^{\#\text{ occupied modes below }i}\). Pauli-forbidden actions produce a clear zero-state error. Each nonzero operator result is normalized before the next requested operator; the product of the squared action norms is reported as the cumulative success probability. The geometry is rebuilt from the transformed state, not moved by hand. The operator sequence can be reset to the original optimized VQE state.
+Every ladder step applies the canonical sign \((-1)^{\#\text{ occupied modes below }i}\). Pauli-forbidden actions produce a clear zero-state error. Each nonzero operator result is normalized before the next requested operator; the product of the squared action norms is reported as the cumulative success probability. The geometry is rebuilt from the transformed state, not moved by hand. The operator sequence can be reset to the original optimized VQE state. The returned primary geometry remains the independent-mode graph; the complete Fock configuration lattice is retained as an auxiliary diagnostic.
 
 
 ## Primary representation: fermionic occupation lattice
