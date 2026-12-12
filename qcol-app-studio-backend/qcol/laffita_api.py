@@ -532,7 +532,7 @@ def change_basis(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
         )
         source_correlation = one_body_correlation_matrix(state, n_modes)
         target_correlation = one_body_correlation_matrix(transformed_state, n_modes)
-        expected_correlation = transform_one_body_operator_basis(source_correlation, U)
+        expected_correlation = U.T @ source_correlation @ U.conj()
         correlation_covariance_residual = float(
             np.linalg.norm(target_correlation - expected_correlation, ord="fro")
         )
