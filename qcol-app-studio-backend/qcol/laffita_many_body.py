@@ -81,13 +81,20 @@ def _apply_product(
 
 
 def fermionic_correlation_hierarchy(
-    state: Sequence[complex], n_modes: int, *, max_order: int | None = None
+    state: Sequence[complex] | Sequence[Sequence[complex]],
+    n_modes: int,
+    *,
+    max_order: int | None = None,
 ) -> dict[str, Any]:
-    """Compute Γ^(p)_{I;J}=<a†_{i1}...a†_{ip} a_{jp}...a_{j1}>."""
-    psi = _statevector(state, n_modes)
+    """Compute Γ^(p) for pure vectors or mixed density matrices."""
+    raw = np.asarray(state, dtype=np.complex128)
+    pure = raw.ndim == 1
+    psi = _statevector(raw, n_modes) if pure else None
+    rho = None if pure else _density_matrix(raw, n_modes)
     order = n_modes if max_order is None else int(max_order)
     if order < 1 or order > n_modes:
         raise ValueError("max_order must be between 1 and n_modes.")
+    dimension = 1 << n_modes
     hierarchy: dict[str, Any] = {}
     for p in range(1, order + 1):
         subsets = list(combinations(range(n_modes), p))
@@ -95,20 +102,31 @@ def fermionic_correlation_hierarchy(
         for create_modes in subsets:
             row = []
             for annihilate_modes in subsets:
-                # Rightmost operator acts first on the ket.
                 operations = [("annihilate", mode) for mode in annihilate_modes]
                 operations.extend(("create", mode) for mode in reversed(create_modes))
-                transformed = _apply_product(psi, n_modes, operations)
-                value = np.vdot(psi, transformed)
+                if pure:
+                    transformed = _apply_product(psi, n_modes, operations)
+                    value = np.vdot(psi, transformed)
+                else:
+                    operator = np.zeros((dimension, dimension), dtype=np.complex128)
+                    for basis_index in range(dimension):
+                        basis = np.zeros(dimension, dtype=np.complex128)
+                        basis[basis_index] = 1.0
+                        operator[:, basis_index] = _apply_product(basis, n_modes, operations)
+                    value = np.trace(rho @ operator)
                 row.append({"real": float(value.real), "imag": float(value.imag)})
             tensor.append(row)
         hierarchy[str(p)] = {
             "order": p,
             "mode_subsets": [list(item) for item in subsets],
             "tensor": tensor,
-            "definition": "Gamma^(p)_{I;J}=<a†_{i1}...a†_{ip} a_{jp}...a_{j1}>",
+            "definition": "Gamma^(p)_{I;J}=Tr(rho a†_{i1}...a†_{ip} a_{jp}...a_{j1})",
         }
-    return {"max_order_computed": order, "correlations": hierarchy}
+    return {
+        "max_order_computed": order,
+        "state_kind": "pure" if pure else "mixed",
+        "correlations": hierarchy,
+    }
 
 
 def _fermionic_reordered_coefficient(
