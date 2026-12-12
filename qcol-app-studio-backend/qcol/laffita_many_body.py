@@ -413,6 +413,7 @@ def analyze_many_body_laffita(
             "entanglement_criterion": criterion,
             "genuine_multipartite_entanglement_candidate": genuine_multipartite_candidate,
             "entangled_across_declared_cut": entangled,
+            "chi_S": 1 if entangled is True else 0 if entangled is False else None,
             "collective_intensity": intensity,
             "collective_position": collective_position,
             "collective_coordinate_rule": {
