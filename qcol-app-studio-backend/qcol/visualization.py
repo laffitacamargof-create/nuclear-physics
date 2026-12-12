@@ -13,6 +13,7 @@ import cirq
 import numpy as np
 from openfermion import get_sparse_operator
 
+from qcol.laffita_space import LaffitaCoupling, LaffitaNode, LaffitaPolygon, LaffitaSpace
 from qcol.fermionic_geometry import (
     apply_fermionic_operator_sequence,
     build_fermionic_mode_geometry,
@@ -299,6 +300,141 @@ def _build_state_representations(
             "cycles": [{"vertices": cycle} for cycle in _cycles(adjacency)],
         })
     return representations, spaces
+
+
+def _serialize_laffita_mode_representations(mode_geometry: Mapping[str, Any]) -> Dict[str, Any]:
+    """Materialize every mode-basis view as a proper LaffitaSpace node graph.
+
+    The raw mode solver stores observables in a dictionary. The visual/API
+    contract needs explicit (O1,O2,A) nodes so geometry and topology endpoints
+    can consume the same objects that the renderer displays.
+    """
+    coordinate_spaces = dict(mode_geometry.get("coordinate_spaces", {}))
+    x_name = coordinate_spaces.get("default_x")
+    y_name = coordinate_spaces.get("default_y")
+    if not x_name or not y_name:
+        raise ValueError("The mode geometry has no declared default physical X/Y observables.")
+
+    converted = []
+    for representation in mode_geometry.get("representations", []):
+        raw_nodes = representation.get("nodes", [])
+        nodes = []
+        ids = [str(item["id"]) for item in raw_nodes]
+        for index, raw in enumerate(raw_nodes):
+            observables = raw.get("observables", {})
+            if x_name not in observables or y_name not in observables:
+                raise ValueError(
+                    f"Mode representation {representation.get('id')} lacks {x_name!r}/{y_name!r}."
+                )
+            occupation = float(raw.get("occupation_probability", 0.0))
+            metadata = {
+                "mode_index": int(raw.get("mode_index") if raw.get("mode_index") is not None else raw.get("basis_index", index)),
+                "basis_index": int(raw.get("basis_index", index)),
+                "amplitude_kind": "sqrt_mode_occupation",
+                "amplitude_phase_known": False,
+                "amplitude_phase_gauge": "not_applicable_to_nonnegative_occupation_coordinate",
+                "amplitude_phase_semantics": "relative phases belong to the one-body coherence matrix, not to the real nonnegative mode coordinate",
+                "occupation_probability": occupation,
+                "relative_phase": raw.get("relative_phase"),
+                "coherence_row": raw.get("coherence_row", []),
+                "superposition_group": raw.get("superposition_group"),
+                "vertex_semantics": "independent_fermionic_field_mode",
+                "x_observable": x_name,
+                "y_observable": y_name,
+                "observables": dict(observables),
+            }
+            nodes.append(LaffitaNode(
+                id=str(raw["id"]),
+                o1=float(observables[x_name]),
+                o2=float(observables[y_name]),
+                amplitude_real=float(np.sqrt(max(0.0, occupation))),
+                amplitude_imag=0.0,
+                metadata=metadata,
+            ))
+
+        couplings = []
+        for edge in representation.get("couplings", []):
+            value = edge.get("value", {})
+            weight = complex(float(value.get("real", 0.0)), float(value.get("imag", 0.0)))
+            couplings.append(LaffitaCoupling(
+                source=str(edge["source"]),
+                target=str(edge["target"]),
+                weight_real=float(weight.real),
+                weight_imag=float(weight.imag),
+                label=str(edge.get("label", "one-body mode coupling")),
+                directed=bool(edge.get("directed", False)),
+                structural=True,
+                active=bool(edge.get("active", abs(weight) > MATRIX_TOLERANCE)),
+                metadata={
+                    "physical_origin": "one-body Hamiltonian",
+                    "coherence": edge.get("coherence"),
+                    **dict(edge.get("metadata", {})),
+                },
+            ))
+
+        polygons = []
+        for cycle_index, cycle in enumerate(representation.get("cycles", [])):
+            vertices = []
+            for vertex in cycle.get("vertices", []):
+                if isinstance(vertex, int):
+                    if vertex < 0 or vertex >= len(ids):
+                        raise ValueError("A mode cycle references an invalid vertex index.")
+                    vertices.append(ids[vertex])
+                else:
+                    value = str(vertex)
+                    if value not in ids:
+                        raise ValueError(f"A mode cycle references unknown vertex {value!r}.")
+                    vertices.append(value)
+            if len(vertices) >= 3:
+                polygons.append(LaffitaPolygon(
+                    id=str(cycle.get("id", f"{representation.get('id', 'mode')}_cycle_{cycle_index+1}")),
+                    vertices=tuple(vertices),
+                ))
+
+        space = LaffitaSpace(
+            nodes=tuple(nodes),
+            couplings=tuple(couplings),
+            polygons=tuple(polygons),
+            name="Espacio de Laffita · " + str(representation.get("label", representation.get("id", "modos"))),
+            metadata={
+                "representation": "independent_fermionic_field_modes",
+                "basis_id": str(representation.get("id", "mode")),
+                "x_observable": x_name,
+                "y_observable": y_name,
+                "amplitude_semantics": "sqrt_mode_occupation_with_coherences_stored_separately",
+            },
+        )
+        serialized = space.to_dict()
+        edge_lengths = [
+            float(np.linalg.norm(space.rendered_edge_vector(edge.source, edge.target)))
+            for edge in space.couplings
+        ]
+        converted.append({
+            **dict(representation),
+            "nodes": serialized["nodes"],
+            "couplings": serialized["couplings"],
+            "cycles": serialized["polygons"],
+            "space": serialized,
+            "geometric_invariants": {
+                "edge_count": len(space.couplings),
+                "cycle_count": len(space.polygons),
+                "total_edge_length": float(sum(edge_lengths)),
+                "reference_cycle_perimeters": [item["perimeter"] for item in serialized["polygons"]],
+                "reference_cycle_area_vector_norms": [
+                    float(np.linalg.norm(item["area_vector"])) if item.get("area_vector") is not None else None
+                    for item in serialized["polygons"]
+                ],
+                "universally_conserved": False,
+                "coordinate_axes": {"x": x_name, "y": y_name, "z": "sqrt_mode_occupation"},
+            },
+        })
+    return {
+        **dict(mode_geometry),
+        "representations": converted,
+        "coordinate_spaces": coordinate_spaces,
+        "default_representation": mode_geometry.get("default_representation", "mode"),
+        "vertex_semantics": "independent_fermionic_field_modes",
+    }
 
 
 def _unavailable(run_id: str, reason: str) -> Dict[str, Any]:
