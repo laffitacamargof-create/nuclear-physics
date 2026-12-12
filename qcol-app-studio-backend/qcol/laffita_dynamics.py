@@ -203,7 +203,7 @@ def evolve_laffita_fermionic_state(
             "metadata": payload["metadata"],
             "physical_invariants": diagnostics["physical_invariants"],
             "geometric_invariants": diagnostics["geometric_invariants"],
-            "coordinate_spaces": diagnostics["coordinate_spaces"],
+            "coordinate_spaces": diagnostics.get("coordinate_spaces", {}),
         })
     from .laffita_quantum_geometry import natural_occupation_spectrum, fubini_study_distance
     for index, snapshot in enumerate(snapshots):
