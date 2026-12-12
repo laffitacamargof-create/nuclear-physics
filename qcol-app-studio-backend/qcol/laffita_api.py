@@ -456,6 +456,32 @@ def compare_invariants(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
         raise HTTPException(status_code=422, detail={"code": "invalid_invariant_input", "message": str(exc)}) from exc
 
 
+@router.post("/equivalence/compare")
+def compare_equivalence(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
+    """Classify topological, geometric and physical equivalence separately."""
+    try:
+        from .laffita_invariants import compare_laffita_equivalence
+
+        source = _space_from_payload(payload["source"])
+        target = _space_from_payload(payload["target"])
+        return compare_laffita_equivalence(
+            source,
+            target,
+            source_physical=payload.get("source_physical"),
+            target_physical=payload.get("target_physical"),
+            atol=float(payload.get("atol", 1e-9)),
+            rtol=float(payload.get("rtol", 1e-7)),
+        )
+    except KeyError as exc:
+        raise HTTPException(
+            status_code=422, detail={"code": "missing_equivalence_input", "field": str(exc)}
+        ) from exc
+    except (TypeError, ValueError) as exc:
+        raise HTTPException(
+            status_code=422, detail={"code": "invalid_equivalence_input", "message": str(exc)}
+        ) from exc
+
+
 @router.post("/change-basis")
 def change_basis(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
     """Transform a Fock state and operators into a declared new one-particle basis."""
