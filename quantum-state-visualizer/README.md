@@ -169,3 +169,8 @@ For mixed states, the engine applies a PPT witness after CAR-signed mode reorder
 ## Exportación de informe PDF
 
 El control **Exportar informe PDF** abre el diálogo de impresión del navegador; selecciona «Guardar como PDF». La hoja de impresión usa A4 apaisado, márgenes de 10 mm, dos columnas para el informe, separación de 4 mm entre áreas principales y de 3 mm entre fichas. Las fichas y grupos de métricas evitan partirse entre páginas cuando el navegador puede mantenerlos juntos. El lienzo conserva el fondo oscuro de la gráfica y las fichas pasan a un estilo claro de alto contraste. Activa la impresión de gráficos/fondos en el diálogo del navegador para conservar los colores del lienzo. La exportación captura el estado ya renderizado en el navegador: no vuelve a ejecutar el backend ni inventa resultados ausentes.
+
+
+## Criterios de impresión PDF y fichas
+
+La impresión se organiza en A4 apaisado con márgenes de 10 mm. El lienzo ocupa la primera página como figura principal; los paneles de datos se disponen después en dos columnas con separación de 3 mm. Las fichas de detalle, acoplamiento, ciclo y geometría tienen separación interna vertical de 2 mm y no se parten entre páginas cuando el navegador puede mantenerlas juntas. Los paneles extensos de análisis pueden continuar en otra página. Los controles de entrada y ejecución se excluyen del informe; se conservan los resultados calculados y diagnósticos visibles. El informe se titula como **Representación Fermiónica de Laffita (RFL)**. La exportación no convierte las magnitudes geométricas en invariantes físicos ni ejecuta de nuevo el backend.

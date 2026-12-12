@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="color-scheme" content="dark">
-  <title>Espacio de Laffita · Quantum State Visualizer</title>
+  <title>Representación Fermiónica de Laffita · Quantum State Visualizer</title>
   <link rel="stylesheet" href="./visualizer.css">
 </head>
 <body>
@@ -12,7 +12,7 @@
     <header class="topbar">
       <div>
         <div class="eyebrow">QUANTUM APP · NUCLEAR PHYSICS</div>
-        <h1>Espacio de Laffita</h1>
+        <h1>Representación Fermiónica de Laffita</h1>
         <p class="subtitle">Representación 3D de modos y configuraciones · amplitud y fase</p>
       </div>
       <div class="status" id="connectionStatus"><span class="status-dot"></span><span>Esperando datos del motor cuántico</span></div>
@@ -67,11 +67,11 @@
     <section class="workspace">
       <div class="visual-panel panel">
         <div class="panel-heading">
-          <div><h2 id="visualTitle">Espacio de Laffita · grafo de configuraciones</h2><p id="basisCaption">Base de ocupación · esperando resultado</p></div>
+          <div><h2 id="visualTitle">Representación Fermiónica de Laffita · grafo de configuraciones</h2><p id="basisCaption">Base de ocupación · esperando resultado</p></div>
           <div class="axis-legend"><span><i class="x"></i><b id="axisXLegend">X · p</b></span><span><i class="y"></i><b id="axisYLegend">Y · E</b></span><span><i class="z"></i><b id="axisZLegend">Z · amplitud en posición</b></span></div>
         </div>
         <div class="canvas-wrap">
-          <canvas id="stateCanvas" aria-label="Representación tridimensional interactiva del Espacio de Laffita"></canvas>
+          <canvas id="stateCanvas" aria-label="Representación tridimensional interactiva del Representación Fermiónica de Laffita"></canvas>
           <div class="canvas-hint">Arrastra para rotar · rueda para zoom</div>
           <div class="empty-overlay" id="emptyState">
             <strong>Esperando estado calculado</strong>
@@ -209,7 +209,7 @@
             <button id="runReconfigurationButton" type="button" disabled>Reconfigurar frames</button>
           </div>
           <div class="operator-actions"><button id="runInvariantComparisonButton" type="button" disabled>Comparar invariantes temporales</button><button id="runEquivalenceComparisonButton" type="button" disabled>Clasificar equivalencia completa</button></div>
-          <div id="geometryEngineStatus" class="muted">Los diagnósticos se habilitan al recibir un Espacio de Laffita.</div>
+          <div id="geometryEngineStatus" class="muted">Los diagnósticos se habilitan al recibir un Representación Fermiónica de Laffita.</div>
           <pre id="engineResult" class="engine-result" aria-live="polite"></pre>
         </section>
         <section class="panel many-body-panel">

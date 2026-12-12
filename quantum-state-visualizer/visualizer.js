@@ -109,7 +109,7 @@
       nodes:structuredClone(rep.nodes),
       couplings:structuredClone(rep.couplings||[]),
       coordinate_spaces:isMode&&modeGeometry.coordinate_spaces?structuredClone(modeGeometry.coordinate_spaces):base.coordinate_spaces,
-      basisLabel:(id==="partial:configuration"?"Espacio de Laffita · coincidencia parcial · ":isMode?"Espacio de Laffita · modos · ":"Espacio de Laffita · configuraciones · ")+rep.label,
+      basisLabel:(id==="partial:configuration"?"Representación Fermiónica de Laffita · coincidencia parcial · ":isMode?"Representación Fermiónica de Laffita · modos · ":"Representación Fermiónica de Laffita · configuraciones · ")+rep.label,
       current_state_space:id,
       x_observable:base.x_observable||base.state_observable_spaces?.[0]?.id||state.axisX,
       y_observable:base.y_observable||state.axisY,
@@ -121,7 +121,7 @@
     configureFullEngineControls(state.data);
     $("axisZLegend").textContent="Z · amplitud en "+rep.label;
     $("basisCaption").textContent=state.data.basisLabel;
-    $("visualTitle").textContent=id==="partial:configuration"?"Espacio de Laffita · configuraciones parciales":isMode?"Espacio de Laffita · grafo de modos":"Espacio de Laffita · grafo de configuraciones";
+    $("visualTitle").textContent=id==="partial:configuration"?"Representación Fermiónica de Laffita · configuraciones parciales":isMode?"Representación Fermiónica de Laffita · grafo de modos":"Representación Fermiónica de Laffita · grafo de configuraciones";
     renderDetails();draw();
   }
   function draw(){
@@ -280,7 +280,7 @@
     $("sectorProbability").textContent=Number.isFinite(d.sector_probability)?(100*Number(d.sector_probability)).toFixed(5)+" %":"—";
     $("stateLabel").textContent=d.stateKind==="operator_transformed"?"Transformado por operadores":d.stateKind==="basis_transformed"?"Cambio de base":d.stateKind==="ground"?"Fundamental (VQE)":d.stateKind==="stationary"?"Estacionario":d.stateKind==="many_body"?"Análisis de muchos cuerpos":"Temporal";
     $("basisCaption").textContent=d.basisLabel||"Base declarada por el modelo";
-    if($("visualTitle"))$("visualTitle").textContent=d.vertex_semantics==="independent_fermionic_field_modes"?"Espacio de Laffita · grafo de modos":"Espacio de Laffita · grafo de configuraciones";
+    if($("visualTitle"))$("visualTitle").textContent=d.vertex_semantics==="independent_fermionic_field_modes"?"Representación Fermiónica de Laffita · grafo de modos":"Representación Fermiónica de Laffita · grafo de configuraciones";
     const node=(d.nodes||[]).find(n=>n.id===state.selected);
     const isModeNode=node?.metadata?.vertex_semantics==="independent_fermionic_field_mode"||d.vertex_semantics==="independent_fermionic_field_modes"||d.graph_type==="mode";
     const nodeRows=node?[
