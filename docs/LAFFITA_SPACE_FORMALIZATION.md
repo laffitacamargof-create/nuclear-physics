@@ -97,19 +97,34 @@ invariantes y topología mediante rutas HTTP bajo /laffita.
 ### qcol/laffita_invariants.py
 Compara invariantes físicos, topológicos y geométricos entre instantáneas. Devuelve invariant, variant o insufficient_data según las tolerancias declaradas. Es un diagnóstico numérico sobre los datos suministrados, no una demostración de un teorema general.
 
-## Amplitud de probabilidad de la base
+## Amplitudes, coordenada Z y niveles de representación
 
-Cada nodo conserva A_i como amplitud compleja del estado i de la base seleccionada:
-A_i = Re(A_i) + i Im(A_i), y P_i = |A_i|². Para una expansión completa
-normalizada en una base ortonormal, Σ_i |A_i|² = 1. La serialización
-representa R_i=(O1_i,O2_i,A_i) con A_i como par real/imaginario, sin
-convertirlo en probabilidad.
+Para un estado de una partícula expandido en una base ortonormal,
+\(|\psi\rangle=\sum_i c_i|\phi_i\rangle\), el nodo asociado al modo
+\(i\) tiene
+\(R_i=(X_i,Y_i,Z_i)\), \(Z_i=|c_i|\) y \(P_i=|c_i|^2=Z_i^2\).
+La fase \(\theta_i\) se conserva en el atributo complejo
+\(c_i=|c_i|e^{i\theta_i}\); no se usa como coordenada vertical.
 
-La incrustación cartesiana puede proyectar Z_i como |A_i|, |A_i|² o arg(A_i).
-La opción activa se declara en el visualizador; ninguna de estas proyecciones
-reemplaza el A_i complejo almacenado. El motor conserva Re(A_i), Im(A_i),
-módulo y fase. La interfaz inspecciona el coeficiente complejo y la
-probabilidad por separado.
+En la generalización de muchos cuerpos, el dato fundamental es el estado
+global \(\rho\) (o las amplitudes completas de Fock \(C_n\) para un estado
+puro). Para cada modo:
+\[
+N_i=\operatorname{Tr}(\rho a_i^\dagger a_i),\qquad Z_i=\sqrt{N_i}.
+\]
+Esta altura es una raíz de ocupación esperada, no una amplitud de Fock ni una
+probabilidad. Las coherencias \(\Gamma_{ij}\) y correlaciones de orden
+superior se conservan como atributos relacionales. Si no existe coherencia
+que determine una fase relativa, el motor la marca como indeterminada; no
+inventa una fase.
+
+El grafo de modos es la representación nodal canónica del Espacio de Laffita.
+El grafo de configuraciones completas de Fock se conserva como representación
+auxiliar para estudiar amplitudes \(C_n\), transiciones y procesos CAR; sus
+configuraciones no se identifican con los nodos canónicos de modo. La interfaz
+mantiene fija la regla matemática de Z: \(|c_i|\) en una representación de
+una partícula y \(\sqrt{N_i}\) en la representación general de muchos
+cuerpos. Probabilidad y fase se muestran aparte.
 
 ## Cambios de base
 
@@ -264,4 +279,4 @@ pruebas matemáticas generales.
 
 ## Estado de implementación
 
-El motor operativo está implementado en esta rama: nodos con amplitudes complejas, grafos e hipergrafos, cadenas y ciclos, geometría planarity-aware, álgebra de reconfiguración, cambios de base, evolución estática y dependiente del tiempo, operadores fermiónicos, geometría cuántica, comparación de invariantes y endpoints HTTP integrados al puente de Quantum App. El visualizador inspecciona amplitud, probabilidad y fase; representa los dos tipos de grafo, hiperaristas, frames temporales y reconfiguraciones. La regresión CI del commit 05bec12e1ac95c999c5f5fbdc3b86264ad699d3e terminó correctamente: 105 pruebas pasaron y la comprobación de sintaxis JavaScript también pasó. La formalización de los teoremas en Lean queda como fase de verificación matemática posterior; no se ha afirmado que los resultados numéricos sean teoremas. No se han modificado los cambios de main.
+El motor operativo está implementado en esta rama: nodos con amplitudes complejas, grafos e hipergrafos, cadenas y ciclos, geometría planarity-aware, álgebra de reconfiguración, cambios de base, evolución estática y dependiente del tiempo, operadores fermiónicos, geometría cuántica, comparación de invariantes y endpoints HTTP integrados al puente de Quantum App. El visualizador usa por defecto el grafo canónico de modos, mantiene el retículo de Fock como vista auxiliar y fija Z=|cᵢ| o Z=√Nᵢ según el nivel de representación; probabilidad y fase se muestran aparte. Incluye controles para evolución unitaria y abierta, cambio de base, aplicación CAR, geometría, topología, geometría cuántica, reconfiguración y comparación de invariantes. La regresión CI del commit 05bec12e1ac95c999c5f5fbdc3b86264ad699d3e terminó correctamente: 105 pruebas pasaron y la comprobación de sintaxis JavaScript también pasó. La formalización de los teoremas en Lean queda como fase de verificación matemática posterior; no se ha afirmado que los resultados numéricos sean teoremas. No se han modificado los cambios de main.
