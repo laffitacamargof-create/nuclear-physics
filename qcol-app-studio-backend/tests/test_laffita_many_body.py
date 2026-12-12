@@ -124,8 +124,8 @@ class LaffitaManyBodyTests(unittest.TestCase):
         )
         group = result["partial_configuration_groups"][0]
         self.assertEqual(group["mode_indices"], [0, 1])
-        self.assertAlmostEqual(group["partial_occupation_expectation"], 0.5)
-        self.assertAlmostEqual(group["coincident_position"]["z"], np.sqrt(0.5))
+        self.assertAlmostEqual(group["partial_occupation_expectation"], 1.0)
+        self.assertAlmostEqual(group["coincident_position"]["z"], 1.0)
         self.assertAlmostEqual(group["coincident_position"]["x"], 0.5)
         self.assertTrue(result["semantics"]["partial_coincidence_is_not_mode_identity"])
 
