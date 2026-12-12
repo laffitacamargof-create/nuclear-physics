@@ -97,8 +97,8 @@ class TestLaffitaSpace(unittest.TestCase):
         nodes = (
             LaffitaNode("a", 0, 0, 0),
             LaffitaNode("b", 1, 0, 0),
-            LaffitaNode("c", 1, 1, 0),
-            LaffitaNode("d", 0, 1, 1),
+            LaffitaNode("c", 1, 1, 1),
+            LaffitaNode("d", 0, 1, 0),
         )
         edges = tuple(
             LaffitaCoupling(a, b, 1)
