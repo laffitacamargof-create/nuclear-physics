@@ -60,8 +60,8 @@ structure CollectiveGeometry (V : Type) where
 
 def extendedPosition {V : Type} (geometry : CollectiveGeometry V)
     (vertex : V) (groups : Finset (Finset V)) :
-    (ℝ × ℝ × ℝ) × Finset (ℝ × ℝ × ℝ) :=
+    (ℝ × ℝ × ℝ) × List (ℝ × ℝ × ℝ) :=
   (geometry.individualPosition vertex,
-    groups.image geometry.collectivePosition)
+    groups.toList.map geometry.collectivePosition)
 
 end Laffita
