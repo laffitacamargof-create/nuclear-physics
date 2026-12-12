@@ -1,0 +1,341 @@
+"""Many-body correlators, fermionic reduced states and collective Laffita geometry.
+
+The module keeps three layers distinct:
+- full complex Fock amplitudes and CAR-derived correlators,
+- entanglement across explicitly declared mode bipartitions,
+- representational coincidences/collective positions attached to mode nodes.
+"""
+from __future__ import annotations
+
+from itertools import combinations
+from math import log
+from typing import Any, Mapping, Sequence
+
+import numpy as np
+
+from .fermionic_geometry import _index, _occupied
+
+
+def _statevector(state: Sequence[complex], n_modes: int) -> np.ndarray:
+    psi = np.asarray(state, dtype=np.complex128).reshape(-1)
+    if n_modes < 1 or psi.size != 1 << n_modes:
+        raise ValueError("Statevector dimension must equal 2**n_modes.")
+    if not np.all(np.isfinite(psi.real)) or not np.all(np.isfinite(psi.imag)):
+        raise ValueError("Statevector amplitudes must be finite.")
+    norm = float(np.vdot(psi, psi).real)
+    if abs(norm - 1.0) > 1e-7:
+        raise ValueError("The global fermionic state must be normalized.")
+    return psi
+
+
+def _apply_product(
+    psi: np.ndarray, n_modes: int, operations: Sequence[tuple[str, int]]
+) -> np.ndarray:
+    """Apply ladder operators in execution order, without renormalizing."""
+    output = np.zeros_like(psi)
+    for source_index, amplitude in enumerate(psi):
+        if abs(amplitude) <= 1e-14:
+            continue
+        occupied = set(_occupied(source_index, n_modes))
+        coefficient = complex(amplitude)
+        valid = True
+        for kind, mode in operations:
+            if mode < 0 or mode >= n_modes:
+                raise ValueError("A correlator references a mode outside the register.")
+            if kind == "annihilate":
+                if mode not in occupied:
+                    valid = False
+                    break
+            elif kind == "create":
+                if mode in occupied:
+                    valid = False
+                    break
+            else:
+                raise ValueError("Unsupported ladder operator.")
+            if sum(item < mode for item in occupied) % 2:
+                coefficient = -coefficient
+            if kind == "annihilate":
+                occupied.remove(mode)
+            else:
+                occupied.add(mode)
+        if valid:
+            output[_index(occupied, n_modes)] += coefficient
+    return output
+
+
+def fermionic_correlation_hierarchy(
+    state: Sequence[complex], n_modes: int, *, max_order: int | None = None
+) -> dict[str, Any]:
+    """Compute Γ^(p)_{I;J}=<a†_{i1}...a†_{ip} a_{jp}...a_{j1}>."""
+    psi = _statevector(state, n_modes)
+    order = n_modes if max_order is None else int(max_order)
+    if order < 1 or order > n_modes:
+        raise ValueError("max_order must be between 1 and n_modes.")
+    hierarchy: dict[str, Any] = {}
+    for p in range(1, order + 1):
+        subsets = list(combinations(range(n_modes), p))
+        tensor = []
+        for create_modes in subsets:
+            row = []
+            for annihilate_modes in subsets:
+                # Rightmost operator acts first on the ket.
+                operations = [("annihilate", mode) for mode in annihilate_modes]
+                operations.extend(("create", mode) for mode in reversed(create_modes))
+                transformed = _apply_product(psi, n_modes, operations)
+                value = np.vdot(psi, transformed)
+                row.append({"real": float(value.real), "imag": float(value.imag)})
+            tensor.append(row)
+        hierarchy[str(p)] = {
+            "order": p,
+            "mode_subsets": [list(item) for item in subsets],
+            "tensor": tensor,
+            "definition": "Gamma^(p)_{I;J}=<a†_{i1}...a†_{ip} a_{jp}...a_{j1}>",
+        }
+    return {"max_order_computed": order, "correlations": hierarchy}
+
+
+def _fermionic_reordered_coefficient(
+    occupied: tuple[int, ...], ordered_modes: Sequence[int], n_modes: int
+) -> tuple[int, int]:
+    """Return reordered Fock index and fermionic permutation sign."""
+    rank = {mode: index for index, mode in enumerate(ordered_modes)}
+    ranks = [rank[mode] for mode in occupied]
+    inversions = sum(
+        1 for i in range(len(ranks)) for j in range(i + 1, len(ranks))
+        if ranks[i] > ranks[j]
+    )
+    new_occupied = {rank[mode] for mode in occupied}
+    return _index(new_occupied, n_modes), (-1 if inversions % 2 else 1)
+
+
+def fermionic_reduced_density_matrix(
+    state: Sequence[complex], n_modes: int, subsystem_modes: Sequence[int]
+) -> np.ndarray:
+    """Mode reduced density matrix after a signed fermionic mode reordering."""
+    psi = _statevector(state, n_modes)
+    subsystem = tuple(int(mode) for mode in subsystem_modes)
+    if not subsystem or len(set(subsystem)) != len(subsystem):
+        raise ValueError("A subsystem must contain distinct mode indices.")
+    if any(mode < 0 or mode >= n_modes for mode in subsystem):
+        raise ValueError("Subsystem mode index is outside the register.")
+    complement = tuple(mode for mode in range(n_modes) if mode not in subsystem)
+    ordered_modes = subsystem + complement
+    d_a, d_b = 1 << len(subsystem), 1 << len(complement)
+    coefficient_matrix = np.zeros((d_a, d_b), dtype=np.complex128)
+    for old_index, amplitude in enumerate(psi):
+        occupied = _occupied(old_index, n_modes)
+        new_index, sign = _fermionic_reordered_coefficient(
+            occupied, ordered_modes, n_modes
+        )
+        coefficient_matrix[new_index >> len(complement), new_index & (d_b - 1)] = sign * amplitude
+    rho = coefficient_matrix @ coefficient_matrix.conj().T
+    rho = 0.5 * (rho + rho.conj().T)
+    return rho
+
+
+def density_matrix_entanglement(rho: Sequence[Sequence[complex]]) -> dict[str, float]:
+    matrix = np.asarray(rho, dtype=np.complex128)
+    if matrix.ndim != 2 or matrix.shape[0] != matrix.shape[1]:
+        raise ValueError("Reduced density matrix must be square.")
+    if not np.allclose(matrix, matrix.conj().T, atol=1e-9):
+        raise ValueError("Reduced density matrix must be Hermitian.")
+    if not np.isclose(np.trace(matrix).real, 1.0, atol=1e-7):
+        raise ValueError("Reduced density matrix must have unit trace.")
+    eigenvalues = np.linalg.eigvalsh(matrix)
+    if np.min(eigenvalues) < -1e-8:
+        raise ValueError("Reduced density matrix must be positive semidefinite.")
+    eigenvalues = np.clip(eigenvalues, 0.0, 1.0)
+    nonzero = eigenvalues[eigenvalues > 1e-14]
+    purity = float(np.sum(eigenvalues ** 2))
+    entropy = float(-np.sum(nonzero * np.log(nonzero)))
+    linear = float(max(0.0, 1.0 - purity))
+    return {
+        "purity": purity,
+        "linear_entropy": linear,
+        "von_neumann_entropy_nats": entropy,
+        "entropy_bits": entropy / log(2.0),
+        "eigenvalues": [float(value) for value in eigenvalues],
+    }
+
+
+def _partition_metrics(
+    psi: np.ndarray, n_modes: int, modes: Sequence[int]
+) -> dict[str, Any]:
+    subsystem = tuple(sorted(int(mode) for mode in modes))
+    complement = tuple(mode for mode in range(n_modes) if mode not in subsystem)
+    rho = fermionic_reduced_density_matrix(psi, n_modes, subsystem)
+    metrics = density_matrix_entanglement(rho)
+    if complement:
+        max_linear = 1.0 - 1.0 / min(1 << len(subsystem), 1 << len(complement))
+        normalized = metrics["linear_entropy"] / max_linear if max_linear > 0 else 0.0
+        cut_defined = True
+    else:
+        normalized = 0.0
+        cut_defined = False
+    return {
+        "subsystem_modes": list(subsystem),
+        "complement_modes": list(complement),
+        "cut_defined": cut_defined,
+        "normalized_cut_entanglement_intensity": float(np.clip(normalized, 0.0, 1.0)),
+        **metrics,
+        "reduced_density_matrix": [
+            [{"real": float(value.real), "imag": float(value.imag)} for value in row]
+            for row in rho
+        ],
+    }
+
+
+def partial_configuration_groups(
+    mode_labels: Sequence[Any] | None,
+    n_modes: int,
+    partial_keys: Sequence[str] | None,
+) -> list[dict[str, Any]]:
+    """Group distinct complete modes by an explicitly selected partial label."""
+    if mode_labels is None:
+        return []
+    if len(mode_labels) != n_modes:
+        raise ValueError("mode_labels must contain exactly one label per complete mode.")
+    keys = tuple(str(key) for key in (partial_keys or ()))
+    if not keys:
+        raise ValueError("partial_keys must explicitly select the partial configuration.")
+    groups: dict[tuple[str, ...], list[int]] = {}
+    for index, label in enumerate(mode_labels):
+        if not isinstance(label, Mapping):
+            raise ValueError("Partial configuration grouping requires object-valued mode_labels.")
+        missing = [key for key in keys if key not in label]
+        if missing:
+            raise ValueError(f"Mode {index} lacks partial label fields: {missing}.")
+        key = tuple(str(label[field]) for field in keys)
+        groups.setdefault(key, []).append(index)
+    return [
+        {
+            "id": "partial:" + "|".join(key),
+            "partial_keys": list(keys),
+            "partial_values": list(key),
+            "mode_indices": members,
+            "complete_mode_labels": [dict(mode_labels[index]) for index in members],
+            "distinct_complete_modes": len(members),
+        }
+        for key, members in groups.items()
+    ]
+
+
+def analyze_many_body_laffita(
+    state: Sequence[complex],
+    n_modes: int,
+    *,
+    mode_labels: Sequence[Any] | None = None,
+    partial_keys: Sequence[str] | None = None,
+    collective_sets: Sequence[Mapping[str, Any]] | None = None,
+    mode_nodes: Sequence[Mapping[str, Any]] | None = None,
+    entanglement_tolerance: float = 1e-10,
+    collective_scale: float = 1.0,
+    correlation_max_order: int | None = None,
+) -> dict[str, Any]:
+    """Compute partial coincidences, overlapping collective groups and correlators."""
+    psi = _statevector(state, n_modes)
+    if not np.isfinite(collective_scale) or collective_scale <= 0:
+        raise ValueError("collective_scale must be finite and positive.")
+    groups = partial_configuration_groups(mode_labels, n_modes, partial_keys)
+    node_by_index = {
+        int(node.get("mode_index")): node
+        for node in (mode_nodes or [])
+        if node.get("mode_index") is not None
+    }
+    partial_positions = []
+    for group in groups:
+        members = group["mode_indices"]
+        coords = [node_by_index[index] for index in members if index in node_by_index]
+        if coords and len(coords) == len(members):
+            x = float(np.mean([float(item["o1"]) for item in coords]))
+            y = float(np.mean([float(item["o2"]) for item in coords]))
+            z = float(np.mean([float(item["amplitude"]["modulus"]) for item in coords]))
+            group["coincident_position"] = {"x": x, "y": y, "z": z}
+            group["coincidence_rule"] = "arithmetic_mean_over_complete_modes_with_equal_partial_label"
+        else:
+            group["coincident_position"] = None
+            group["coincidence_rule"] = "coordinates_not_supplied"
+        partial_positions.append(group)
+
+    collective_results = []
+    memberships: dict[int, list[str]] = {index: [] for index in range(n_modes)}
+    for index, item in enumerate(collective_sets or []):
+        members = tuple(int(mode) for mode in item.get("modes", []))
+        if not members or len(set(members)) != len(members):
+            raise ValueError("Each collective set needs distinct mode indices.")
+        if any(mode < 0 or mode >= n_modes for mode in members):
+            raise ValueError("A collective set references a mode outside the register.")
+        metrics = _partition_metrics(psi, n_modes, members)
+        intensity = metrics["normalized_cut_entanglement_intensity"]
+        entangled = bool(metrics["cut_defined"] and intensity > entanglement_tolerance)
+        group_id = str(item.get("id", f"collective_{index+1}"))
+        coords = [node_by_index[mode] for mode in members if mode in node_by_index]
+        if len(coords) == len(members):
+            x = float(item["x"]) if "x" in item else float(np.mean([float(node["o1"]) for node in coords]))
+            y = float(item["y"]) if "y" in item else float(np.mean([float(node["o2"]) for node in coords]))
+            xy_rule = "explicit_collective_observables" if "x" in item and "y" in item else "arithmetic_mean_of_member_observables"
+        else:
+            x = float(item["x"]) if "x" in item else 0.0
+            y = float(item["y"]) if "y" in item else 0.0
+            xy_rule = "explicit_collective_observables" if "x" in item and "y" in item else "origin_placeholder_coordinates_unavailable"
+        z = collective_scale * float(np.sqrt(intensity)) if entangled else 0.0
+        result = {
+            "id": group_id,
+            "label": str(item.get("label", group_id)),
+            "mode_indices": list(members),
+            "members": [f"mode:{mode}" for mode in members],
+            "entanglement_criterion": "pure_state_mode_cut_linear_entropy",
+            "entangled_across_declared_cut": entangled,
+            "collective_intensity": intensity,
+            "collective_position": {"x": x, "y": y, "z": z},
+            "collective_coordinate_rule": {
+                "xy": xy_rule,
+                "z": "collective_scale*sqrt(normalized_linear_entropy)",
+                "scale": collective_scale,
+            },
+            "overlap_semantics": (
+                "representational_shared_collective_position; individual node identities and positions are retained"
+            ),
+            "entanglement": metrics,
+        }
+        collective_results.append(result)
+        if entangled:
+            for mode in members:
+                memberships[mode].append(group_id)
+
+    for result in collective_results:
+        result["overlapping_collective_sets"] = [
+            other["id"] for other in collective_results
+            if other["id"] != result["id"]
+            and set(result["mode_indices"]) & set(other["mode_indices"])
+        ]
+
+    hierarchy = fermionic_correlation_hierarchy(
+        psi, n_modes, max_order=correlation_max_order
+    )
+    one_body = hierarchy["correlations"]["1"]
+    return {
+        "schema_version": "laffita-many-body/1.0",
+        "global_state": {
+            "basis_amplitudes": [
+                {"real": float(value.real), "imag": float(value.imag),
+                 "probability": float(abs(value) ** 2)}
+                for value in psi
+            ],
+            "norm": float(np.vdot(psi, psi).real),
+        },
+        "partial_configuration_groups": partial_positions,
+        "collective_overlaps": collective_results,
+        "node_collective_memberships": {
+            str(mode): groups for mode, groups in memberships.items()
+        },
+        "correlation_hierarchy": hierarchy,
+        "one_body_correlation_matrix": one_body["tensor"],
+        "semantics": {
+            "partial_coincidence_is_not_mode_identity": True,
+            "collective_overlap_is_not_a_physical_space_coincidence": True,
+            "correlation_is_not_entanglement": True,
+            "hyperedges_are_not_entanglement_certificates": True,
+            "collective_cut": "S versus complement of S in the global pure fermionic state",
+        },
+    }
