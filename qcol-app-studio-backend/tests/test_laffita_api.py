@@ -262,7 +262,15 @@ class LaffitaApiTests(unittest.TestCase):
                 "nodes": [
                     {"id": "a", "o1": 0, "o2": 0, "amplitude": 1},
                     {"id": "b", "o1": 1, "o2": 0, "amplitude": 0},
+                    {"id": "c", "o1": 0, "o2": 1, "amplitude": 0},
                 ],
+                "couplings": [
+                    {"source": "a", "target": "b"},
+                    {"source": "b", "target": "c"},
+                    {"source": "c", "target": "a"},
+                ],
+                "chains": [{"id": "path", "nodes": ["a", "b", "c"]}],
+                "polygons": [{"id": "triangle", "vertices": ["a", "b", "c"]}],
                 "hyperedges": [{
                     "id": "h", "vertices": ["a", "b"],
                     "inputs": ["a"], "outputs": ["b"],
@@ -271,6 +279,9 @@ class LaffitaApiTests(unittest.TestCase):
         })
         self.assertEqual(result["invariants"]["hyperedge_count"], 1)
         self.assertEqual(result["invariants"]["directed_hyperedge_count"], 1)
+        self.assertEqual(result["declared_chains"][0]["nodes"], ["a", "b", "c"])
+        self.assertEqual(result["declared_polygons"][0]["vertices"], ["a", "b", "c"])
+        self.assertEqual(len(result["generated_cycles"]), 1)
 
     def test_apply_operators_endpoint_updates_laffita_basis_amplitudes(self):
         created = apply_operators({
