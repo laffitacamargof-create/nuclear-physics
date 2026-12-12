@@ -142,7 +142,7 @@ def evolve(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
         x_observable = str(payload["x_observable"])
         y_observable = str(payload["y_observable"])
         hbar = float(payload.get("hbar", 1.0))
-        graph_type = str(payload.get("graph_type", "fock"))
+        graph_type = str(payload.get("graph_type", "mode"))
         if graph_type not in {"fock", "mode"}:
             raise ValueError("graph_type must be 'fock' or 'mode'.")
         common = {
@@ -1056,7 +1056,7 @@ def apply_operators(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
         from .laffita_reconfiguration import reconfigure_space
 
         n_modes = int(payload["n_modes"])
-        graph_type = str(payload.get("graph_type", "fock"))
+        graph_type = str(payload.get("graph_type", "mode"))
         if graph_type not in {"fock", "mode"}:
             raise ValueError("graph_type must be 'fock' or 'mode'.")
         initial = _complex_array(payload["statevector"], name="statevector")
