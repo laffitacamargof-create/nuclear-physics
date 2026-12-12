@@ -1,0 +1,117 @@
+import unittest
+import numpy as np
+
+from qcol.fermionic_geometry import one_body_density_matrix
+from qcol.laffita_many_body import (
+    analyze_many_body_laffita,
+    density_matrix_entanglement,
+    fermionic_correlation_hierarchy,
+    fermionic_reduced_density_matrix,
+    partial_configuration_groups,
+)
+
+
+class LaffitaManyBodyTests(unittest.TestCase):
+    def test_first_order_hierarchy_matches_fermionic_one_body_density_convention(self):
+        state = np.array([0, 0, 1, 0], dtype=complex)
+        result = fermionic_correlation_hierarchy(state, 2, max_order=1)
+        gamma = np.array([
+            [complex(item["real"], item["imag"]) for item in row]
+            for row in result["correlations"]["1"]["tensor"]
+        ])
+        # The legacy helper stores D[i,j]=<a_j^† a_i>; Γ[i,j]=<a_i^† a_j>.
+        density = one_body_density_matrix(state, 2)
+        np.testing.assert_allclose(gamma, density.T)
+
+    def test_second_order_correlator_respects_fermionic_occupations(self):
+        state = np.array([1, 0, 0, 1], dtype=complex) / np.sqrt(2)
+        result = fermionic_correlation_hierarchy(state, 2, max_order=2)
+        pair = result["correlations"]["2"]["tensor"][0][0]
+        self.assertAlmostEqual(pair["real"], 0.5)
+        self.assertAlmostEqual(pair["imag"], 0.0)
+
+    def test_fermionic_reduced_density_matrix_and_entropy(self):
+        state = np.array([1, 0, 0, 1], dtype=complex) / np.sqrt(2)
+        rho = fermionic_reduced_density_matrix(state, 2, [0])
+        np.testing.assert_allclose(rho, np.eye(2) / 2, atol=1e-10)
+        metrics = density_matrix_entanglement(rho)
+        self.assertAlmostEqual(metrics["purity"], 0.5)
+        self.assertAlmostEqual(metrics["linear_entropy"], 0.5)
+        self.assertAlmostEqual(metrics["entropy_bits"], 1.0)
+
+    def test_product_state_has_zero_mode_cut_entanglement(self):
+        state = np.array([0, 1, 0, 0], dtype=complex)
+        rho = fermionic_reduced_density_matrix(state, 2, [0])
+        metrics = density_matrix_entanglement(rho)
+        self.assertAlmostEqual(metrics["linear_entropy"], 0.0)
+
+    def test_partial_configuration_groups_keep_complete_modes_distinct(self):
+        labels = [
+            {"n": 2, "l": 1, "ml": 0, "ms": "+1/2"},
+            {"n": 2, "l": 1, "ml": 0, "ms": "-1/2"},
+            {"n": 2, "l": 1, "ml": 1, "ms": "+1/2"},
+        ]
+        groups = partial_configuration_groups(labels, 3, ["n", "l", "ml"])
+        shared = next(group for group in groups if group["partial_values"] == ["2", "1", "0"])
+        self.assertEqual(shared["mode_indices"], [0, 1])
+        self.assertEqual(shared["distinct_complete_modes"], 2)
+
+    def test_overlapping_collective_sets_preserve_multiple_memberships(self):
+        state = np.zeros(8, dtype=complex)
+        state[0] = 1 / np.sqrt(2)
+        state[7] = 1 / np.sqrt(2)
+        nodes = [
+            {"mode_index": i, "o1": float(i), "o2": 0.0,
+             "amplitude": {"modulus": 1 / np.sqrt(2)}}
+            for i in range(3)
+        ]
+        result = analyze_many_body_laffita(
+            state, 3,
+            collective_sets=[
+                {"id": "ab", "modes": [0, 1]},
+                {"id": "ac", "modes": [0, 2]},
+                {"id": "all", "modes": [0, 1, 2]},
+            ],
+            mode_nodes=nodes,
+        )
+        self.assertEqual(result["node_collective_memberships"]["0"], ["ab", "ac", "all"])
+        self.assertTrue(result["collective_overlaps"][0]["overlapping_collective_sets"] == ["ac", "all"])
+        self.assertTrue(result["collective_overlaps"][2]["genuine_multipartite_entanglement_candidate"])
+        self.assertAlmostEqual(result["collective_overlaps"][2]["collective_intensity"], 1.0)
+
+    def test_partial_coincidence_does_not_merge_mode_identity(self):
+        state = np.array([0, 0, 1, 0], dtype=complex)
+        labels = [
+            {"n": 1, "l": 0, "ml": 0, "ms": "+1/2"},
+            {"n": 1, "l": 0, "ml": 0, "ms": "-1/2"},
+        ]
+        nodes = [
+            {"mode_index": i, "o1": float(i), "o2": 2.0,
+             "amplitude": {"modulus": 0.5}}
+            for i in range(2)
+        ]
+        result = analyze_many_body_laffita(
+            state, 2, mode_labels=labels, partial_keys=["n", "l", "ml"], mode_nodes=nodes
+        )
+        group = result["partial_configuration_groups"][0]
+        self.assertEqual(group["mode_indices"], [0, 1])
+        self.assertAlmostEqual(group["coincident_position"]["x"], 0.5)
+        self.assertTrue(result["semantics"]["partial_coincidence_is_not_mode_identity"])
+
+    def test_full_mode_set_uses_minimum_over_bipartitions(self):
+        state = np.zeros(8, dtype=complex)
+        state[0] = 1 / np.sqrt(2)
+        state[7] = 1 / np.sqrt(2)
+        result = analyze_many_body_laffita(
+            state, 3, collective_sets=[{"id": "ghz", "modes": [0, 1, 2]}]
+        )
+        group = result["collective_overlaps"][0]
+        self.assertEqual(
+            group["entanglement_criterion"],
+            "minimum_normalized_linear_entropy_over_all_bipartitions",
+        )
+        self.assertTrue(group["genuine_multipartite_entanglement_candidate"])
+
+
+if __name__ == "__main__":
+    unittest.main()
