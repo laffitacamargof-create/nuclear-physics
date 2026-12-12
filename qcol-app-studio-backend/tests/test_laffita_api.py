@@ -251,6 +251,32 @@ class LaffitaApiTests(unittest.TestCase):
         self.assertEqual(result["statevector"][1], {"real": 1.0, "imag": 0.0})
         self.assertEqual(result["reconfiguration"]["node_count"], 2)
 
+    def test_apply_operators_parses_complex_observable_matrices_for_mode_geometry(self):
+        result = apply_operators({
+            "n_modes": 2,
+            "graph_type": "mode",
+            "statevector": [0, 1, 0, 0],
+            "hamiltonian": [[0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]],
+            "operations": [{"type": "annihilate", "mode": 1}],
+            "x_observable": "position",
+            "y_observable": "energy",
+            "observable_matrices": {
+                "position": {
+                    "label": "Posición",
+                    "unit": "m",
+                    "matrix": [
+                        [0, 0, 0, 0],
+                        [0, 2, 0, 0],
+                        [0, 0, 1, 0],
+                        [0, 0, 0, 0],
+                    ],
+                }
+            },
+        })
+        self.assertEqual(result["graph_type"], "mode")
+        self.assertEqual(len(result["nodes"]), 2)
+        self.assertTrue(all("position" in node["observables"] for node in result["nodes"]))
+
     def test_quantum_geometry_endpoint_returns_projective_invariants(self):
         result = quantum_geometry({
             "n_modes": 1,
