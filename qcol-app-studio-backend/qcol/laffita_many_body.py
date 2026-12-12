@@ -443,7 +443,9 @@ def analyze_many_body_laffita(
                     "minimum_local_parity_accessible_linear_entropy_over_all_bipartitions"
                     if parity_superselection else "minimum_normalized_linear_entropy_over_all_bipartitions"
                 )
-                entangled = bool(intensity is not None and intensity > entanglement_tolerance)
+                entangled = (
+                    None if intensity is None else bool(intensity > entanglement_tolerance)
+                )
                 genuine_multipartite_candidate = entangled
             else:
                 metrics = _partition_metrics(state_data, n_modes, members)
@@ -452,7 +454,10 @@ def analyze_many_body_laffita(
                     if parity_superselection else "normalized_cut_entanglement_intensity"
                 )
                 intensity = metrics.get(intensity_key)
-                entangled = bool(metrics["cut_defined"] and intensity is not None and intensity > entanglement_tolerance)
+                entangled = (
+                    None if intensity is None
+                    else bool(metrics["cut_defined"] and intensity > entanglement_tolerance)
+                )
                 criterion = (
                     "local_parity_accessible_mode_cut_linear_entropy"
                     if parity_superselection else "pure_state_mode_cut_linear_entropy"
