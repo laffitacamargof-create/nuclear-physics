@@ -679,11 +679,35 @@ def many_body(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
             x_observable = payload.get("x_observable")
             y_observable = payload.get("y_observable")
             supplied_space = payload.get("space")
-            if isinstance(supplied_space, dict):
+            supplied_mode_nodes = payload.get("mode_nodes")
+            if not isinstance(supplied_space, dict) and not supplied_mode_nodes and x_observable and y_observable:
+                observable_matrices = payload.get("observable_matrices")
+                if observable_matrices:
+                    observable_matrices = {
+                        key: {
+                            **{k: v for k, v in spec.items() if k != "matrix"},
+                            "matrix": _complex_array(
+                                spec["matrix"], name=f"observable_matrices.{key}.matrix", matrix=True
+                            ),
+                        }
+                        for key, spec in observable_matrices.items()
+                    }
+                mode_space, diagnostics = build_laffita_mode_snapshot(
+                    state, hamiltonian, n_modes,
+                    x_observable=str(x_observable),
+                    y_observable=str(y_observable),
+                    observable_matrices=observable_matrices,
+                    mode_momenta=payload.get("mode_momenta"),
+                    mode_labels=mode_labels,
+                    units=payload.get("units"),
+                    basis_id=str(payload.get("basis_id", "independent_fermionic_modes")),
+                )
+                serialized = mode_space.to_dict()
+            elif isinstance(supplied_space, dict):
                 serialized = dict(supplied_space)
             else:
                 serialized = {
-                    "nodes": list(payload.get("mode_nodes", [])),
+                    "nodes": list(supplied_mode_nodes or []),
                     "couplings": list(payload.get("couplings", [])),
                     "polygons": list(payload.get("polygons", [])),
                     "hyperedges": [],
