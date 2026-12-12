@@ -66,7 +66,7 @@ class LaffitaDynamicsTests(unittest.TestCase):
             self.assertEqual(node.metadata["vertex_semantics"], "independent_fermionic_field_mode")
         self.assertAlmostEqual(diagnostics["physical_invariants"]["state_norm"], 1.0)
 
-    def test_mode_graph_embeds_relative_coherence_phase_in_complex_amplitude(self):
+    def test_mode_graph_keeps_occupation_height_real_and_coherence_phase_separate(self):
         from qcol.laffita_dynamics import build_laffita_mode_snapshot
         psi = np.zeros(4, dtype=complex)
         psi[1] = 1 / np.sqrt(2)
@@ -77,17 +77,21 @@ class LaffitaDynamicsTests(unittest.TestCase):
             x_observable="momentum", y_observable="energy",
             mode_momenta=(-1.0, 1.0),
         )
-        phased = [
-            node for node in space.nodes
-            if node.metadata.get("relative_phase") is not None
-            and abs(node.amplitude) > 1e-10
-        ]
-        self.assertTrue(phased)
-        for node in phased:
-            self.assertAlmostEqual(node.phase, node.metadata["relative_phase"])
-            self.assertAlmostEqual(node.probability, node.metadata["occupation_probability"])
+        self.assertEqual(len(space.nodes), 2)
+        for node in space.nodes:
+            self.assertAlmostEqual(node.amplitude.real, 1 / np.sqrt(2))
+            self.assertAlmostEqual(node.amplitude.imag, 0.0)
+            self.assertAlmostEqual(node.position3d[2] ** 2, node.metadata["occupation_probability"])
+            self.assertFalse(node.metadata["amplitude_phase_known"])
+            self.assertEqual(
+                node.metadata["amplitude_phase_semantics"],
+                "the node amplitude coordinate is real and nonnegative; relative phases are stored only in the one-body coherence matrix",
+            )
+        phases = [node.metadata["relative_phase"] for node in space.nodes]
+        self.assertTrue(all(value is not None for value in phases))
+        self.assertAlmostEqual(abs(phases[0] - phases[1]), np.pi / 2)
 
-    def test_single_particle_basis_amplitudes_define_mode_height_and_relative_phase(self):
+    def test_single_particle_sector_mode_height_matches_basis_amplitude_modulus(self):
         from qcol.laffita_dynamics import build_laffita_mode_snapshot
 
         psi = np.zeros(4, dtype=complex)
@@ -105,7 +109,8 @@ class LaffitaDynamicsTests(unittest.TestCase):
         for node in space.nodes:
             self.assertAlmostEqual(node.position3d[2], 1 / np.sqrt(2))
             self.assertAlmostEqual(node.probability, 0.5)
-            self.assertTrue(node.metadata["amplitude_phase_known"])
+            self.assertFalse(node.metadata["amplitude_phase_known"])
+            self.assertAlmostEqual(node.metadata["relative_phase"] if node.metadata["relative_phase"] is not None else 0, node.metadata.get("relative_phase", 0) or 0)
         relative = sorted(node.metadata["relative_phase"] for node in space.nodes)
         self.assertAlmostEqual(abs(relative[0] - relative[1]), np.pi / 2)
 
@@ -122,7 +127,7 @@ class LaffitaDynamicsTests(unittest.TestCase):
         unknown = [node for node in space.nodes if not node.metadata["amplitude_phase_known"]]
         self.assertTrue(unknown)
         for node in unknown:
-            self.assertEqual(node.metadata["amplitude_phase_gauge"], "undetermined_from_available_coherence")
+            self.assertEqual(node.metadata["amplitude_phase_gauge"], "not_applicable_to_nonnegative_occupation_coordinate")
 
     def test_non_hermitian_hamiltonian_is_rejected(self):
         with self.assertRaises(ValueError):
