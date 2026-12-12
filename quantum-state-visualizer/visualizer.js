@@ -109,6 +109,7 @@
     };
     state.selected=state.data.nodes[0]?.id??null;
     configureAxes(state.data,true);
+    configureFullEngineControls(state.data);
     $("axisZLegend").textContent="Z · amplitud en "+rep.label;
     $("basisCaption").textContent=state.data.basisLabel;
     $("visualTitle").textContent=id==="partial:configuration"?"Espacio de Laffita · configuraciones parciales":isMode?"Espacio de Laffita · grafo de modos":"Espacio de Laffita · grafo de configuraciones";
@@ -427,6 +428,105 @@
       ?"El backend debe entregar un vector puro o una matriz de densidad válida y el número de modos."
       :"Estado "+(Array.isArray(statevector)?"puro":"mixto")+" disponible · "+count+" modos · se calcularán correlaciones fermiónicas.";
   }
+  function configureFullEngineControls(payload){
+    const frames=Array.isArray(payload?.frames)?payload.frames:[];
+    const statevector=payload?.statevector||frames[state.frame]?.statevector;
+    const hasPure=Array.isArray(statevector)||frames.some(frame=>Array.isArray(frame.statevector));
+    const hasH=Array.isArray(payload?.hamiltonian);
+    const hasSpace=Array.isArray(payload?.nodes)&&payload.nodes.length>0;
+    const n=Number(payload?.n_modes??payload?.mode_count);
+    const validN=Number.isInteger(n)&&n>0;
+    const set=(id,on)=>{if($(id))$(id).disabled=!on;};
+    set("runClosedSystemButton",hasPure&&hasH&&validN);
+    set("runBasisTransformButton",Array.isArray(payload?.statevector)&&hasH&&validN);
+    set("runGeometryButton",hasSpace);set("runTopologyButton",hasSpace);
+    set("runQuantumGeometryButton",hasPure&&validN);
+    set("runReconfigurationButton",frames.length>1);
+    set("runInvariantComparisonButton",frames.length>1);
+    $("closedSystemStatus").textContent=hasPure&&hasH&&validN
+      ?"Motor dinámico cerrado disponible · "+n+" modos · propagación y cambios de base."
+      :"Se necesita un vector puro, Hamiltoniano completo y número de modos.";
+    $("geometryEngineStatus").textContent=hasSpace
+      ?"Estructura cargada · "+payload.nodes.length+" nodos · "+(payload.couplings||[]).length+" conexiones."
+      :"Se necesita una estructura nodal de Laffita.";
+  }
+  function activeFrameData(data){const frame=data?.frames?.[state.frame];return frame?{...data,...frame}:data;}
+  function currentLaffitaSpace(){
+    const data=activeFrameData(state.data||{});
+    return data.space&&Array.isArray(data.space.nodes)?data.space:{
+      nodes:data.nodes||[],couplings:data.couplings||[],chains:data.chains||[],
+      polygons:data.polygons||data.geometryCycles||[],hyperedges:data.hyperedges||[],
+      metadata:data.metadata||{}
+    };
+  }
+  function sendEngineRequest(operation,payload,statusId,message){
+    $(statusId).textContent=message;
+    window.parent.postMessage({type:"QSV_LAFFITA_REQUEST",operation,payload},state.allowedOrigin);
+  }
+  function runClosedSystemEvolution(){
+    const data=state.baseData||state.data;
+    try{
+      const initial=data.frames?.[state.frame]?.statevector||data.statevector;
+      const n=Number(data.n_modes??data.mode_count);
+      if(!Array.isArray(initial)||!Array.isArray(data.hamiltonian)||!Number.isInteger(n)||n<1)throw new Error("Faltan vector puro, Hamiltoniano o número de modos.");
+      const graphType=$("closedGraphType").value;
+      if(graphType==="mode"&&(state.axisX==="basis_index"||state.axisY==="basis_index"))throw new Error("El grafo de modos requiere dos observables físicos.");
+      const times=JSON.parse($("closedSystemTimes").value);
+      const textSamples=$("closedHamiltonianSamples").value.trim();
+      const samples=textSamples?JSON.parse(textSamples):undefined;
+      if(!Array.isArray(times)||!times.length)throw new Error("Los tiempos deben ser un arreglo JSON no vacío.");
+      if(samples&&(!Array.isArray(samples)||samples.length<2||!samples.every(item=>item&&Number.isFinite(Number(item.time))&&Array.isArray(item.matrix))))throw new Error("Las muestras deben tener formato [{time,matrix},…].");
+      const payload={n_modes:n,initial_state:initial,hamiltonian:data.hamiltonian,times,
+        x_observable:state.axisX,y_observable:state.axisY,graph_type:graphType,
+        mode_momenta:data.mode_momenta,mode_labels:data.mode_labels,units:data.units,
+        observable_matrices:data.observable_matrices,...(samples?{hamiltonian_samples:samples}:{})};
+      $("runClosedSystemButton").disabled=true;
+      sendEngineRequest("evolve",payload,"closedSystemStatus","Integrando evolución y generando frames geométricos…");
+    }catch(error){$("closedSystemStatus").textContent="No se pudo iniciar: "+error.message;configureFullEngineControls(data);}
+  }
+  function runBasisTransform(){
+    const data=state.baseData||state.data;
+    try{
+      const n=Number(data.n_modes??data.mode_count),initial=data.statevector,basisKind=$("basisKindSelect").value;
+      if(!Array.isArray(initial)||!Array.isArray(data.hamiltonian)||!Number.isInteger(n)||n<1)throw new Error("Faltan vector inicial, Hamiltoniano o número de modos.");
+      const oneBody=data.one_body_hamiltonian||data.oneBodyHamiltonian;
+      if(basisKind==="energy"&&!Array.isArray(oneBody))throw new Error("La base de energía requiere one_body_hamiltonian; no se sustituye por el Hamiltoniano de Fock.");
+      const payload={n_modes:n,statevector:initial,hamiltonian:data.hamiltonian,basis_kind:basisKind,
+        ...(basisKind==="energy"?{one_body_hamiltonian:oneBody}:{}),
+        x_observable:state.axisX,y_observable:state.axisY,mode_momenta:data.mode_momenta,
+        mode_labels:data.mode_labels,units:data.units,observable_matrices:data.observable_matrices};
+      $("runBasisTransformButton").disabled=true;
+      sendEngineRequest("change-basis",payload,"closedSystemStatus","Transformando estado, Hamiltoniano, observables y representaciones…");
+    }catch(error){$("closedSystemStatus").textContent="No se pudo transformar: "+error.message;configureFullEngineControls(data);}
+  }
+  function runGeometryAnalysis(){
+    try{
+      const metric=$("geometryMetricScales").value.trim(),correlation=$("correlationMetricScales").value.trim();
+      const payload={space:currentLaffitaSpace(),...(metric?{metric_scales:JSON.parse(metric)}:{}),...(correlation?{correlation_metric_scales:JSON.parse(correlation)}:{})};
+      sendEngineRequest("geometry",payload,"geometryEngineStatus","Calculando geometría euclidiana, amplitudes complejas, interferencia y métricas candidatas…");
+    }catch(error){$("geometryEngineStatus").textContent="Error geométrico: "+error.message;}
+  }
+  function runTopologyAnalysis(){
+    sendEngineRequest("topology",{space:currentLaffitaSpace(),max_cycles:1000},"geometryEngineStatus","Calculando componentes, ciclos, número ciclomático e invariantes de fase…");
+  }
+  function runQuantumGeometryAnalysis(){
+    const data=state.baseData||state.data;
+    try{
+      const frames=(data.frames||[]).filter(frame=>Array.isArray(frame.statevector));
+      const states=frames.length?frames.map(frame=>frame.statevector):(Array.isArray(data.statevector)?[data.statevector]:[]);
+      if(!states.length)throw new Error("La geometría cuántica requiere al menos un vector puro.");
+      sendEngineRequest("quantum-geometry",{n_modes:Number(data.n_modes??data.mode_count),states,hamiltonian:data.hamiltonian},"geometryEngineStatus","Calculando Fubini–Study, fase de Berry y espectros cuánticos…");
+    }catch(error){$("geometryEngineStatus").textContent="Error cuántico: "+error.message;}
+  }
+  function runFrameReconfiguration(){
+    const frames=state.data?.frames||[];if(frames.length<2)return;
+    const toSpace=frame=>({nodes:frame.nodes||[],couplings:frame.couplings||[],chains:frame.chains||[],polygons:frame.polygons||[],hyperedges:frame.hyperedges||[],metadata:frame.metadata||{}});
+    sendEngineRequest("reconfigure",{source:toSpace(frames[0]),target:toSpace(frames[frames.length-1])},"geometryEngineStatus","Calculando la reconfiguración algebraica entre primer y último frame…");
+  }
+  function runInvariantComparison(){
+    const frames=state.data?.frames||[];if(frames.length<2)return;
+    sendEngineRequest("compare-invariants",{snapshots:frames},"geometryEngineStatus","Comparando invariantes físicos, geométricos y topológicos entre frames…");
+  }
   function runManyBodyAnalysis(){
     const data=state.data;
     if(!data)return;
@@ -537,6 +637,7 @@
     if((displayPayload.state_representations||[]).length||displayPayload.graph_type==="mode"||displayPayload.fermionic_mode_geometry?.representations?.length)applyStateSpace(displayPayload.default_state_space||"mode:mode");
     configureOperatorControls(displayPayload);
     configureManyBodyControls(displayPayload);
+    configureFullEngineControls(displayPayload);
     $("presetSelect").value=payload.presetId||$("presetSelect").value;
     renderDetails();
     const vertexLabel=displayPayload.vertex_semantics==="complete_fermionic_fock_configurations"?"configuraciones de Fock":"estados";
@@ -567,7 +668,7 @@
   function getSessionHistory(id){
     return JSON.parse(localStorage.getItem(STORE_PREFIX+"run:"+id)||"[]");
   }
-  function applyFrame(index){const frames=state.baseData?.frames||[];if(!frames.length)return;state.frame=Math.max(0,Math.min(frames.length-1,index));const f=frames[state.frame];state.data={...state.baseData,...f,nodes:f.nodes||state.baseData.nodes,geometryCycles:f.polygons||f.geometryCycles||state.baseData.geometryCycles||[],stateKind:"temporal"};$("timeSlider").max=String(frames.length-1);$("timeSlider").value=String(state.frame);$("timeOutput").textContent="t = "+fmt(f.time);configureManyBodyControls(state.data);renderDetails();draw();}
+  function applyFrame(index){const frames=state.baseData?.frames||[];if(!frames.length)return;state.frame=Math.max(0,Math.min(frames.length-1,index));const f=frames[state.frame];state.data={...state.baseData,...f,nodes:f.nodes||state.baseData.nodes,geometryCycles:f.polygons||f.geometryCycles||state.baseData.geometryCycles||[],stateKind:"temporal"};$("timeSlider").max=String(frames.length-1);$("timeSlider").value=String(state.frame);$("timeOutput").textContent="t = "+fmt(f.time);configureManyBodyControls(state.data);configureFullEngineControls(state.data);renderDetails();draw();}
   function stop(){state.playing=false;clearInterval(state.timer);$("playButton").textContent="Reproducir";}
   $("playButton").addEventListener("click",()=>{if(state.playing){stop();return;}if(!state.data?.frames?.length)return;state.playing=true;$("playButton").textContent="Pausar";state.timer=setInterval(()=>{const next=(state.frame+1)%state.data.frames.length;applyFrame(next);},450);});
   $("timeSlider").addEventListener("input",e=>{stop();applyFrame(Number(e.target.value));});
@@ -603,6 +704,13 @@
   canvas.addEventListener("pointerup",()=>state.drag=null);canvas.addEventListener("pointercancel",()=>state.drag=null);
   canvas.addEventListener("wheel",e=>{e.preventDefault();state.zoom=Math.max(.55,Math.min(2.4,state.zoom*(e.deltaY>0?.92:1.08)));draw();},{passive:false});
   canvas.addEventListener("click",e=>{if(!state.data?.nodes?.length)return;const r=canvas.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top,w=canvas.clientWidth,h=canvas.clientHeight;const nodes=state.data.nodes.map((n,i)=>({...n,_basisIndex:i,_x:axisValue(n,i,state.axisX),_y:axisValue(n,i,state.axisY),_amp:amplitude(n)}));const maxAbs=k=>Math.max(1e-9,...nodes.map(n=>Math.abs(Number(n[k])||0)));const range={x:maxAbs("_x"),y:maxAbs("_y"),z:Math.max(1,...nodes.map(n=>Math.abs(n._amp)))};let best=null,dist=20;nodes.forEach(n=>{const p=project(n,w,h,range),d=Math.hypot(p.x-x,p.y-y);if(d<dist){dist=d;best=n.id;}});if(best){state.selected=best;renderDetails();draw();}});
+  $("runClosedSystemButton").addEventListener("click",runClosedSystemEvolution);
+  $("runBasisTransformButton").addEventListener("click",runBasisTransform);
+  $("runGeometryButton").addEventListener("click",runGeometryAnalysis);
+  $("runTopologyButton").addEventListener("click",runTopologyAnalysis);
+  $("runQuantumGeometryButton").addEventListener("click",runQuantumGeometryAnalysis);
+  $("runReconfigurationButton").addEventListener("click",runFrameReconfiguration);
+  $("runInvariantComparisonButton").addEventListener("click",runInvariantComparison);
   $("runManyBodyButton").addEventListener("click",runManyBodyAnalysis);
   $("runOpenSystemButton").addEventListener("click",runOpenSystemEvolution);
   $("operatorTypeSelect").addEventListener("change",()=>configureOperatorControls(state.data||{}));
@@ -620,6 +728,13 @@
     if(e.data?.type==="QCOL_STATE_DATA"){try{setData(e.data.payload);}catch(err){setStatus("Error de datos: "+err.message);}}
     if(e.data?.type==="QSV_LAFFITA_RESULT"){
       $("runManyBodyButton").disabled=false;
+      ["runClosedSystemButton","runBasisTransformButton","runGeometryButton","runTopologyButton","runQuantumGeometryButton","runReconfigurationButton","runInvariantComparisonButton"].forEach(id=>{if($(id))$(id).disabled=false;});
+      if(e.data.result)$("engineResult").textContent=JSON.stringify(e.data.result,null,2);
+      if(["evolve","change-basis"].includes(e.data.operation)){
+        $("closedSystemStatus").textContent=e.data.ok?"Operación completada · resultado y representación cargados.":"Error del motor: "+(e.data.error||"fallo no especificado");
+      }else if(!["many-body","evolve-open"].includes(e.data.operation)){
+        $("geometryEngineStatus").textContent=e.data.ok?"Diagnóstico completado · resultado disponible en el panel.":"Error del motor: "+(e.data.error||"fallo no especificado");
+      }
       $("runOpenSystemButton").disabled=false;
       if(e.data.operation==="evolve-open"){
         $("openSystemStatus").textContent=e.data.ok
