@@ -272,23 +272,19 @@ def build_laffita_mode_snapshot(
             id=str(raw["id"]),
             o1=value_for(raw, x_observable),
             o2=value_for(raw, y_observable),
-            amplitude_real=float((
-                abs(complex(raw["amplitude"]["real"], raw["amplitude"].get("imag", 0.0)))
-                * np.exp(1j * float(raw["relative_phase"] or 0.0))
-            ).real),
-            amplitude_imag=float((
-                abs(complex(raw["amplitude"]["real"], raw["amplitude"].get("imag", 0.0)))
-                * np.exp(1j * float(raw["relative_phase"] or 0.0))
-            ).imag),
+            # The many-body node height is the nonnegative occupation
+            # coordinate sqrt(N_i). Relative phases belong to Gamma_ij and
+            # must never be smuggled into this real geometric coordinate.
+            amplitude_real=float(np.sqrt(max(
+                0.0, float(raw.get("occupation_probability", 0.0))
+            ))),
+            amplitude_imag=0.0,
             metadata={
                 "mode_index": raw.get("mode_index"),
-                "amplitude_kind": raw.get("amplitude_kind", "sqrt_mode_occupation"),
-                "amplitude_phase_gauge": (
-                    "relative_to_reference_mode"
-                    if raw.get("relative_phase") is not None
-                    else "undetermined_from_available_coherence"
-                ),
-                "amplitude_phase_known": raw.get("relative_phase") is not None,
+                "amplitude_kind": "sqrt_mode_occupation",
+                "amplitude_phase_gauge": "not_applicable_to_nonnegative_occupation_coordinate",
+                "amplitude_phase_known": False,
+                "amplitude_phase_semantics": "the node amplitude coordinate is real and nonnegative; relative phases are stored only in the one-body coherence matrix",
                 "global_state_kind": geometry.get("physical_invariants", {}).get("state_kind", "unknown"),
                 "occupation_probability": raw.get("occupation_probability"),
                 "relative_phase": raw.get("relative_phase"),
