@@ -287,6 +287,18 @@
       ).join("");
       $("geometryDetails").innerHTML+=partialMarkup+collectiveMarkup;
     }
+    const cyclePhases=d.geometric_invariants?.cycle_phase_invariants||d.cycle_phase_invariants||[];
+    if(cyclePhases.length){
+      $("geometryDetails").innerHTML+=cyclePhases.map(item=>
+        '<div class="geometry-cycle"><strong>Fase de ciclo · '+escapeHtml(item.cycle_id)+'</strong><span>Vértices: '+escapeHtml((item.vertices||[]).join(" → "))+'</span><span>Producto de acoplamientos: '+escapeHtml(item.defined?formatComplex(item.coupling_product):"no definido")+'</span><span>Fase: '+(item.defined?fmt(item.cycle_phase_radians)+" rad":"no definida")+'</span></div>'
+      ).join("");
+    }
+    if(d.correlation_hierarchy?.correlations){
+      const orders=Object.values(d.correlation_hierarchy.correlations);
+      const magnitude=d.coherence_magnitude_matrix||[];
+      const preview=magnitude.slice(0,8).map(row=>row.slice(0,8).map(value=>Number(value).toPrecision(3)).join(" · ")).join(" / ");
+      $("geometryDetails").innerHTML+='<div class="geometry-cycle"><strong>Jerarquía de correlaciones fermiónicas</strong><span>Órdenes calculados: '+orders.map(item=>item.order).join(", ")+'</span><span>Γ⁽¹⁾: matriz de correlación compleja · Kᵢⱼ=|Γᵢⱼ|</span><span>Kᵢⱼ (vista parcial): '+escapeHtml(preview||"no disponible")+'</span><span>Orden máximo: '+d.correlation_hierarchy.max_order_computed+'</span></div>';
+    }
     const transition=d.reconfiguration_from_previous;
     if(transition){
       const changed=(transition.node_maps||[]).filter(item=>item.delta_O1!==0||item.delta_O2!==0||item.delta_A?.real!==0||item.delta_A?.imag!==0).length;
