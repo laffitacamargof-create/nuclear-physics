@@ -469,7 +469,7 @@ def change_basis(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
         basis_id = str(payload.get("basis_id") or (
             basis_kind + ":" + hashlib.sha256(U.tobytes()).hexdigest()[:16]
         ))
-        space, diagnostics = build_laffita_fermionic_snapshot(
+        fock_space, fock_diagnostics = build_laffita_fermionic_snapshot(
             transformed_state,
             transformed_hamiltonian,
             n_modes,
@@ -479,31 +479,25 @@ def change_basis(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
             units=payload.get("units"),
             basis_id=basis_id,
         )
-        serialized_space = space.to_dict()
-        mode_space = None
-        mode_diagnostics = None
-        mode_graph_unavailable_reason = None
-        try:
-            mode_space, mode_diagnostics = build_laffita_mode_snapshot(
-                transformed_state,
-                transformed_hamiltonian,
-                n_modes,
-                x_observable=x_name,
-                y_observable=y_name,
-                observable_matrices=transformed_observables,
-                mode_labels=payload.get("new_mode_labels", payload.get("mode_labels")),
-                units=payload.get("units"),
-                basis_id=basis_id,
-                name="Espacio de Laffita · modos · " + basis_kind,
-            )
-        except (KeyError, ValueError) as exc:
-            mode_graph_unavailable_reason = str(exc)
-        serialized_mode_space = mode_space.to_dict() if mode_space is not None else None
+        serialized_fock_space = fock_space.to_dict()
+        mode_space, mode_diagnostics = build_laffita_mode_snapshot(
+            transformed_state,
+            transformed_hamiltonian,
+            n_modes,
+            x_observable=x_name,
+            y_observable=y_name,
+            observable_matrices=transformed_observables,
+            mode_labels=payload.get("new_mode_labels", payload.get("mode_labels")),
+            units=payload.get("units"),
+            basis_id=basis_id,
+            name="Espacio de Laffita · modos · " + basis_kind,
+        )
+        serialized_mode_space = mode_space.to_dict()
         return {
             "schema_version": "laffita-basis-transform/1.0",
             "engine": "Espacio de Laffita",
             "stateKind": "basis_transformed",
-            "vertex_semantics": "complete_fermionic_fock_configurations",
+            "vertex_semantics": "independent_fermionic_field_modes",
             "basis_convention": "c_new=U†c_old; O_new=U†OU",
             "basis_kind": basis_kind,
             "x_observable": x_name,
@@ -524,10 +518,19 @@ def change_basis(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
                 for row in U
             ],
             "basis_energies": None if basis_energies is None else [float(value) for value in basis_energies],
-            "nodes": serialized_space["nodes"],
-            "couplings": serialized_space["couplings"],
-            "geometryCycles": serialized_space["polygons"],
-            "space": serialized_space,
+            "nodes": serialized_mode_space["nodes"],
+            "couplings": serialized_mode_space["couplings"],
+            "geometryCycles": serialized_mode_space["polygons"],
+            "default_state_space": "mode:mode",
+            "state_representations": [{
+                "id": "occupation",
+                "label": "Configuraciones completas de Fock · vista auxiliar",
+                "nodes": serialized_fock_space["nodes"],
+                "couplings": serialized_fock_space["couplings"],
+                "cycles": serialized_fock_space["polygons"],
+            }],
+            "space": serialized_mode_space,
+            "fock_configuration_space": serialized_fock_space,
             "statevector": [
                 {"real": float(value.real), "imag": float(value.imag)}
                 for value in transformed_state
@@ -543,7 +546,7 @@ def change_basis(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
                 ]
                 for key, spec in transformed_observables.items()
             },
-            "space": space.to_dict(),
+            "space": serialized_mode_space,
             "fermionic_mode_geometry": ({
                 "default_representation": "mode",
                 "mode_count": n_modes,
@@ -557,9 +560,11 @@ def change_basis(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
                 }],
             } if serialized_mode_space is not None else None),
             "mode_graph": serialized_mode_space,
-            "mode_graph_unavailable_reason": mode_graph_unavailable_reason,
-            "physical_invariants": diagnostics["physical_invariants"],
-            "geometric_invariants": diagnostics["geometric_invariants"],
+            "mode_graph_unavailable_reason": None,
+            "physical_invariants": mode_diagnostics["physical_invariants"],
+            "geometric_invariants": mode_diagnostics["geometric_invariants"],
+            "fock_physical_invariants": fock_diagnostics["physical_invariants"],
+            "fock_geometric_invariants": fock_diagnostics["geometric_invariants"],
             "basis_covariance": {
                 "one_body_correlation_frobenius_residual": correlation_covariance_residual,
                 "source_energy_expectation": source_energy,
