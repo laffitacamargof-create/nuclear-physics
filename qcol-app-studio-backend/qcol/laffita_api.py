@@ -503,6 +503,14 @@ def change_basis(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
             "vertex_semantics": "complete_fermionic_fock_configurations",
             "basis_convention": "c_new=U†c_old; O_new=U†OU",
             "basis_kind": basis_kind,
+            "x_observable": x_name,
+            "y_observable": y_name,
+            "default_x_observable": x_name,
+            "default_y_observable": y_name,
+            "state_observable_spaces": [
+                {"id": key, "label": spec.get("label", key), "unit": spec.get("unit", "unspecified")}
+                for key, spec in transformed_observables.items()
+            ],
             "n_modes": n_modes,
             "mode_count": n_modes,
             "mode_momenta": payload.get("mode_momenta"),
