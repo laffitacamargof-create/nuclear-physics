@@ -483,6 +483,24 @@ def change_basis(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
         raise HTTPException(status_code=422, detail={"code": "invalid_basis_transform", "message": str(exc)}) from exc
 
 
+@router.post("/geometry")
+def geometry(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
+    """Compute Euclidean geometry and optional complex-amplitude metric diagnostics."""
+    try:
+        from .laffita_geometry import analyze_laffita_geometry
+        space = _space_from_payload(payload["space"])
+        result = analyze_laffita_geometry(space, metric_scales=payload.get("metric_scales"))
+        return {
+            "schema_version": "laffita-geometry/1.0",
+            "engine": "Espacio de Laffita",
+            "geometry": result,
+        }
+    except KeyError as exc:
+        raise HTTPException(status_code=422, detail={"code": "missing_geometry_input", "field": str(exc)}) from exc
+    except (TypeError, ValueError, OverflowError, ArithmeticError) as exc:
+        raise HTTPException(status_code=422, detail={"code": "invalid_geometry_input", "message": str(exc)}) from exc
+
+
 @router.post("/topology")
 def topology(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
     """Validate and return binary-graph and hypergraph topology diagnostics."""
