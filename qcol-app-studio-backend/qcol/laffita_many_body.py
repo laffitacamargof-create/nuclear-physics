@@ -28,6 +28,23 @@ def _statevector(state: Sequence[complex], n_modes: int) -> np.ndarray:
     return psi
 
 
+def _density_matrix(state: Sequence[Sequence[complex]], n_modes: int) -> np.ndarray:
+    rho = np.asarray(state, dtype=np.complex128)
+    dimension = 1 << n_modes
+    if rho.shape != (dimension, dimension):
+        raise ValueError("Density matrix dimension must equal 2**n_modes on both axes.")
+    if not np.all(np.isfinite(rho.real)) or not np.all(np.isfinite(rho.imag)):
+        raise ValueError("Density matrix entries must be finite.")
+    if not np.allclose(rho, rho.conj().T, atol=1e-9):
+        raise ValueError("Global density matrix must be Hermitian.")
+    if not np.isclose(np.trace(rho).real, 1.0, atol=1e-7):
+        raise ValueError("Global density matrix must have unit trace.")
+    eigenvalues = np.linalg.eigvalsh(rho)
+    if np.min(eigenvalues) < -1e-8:
+        raise ValueError("Global density matrix must be positive semidefinite.")
+    return 0.5 * (rho + rho.conj().T)
+
+
 def _apply_product(
     psi: np.ndarray, n_modes: int, operations: Sequence[tuple[str, int]]
 ) -> np.ndarray:
