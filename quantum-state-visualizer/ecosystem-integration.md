@@ -47,16 +47,17 @@ Do not persist the full ZIP base64 evidence archive in localStorage. Store the c
 
 ## Scientific meaning and current boundaries
 
-- The primary vertices are all `2^M` complete Fock configurations `|n⟩`, with each fermionic occupation `n_i ∈ {0,1}`; sectors absent from the current state remain as zero-amplitude vertices.
-- Each vertex stores the complex coefficient (C_n); Z displays `|C_n|`, and the probability `|C_n|²` and gauge-invariant relative phase remain available in the details.
-- Basis selection changes the coefficient representation: occupation/configuration by default, or physical position, momentum, energy, or another explicitly declared Hermitian observable when available.
-- Edges are non-zero Hamiltonian matrix elements in the selected basis. They are rebuilt after a basis change and after each fermionic operator action.
-- X and Y are independently selectable observables, evaluated on each state of the selected basis. If their operators do not commute, the plot is only a coordinate embedding and does not claim a joint probability distribution.
+- The primary vertices are the (M) independent fermionic field modes. They are modes, not particles and not complete Fock configurations.
+- The global Fock statevector remains the source of the one-body density matrix (D_{ij}=\langle a_j^\dagger a_i\rangle). Each mode has (Z_i=\sqrt{D_{ii}}), so (Z_i^2) is its occupation probability/expectation; in the one-particle sector this is (|c_i|).
+- Complex relative phases and coherence are retained in the off-diagonal entries of (D), not fabricated as a phase of the real nonnegative mode coordinate.
+- X and Y are independently selected physical observables. For a one-body mode matrix (O), the mode coordinate is (operatorname{Re}(OD)_{ii}); summing over modes recovers (operatorname{Tr}(OD)). Noncommuting X/Y operators define an embedding, not a joint probability distribution.
+- Edges are generated only by nonzero off-diagonal one-body Hamiltonian couplings. Proximity never creates an edge. Higher-order interactions and relational constraints are represented by explicit typed hyperedges.
+- The complete (2^M) Fock configuration lattice and basis amplitudes (C_n) remain available as an auxiliary diagnostic/inspection view, not as the primary geometric vertices.
+- A unitary basis transformation acts on (D), the one-body Hamiltonian, the full Fock state and every declared observable consistently. The mode graph is reconstructed in the transformed basis.
 - Total measured VQE energy and noiseless ansatz statevector energy are separate values.
-- Momentum is computed only from explicitly declared mode momenta or a mapped Hermitian momentum operator. Angular-momentum projection `m` is not reinterpreted as linear momentum `p`.
-- A separate one-body mode graph retains `D_ij=⟨a_j†a_i⟩`, mode occupations, coherences and natural-occupation invariants; it is diagnostic and is not substituted for the Fock-amplitude lattice.
-- The projection currently supports completed Jordan–Wigner ground-state VQE runs. It does not claim QAE or time evolution support.
-- The current validated JW execution composition remains 2–4 modes. The eight-qubit visualization envelope does not promote the Python VQE cell to eight qubits.
+- Momentum is computed only from explicitly declared mode momenta or a mapped Hermitian momentum operator. Angular-momentum projection (m) is not reinterpreted as linear momentum (p).
+- The projection currently supports completed Jordan–Wigner ground-state VQE runs. It does not claim QAE or time evolution support for the embedded VQE projection; the standalone Laffita engine exposes separate evolution endpoints.
+- The current validated JW execution composition remains 2–4 modes. The eight-mode visualization envelope does not promote the Python VQE cell to eight-mode physical execution.
 
 
 ## Operator transformation bridge
