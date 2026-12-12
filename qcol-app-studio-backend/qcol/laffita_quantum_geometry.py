@@ -79,7 +79,9 @@ def one_body_correlation_matrix(
     psi = _normalized_state(state)
     if psi.size != 1 << n_modes:
         raise ValueError("State dimension does not match n_modes.")
-    return np.asarray(one_body_density_matrix(psi, n_modes), dtype=np.complex128)
+    # Public manuscript convention: Gamma[i,j] = <a_i^† a_j>.
+    # The lower-level density helper stores D[i,j] = <a_j^† a_i>.
+    return np.asarray(one_body_density_matrix(psi, n_modes).T, dtype=np.complex128)
 
 
 def natural_occupation_spectrum(
