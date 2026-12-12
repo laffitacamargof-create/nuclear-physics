@@ -149,6 +149,36 @@ visualizador las respuestas que contienen nodos. Las operaciones permitidas
 son evolución, aplicación de operadores fermiónicos, cambio de base,
 reconfiguración, topología, geometría cuántica y comparación de invariantes.
 
+## Métrica compleja candidata y fases de ciclo
+
+El endpoint `POST /laffita/geometry` calcula la matriz de distancias euclidianas
+del embedding `(O1,O2,|A|)`, matriz de Gram, centroide, tensor de covarianza,
+tensor de inercia y rango afín. También informa por pares:
+
+- `ΔA=A_j-A_i` como número complejo;
+- diferencia de módulos y diferencia de probabilidades;
+- fase relativa;
+- probabilidades de interferencia `|A_i+A_j|²` y `|A_i-A_j|²`.
+
+Cuando se proporcionan escalas positivas, evalúa la métrica candidata del
+documento:
+`d_ij=ell*sqrt((ΔO1/s1)^2+(ΔO2/s2)^2+|ΔA|^2/sA^2)`.
+La respuesta la etiqueta como métrica representacional candidata, dependiente
+de la convención de fase de la base, no como distancia física universal.
+
+El análisis topológico calcula además productos complejos de acoplamientos y
+fases de ciclo. Para aristas no dirigidas hermíticas usa el conjugado al recorrer
+una arista en sentido opuesto a su orientación almacenada. La fase de ciclo
+queda invariante bajo re-faseamientos locales consistentes; no se afirma que
+permanezca invariante bajo un cambio unitario general de base.
+
+Las interacciones fermiónicas normal ordenadas de cuerpo dos o superior pueden
+declararse como `interaction_terms`. El motor las traduce a hiperaristas sobre
+los modos participantes, con entradas desde los operadores de aniquilación,
+salidas desde los de creación y coeficientes complejos. Si los mismos modos
+aparecen en ambos conjuntos, se conservan como puertos solapados. Los términos
+de un cuerpo permanecen en la capa de conexiones binarias.
+
 ## Capa de muchos cuerpos y solapamientos colectivos
 
 El endpoint `POST /laffita/many-body` integra ahora la parte del formalismo que
