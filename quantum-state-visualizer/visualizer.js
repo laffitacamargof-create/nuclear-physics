@@ -318,9 +318,10 @@
       const semantics=edge.port_semantics||"bidirectional";
       const relation=edge.metadata?.relationship_type;
       const relationLabel=relation==="entanglement_candidate"?"Relación de entrelazamiento candidata":edge.metadata?.physical_origin||"Interacción estructural";
+      const relationState=edge.structural===false?"relación no estructural":edge.active===false?"relación estructural · coeficiente inactivo":"relación estructural · coeficiente activo";
       const criterion=edge.metadata?.criterion||"";
       const partition=edge.metadata?.partition;
-      return '<div class="coupling-line"><span>'+escapeHtml(edge.label||edge.id)+'<br><small>'+escapeHtml(relationLabel)+'</small><br><small>V = {'+escapeHtml((edge.vertices||[]).join(", "))+'}</small><br><small>Entradas: {'+escapeHtml((edge.inputs||[]).join(", "))+'} · Salidas: {'+escapeHtml((edge.outputs||[]).join(", "))+'}</small>'+(criterion?'<br><small>Criterio: '+escapeHtml(criterion)+'</small>':"")+(partition?'<br><small>Partición: {'+escapeHtml((partition.subsystem_modes||[]).join(", "))+'} | {'+escapeHtml((partition.complement_modes||[]).join(", "))+'}</small>':"")+'</span><strong>'+escapeHtml(semantics)+'</strong></div>';
+      return '<div class="coupling-line"><span>'+escapeHtml(edge.label||edge.id)+'<br><small>'+escapeHtml(relationLabel)+' · '+escapeHtml(relationState)+'</small><br><small>V = {'+escapeHtml((edge.vertices||[]).join(", "))+'}</small><br><small>Entradas: {'+escapeHtml((edge.inputs||[]).join(", "))+'} · Salidas: {'+escapeHtml((edge.outputs||[]).join(", "))+'}</small>'+(criterion?'<br><small>Criterio: '+escapeHtml(criterion)+'</small>':"")+(partition?'<br><small>Partición: {'+escapeHtml((partition.subsystem_modes||[]).join(", "))+'} | {'+escapeHtml((partition.complement_modes||[]).join(", "))+'}</small>':"")+'</span><strong>'+escapeHtml(semantics)+'</strong></div>';
     }).join("");
     $("couplingList").innerHTML=(edgeMarkup||(!hyperMarkup?'<span class="muted">No se recibieron acoplamientos binarios.</span>':""))+hyperMarkup;
     const cycles=d.geometryCycles||[];
