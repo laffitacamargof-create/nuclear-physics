@@ -477,19 +477,25 @@ def change_basis(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
             basis_id=basis_id,
         )
         serialized_space = space.to_dict()
-        mode_space, mode_diagnostics = build_laffita_mode_snapshot(
-            transformed_state,
-            transformed_hamiltonian,
-            n_modes,
-            x_observable=x_name,
-            y_observable=y_name,
-            observable_matrices=transformed_observables,
-            mode_labels=payload.get("new_mode_labels", payload.get("mode_labels")),
-            units=payload.get("units"),
-            basis_id=basis_id,
-            name="Espacio de Laffita · modos · " + basis_kind,
-        )
-        serialized_mode_space = mode_space.to_dict()
+        mode_space = None
+        mode_diagnostics = None
+        mode_graph_unavailable_reason = None
+        try:
+            mode_space, mode_diagnostics = build_laffita_mode_snapshot(
+                transformed_state,
+                transformed_hamiltonian,
+                n_modes,
+                x_observable=x_name,
+                y_observable=y_name,
+                observable_matrices=transformed_observables,
+                mode_labels=payload.get("new_mode_labels", payload.get("mode_labels")),
+                units=payload.get("units"),
+                basis_id=basis_id,
+                name="Espacio de Laffita · modos · " + basis_kind,
+            )
+        except (KeyError, ValueError) as exc:
+            mode_graph_unavailable_reason = str(exc)
+        serialized_mode_space = mode_space.to_dict() if mode_space is not None else None
         return {
             "schema_version": "laffita-basis-transform/1.0",
             "engine": "Espacio de Laffita",
@@ -527,7 +533,7 @@ def change_basis(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
                 for key, spec in transformed_observables.items()
             },
             "space": space.to_dict(),
-            "fermionic_mode_geometry": {
+            "fermionic_mode_geometry": ({
                 "default_representation": "mode",
                 "mode_count": n_modes,
                 "physical_invariants": mode_diagnostics["physical_invariants"],
@@ -538,8 +544,9 @@ def change_basis(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
                     "couplings": serialized_mode_space["couplings"],
                     "cycles": serialized_mode_space["polygons"],
                 }],
-            },
+            } if serialized_mode_space is not None else None),
             "mode_graph": serialized_mode_space,
+            "mode_graph_unavailable_reason": mode_graph_unavailable_reason,
             "physical_invariants": diagnostics["physical_invariants"],
             "geometric_invariants": diagnostics["geometric_invariants"],
             "basis_covariance": {
