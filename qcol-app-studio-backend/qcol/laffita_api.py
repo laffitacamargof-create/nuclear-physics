@@ -148,6 +148,10 @@ def evolve(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
             evolve = evolve_laffita_mode_state if graph_type == "mode" else evolve_laffita_fermionic_state
             frames = evolve(initial, hamiltonian, n_modes, times, **common)
             method = "exact_exponential_for_static_H"
+            hamiltonian_reference = hamiltonian
+
+        if samples:
+            hamiltonian_reference = hamiltonian_at(float(times[0]))
 
         first = frames[0]
         hyperedges = _hyperedges_from_payload(
@@ -191,6 +195,27 @@ def evolve(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
             ),
             "graph_type": graph_type,
             "basis_id": first.get("metadata", {}).get("basis_id"),
+            "statevector": [
+                {"real": float(value.real), "imag": float(value.imag)}
+                for value in initial
+            ],
+            "hamiltonian": [
+                [{"real": float(value.real), "imag": float(value.imag)} for value in row]
+                for row in hamiltonian_reference
+            ],
+            "mode_momenta": payload.get("mode_momenta"),
+            "mode_labels": payload.get("mode_labels"),
+            "units": payload.get("units"),
+            "observable_matrices": {
+                key: {
+                    **{k: v for k, v in spec.items() if k != "matrix"},
+                    "matrix": [
+                        [{"real": float(value.real), "imag": float(value.imag)} for value in row]
+                        for row in np.asarray(spec["matrix"], dtype=np.complex128)
+                    ],
+                }
+                for key, spec in (observable_matrices or {}).items()
+            },
             "amplitude_semantics": (
                 "complex_mode_amplitude_with_relative_coherence_phase"
                 if graph_type == "mode"
