@@ -112,7 +112,7 @@ def test_visualization_projection_uses_vqe_circuit_and_mapped_hamiltonian():
             for node in representation["nodes"]
         ]
         assert np.isclose(sum(probabilities), 1.0)
-    assert payload["default_state_space"] == "position"
+    assert payload["default_state_space"] == "mode:" + payload["fermionic_mode_geometry"]["default_representation"]
 
 
 def test_declared_mode_momenta_are_summed_only_from_explicit_metadata():
@@ -198,7 +198,7 @@ class TestWavefunctionBasisRepresentations(unittest.TestCase):
         self.assertAlmostEqual(occupied["momentum"], -2.0)
         self.assertAlmostEqual(occupied["amplitude"]["real"], 1.0)
         self.assertEqual(payload["state_representations"][0]["id"], "occupation")
-        self.assertEqual(payload["default_state_space"], "occupation")
+        self.assertEqual(payload["default_state_space"], "mode:" + mode_geometry["default_representation"])
         self.assertEqual(payload["state_representations"][0]["nodes"][0]["id"], "00")
         self.assertEqual(len(payload["state_representations"][0]["nodes"]), 4)
 
