@@ -734,6 +734,7 @@ def evolve_open(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
             mode_momenta=payload.get("mode_momenta"),
             mode_labels=payload.get("mode_labels"),
             units=payload.get("units"),
+            structural_edges=payload.get("structural_edges", []),
             method=str(payload.get("method", "DOP853")),
             rtol=float(payload.get("rtol", 1e-9)),
             atol=float(payload.get("atol", 1e-11)),
