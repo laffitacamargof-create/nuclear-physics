@@ -809,6 +809,7 @@ def many_body(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
             raise ValueError("Hamiltonian dimension does not match n_modes.")
         mode_labels = payload.get("mode_labels")
         diagnostics: dict[str, Any] = {}
+        coordinate_spaces: dict[str, Any] = dict(payload.get("coordinate_spaces", {}))
         if pure:
             x_observable = str(payload["x_observable"])
             y_observable = str(payload["y_observable"])
@@ -834,6 +835,7 @@ def many_body(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
                 basis_id=str(payload.get("basis_id", "independent_fermionic_modes")),
             )
             serialized = mode_space.to_dict()
+            coordinate_spaces = dict(diagnostics.get("coordinate_spaces", {}))
         else:
             x_observable = payload.get("x_observable")
             y_observable = payload.get("y_observable")
@@ -862,6 +864,7 @@ def many_body(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
                     basis_id=str(payload.get("basis_id", "independent_fermionic_modes")),
                 )
                 serialized = mode_space.to_dict()
+                coordinate_spaces = dict(diagnostics.get("coordinate_spaces", {}))
             elif isinstance(supplied_space, dict):
                 serialized = dict(supplied_space)
             else:
@@ -905,6 +908,7 @@ def many_body(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
                     "polygons": serialized["polygons"],
                     "status": "mode_geometry_supplied_by_caller" if serialized["nodes"] else "geometry_not_supplied_for_mixed_state",
                 },
+                "coordinate_spaces": coordinate_spaces,
             }
 
         known_mode_ids = {f"mode:{mode}" for mode in range(n_modes)}
@@ -1020,6 +1024,7 @@ def many_body(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
             "stateKind": "many_body",
             "x_observable": x_observable,
             "y_observable": y_observable,
+            "coordinate_spaces": coordinate_spaces,
             "n_modes": n_modes,
             "mode_count": n_modes,
             "hamiltonian": [
