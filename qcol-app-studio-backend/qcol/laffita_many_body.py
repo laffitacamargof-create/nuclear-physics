@@ -212,11 +212,11 @@ def density_matrix_entanglement(rho: Sequence[Sequence[complex]]) -> dict[str, f
 
 
 def _partition_metrics(
-    psi: np.ndarray, n_modes: int, modes: Sequence[int]
+    state: np.ndarray, n_modes: int, modes: Sequence[int]
 ) -> dict[str, Any]:
     subsystem = tuple(sorted(int(mode) for mode in modes))
     complement = tuple(mode for mode in range(n_modes) if mode not in subsystem)
-    rho = fermionic_reduced_density_matrix(psi, n_modes, subsystem)
+    rho = fermionic_reduced_density_matrix(state, n_modes, subsystem)
     metrics = density_matrix_entanglement(rho)
     if complement:
         max_linear = 1.0 - 1.0 / min(1 << len(subsystem), 1 << len(complement))
