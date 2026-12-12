@@ -277,7 +277,13 @@ def build_laffita_mode_snapshot(
             metadata={
                 "mode_index": raw.get("mode_index"),
                 "amplitude_kind": raw.get("amplitude_kind", "sqrt_mode_occupation"),
-                "amplitude_phase_gauge": "relative_to_reference_mode",
+                "amplitude_phase_gauge": (
+                    "relative_to_reference_mode"
+                    if raw.get("relative_phase") is not None
+                    else "undetermined_from_available_coherence"
+                ),
+                "amplitude_phase_known": raw.get("relative_phase") is not None,
+                "global_state_kind": geometry.get("physical_invariants", {}).get("state_kind", "unknown"),
                 "occupation_probability": raw.get("occupation_probability"),
                 "relative_phase": raw.get("relative_phase"),
                 "coherence_row": raw.get("coherence_row", []),
