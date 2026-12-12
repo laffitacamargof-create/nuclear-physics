@@ -112,18 +112,32 @@ def expand_operator_request(request: Mapping[str, Any], n_modes: int) -> list[di
     raise ValueError(f"Unsupported fermionic operator request: {kind}")
 
 
-def one_body_density_matrix(statevector: np.ndarray, n_modes: int) -> np.ndarray:
-    """D[i,j] = <a_j^† a_i>; transforms as U† D U."""
-    psi = np.asarray(statevector, dtype=np.complex128).reshape(-1)
-    if psi.size != 1 << n_modes:
-        raise ValueError("Statevector dimension does not match the fermion-mode register.")
-    norm = float(np.vdot(psi, psi).real)
-    if not np.isfinite(norm) or abs(norm - 1.0) > 1e-7:
-        raise ValueError("The fermionic statevector must be normalized.")
+def one_body_density_matrix(state: np.ndarray, n_modes: int) -> np.ndarray:
+    """D[i,j] = Tr(rho a_j^† a_i); accepts pure vectors or mixed density matrices."""
+    raw = np.asarray(state, dtype=np.complex128)
+    dimension = 1 << n_modes
+    if raw.ndim == 1:
+        psi = raw.reshape(-1)
+        if psi.size != dimension:
+            raise ValueError("Statevector dimension does not match the fermion-mode register.")
+        norm = float(np.vdot(psi, psi).real)
+        if not np.isfinite(norm) or abs(norm - 1.0) > 1e-7:
+            raise ValueError("The fermionic statevector must be normalized.")
+        rho = np.outer(psi, np.conjugate(psi))
+    elif raw.ndim == 2:
+        rho = raw
+        if rho.shape != (dimension, dimension):
+            raise ValueError("Density matrix dimension does not match the fermion-mode register.")
+        if not np.allclose(rho, rho.conj().T, atol=1e-9):
+            raise ValueError("The fermionic density matrix must be Hermitian.")
+        if not np.isclose(np.trace(rho).real, 1.0, atol=1e-7):
+            raise ValueError("The fermionic density matrix must have unit trace.")
+        if np.min(np.linalg.eigvalsh(rho)) < -1e-8:
+            raise ValueError("The fermionic density matrix must be positive semidefinite.")
+    else:
+        raise ValueError("Provide a statevector or a square density matrix.")
     density = np.zeros((n_modes, n_modes), dtype=np.complex128)
-    for source_index, source_amplitude in enumerate(psi):
-        if abs(source_amplitude) <= TOL:
-            continue
+    for source_index in range(dimension):
         occ = set(_occupied(source_index, n_modes))
         for annihilate in occ:
             for create in range(n_modes):
@@ -132,9 +146,7 @@ def one_body_density_matrix(statevector: np.ndarray, n_modes: int) -> np.ndarray
                     continue
                 target_occ, sign = applied
                 target_index = _index(target_occ, n_modes)
-                density[annihilate, create] += (
-                    np.conjugate(psi[target_index]) * sign * source_amplitude
-                )
+                density[annihilate, create] += rho[source_index, target_index] * sign
     return density
 
 
