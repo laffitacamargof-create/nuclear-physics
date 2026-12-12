@@ -474,6 +474,11 @@
     }
     const labels=$("manyBodyModeLabels");
     if(labels&&payload?.mode_labels&&!labels.value.trim())labels.value=JSON.stringify(payload.mode_labels,null,2);
+    const orderInput=$("manyBodyCorrelationOrder");
+    if(orderInput&&Number.isFinite(count)&&count>0){
+      orderInput.max=String(Math.min(12,count));
+      if(Number(orderInput.value)>count)orderInput.value=String(Math.min(2,count));
+    }
     $("manyBodyStatus").textContent=button.disabled
       ?"El backend debe entregar un vector puro o una matriz de densidad válida y el número de modos."
       :"Estado "+(Array.isArray(statevector)?"puro":"mixto")+" disponible · "+count+" modos · se calcularán correlaciones fermiónicas.";
