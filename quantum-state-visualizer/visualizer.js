@@ -537,11 +537,14 @@
   function activeFrameData(data){const frame=data?.frames?.[state.frame];return frame?{...data,...frame}:data;}
   function currentLaffitaSpace(){
     const data=activeFrameData(state.data||{}),source=data.space||{};
+    const declaredChains=JSON.parse($("laffitaChains").value.trim()||"[]");
+    const declaredPolygons=JSON.parse($("laffitaPolygons").value.trim()||"[]");
+    if(!Array.isArray(declaredChains)||!Array.isArray(declaredPolygons))throw new Error("Cadenas y polígonos deben ser arreglos JSON.");
     return {
       nodes:data.nodes||source.nodes||[],
       couplings:data.couplings||source.couplings||[],
-      chains:data.chains||source.chains||[],
-      polygons:data.polygons||data.geometryCycles||source.polygons||[],
+      chains:[...(data.chains||source.chains||[]),...declaredChains],
+      polygons:[...(data.polygons||data.geometryCycles||source.polygons||[]),...declaredPolygons],
       hyperedges:data.hyperedges||source.hyperedges||[],
       metadata:data.metadata||source.metadata||{}
     };
