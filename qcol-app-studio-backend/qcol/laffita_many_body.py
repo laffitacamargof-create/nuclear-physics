@@ -521,7 +521,11 @@ def analyze_many_body_laffita(
             str(mode): groups for mode, groups in memberships.items()
         },
         "correlation_hierarchy": hierarchy,
-        "one_body_correlation_matrix": one_body["tensor"],
+        "one_body_correlation_matrix": [
+            [{"real": float(value.real), "imag": float(value.imag)} for value in row]
+            for row in one_body_complex.T
+        ],
+        "one_body_correlation_convention": "Gamma[i,j]=<a_i^dagger a_j>",
         "coherence_magnitude_matrix": np.abs(one_body_complex).tolist(),
         "semantics": {
             "partial_coincidence_is_not_mode_identity": True,
