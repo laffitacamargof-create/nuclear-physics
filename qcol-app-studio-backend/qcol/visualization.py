@@ -589,6 +589,7 @@ def build_visualization_payload(record: Any) -> Dict[str, Any]:
             "momentum": momentum_unit,
         },
     )
+    mode_geometry = _serialize_laffita_mode_representations(mode_geometry)
     occupation_lattice = build_fermionic_occupation_lattice(
         statevector_openfermion_order, hamiltonian, n_qubits,
         observable_matrices=observable_matrices, mode_momenta=mode_momenta,
@@ -757,6 +758,7 @@ def build_operator_visualization_payload(record: Any, operations: list[Mapping[s
         units={"energy": units.get("energy", "unspecified"),
                "momentum": mapping_metadata.get("momentum_unit", "unspecified")},
     )
+    geometry = _serialize_laffita_mode_representations(geometry)
     base["fermionic_mode_geometry"] = geometry
     occupation_lattice = build_fermionic_occupation_lattice(
         statevector, hamiltonian, n_modes,
