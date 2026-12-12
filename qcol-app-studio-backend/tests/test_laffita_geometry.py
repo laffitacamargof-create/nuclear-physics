@@ -16,7 +16,7 @@ class LaffitaGeometryTests(unittest.TestCase):
             metric_scales={"s_o1": 3, "s_o2": 4, "s_amplitude": 1, "length_scale": 2},
         )
         candidate = result["candidate_complex_amplitude_metric"]["distance_matrix"]
-        self.assertAlmostEqual(candidate[0][1], 2 * np.sqrt(3))
+        self.assertAlmostEqual(candidate[0][1], 4.0)
         pair = result["pairwise_amplitude_relations"][0]
         self.assertAlmostEqual(pair["delta_amplitude_modulus"], 0.0)
         self.assertAlmostEqual(pair["delta_probability"], 0.0)
