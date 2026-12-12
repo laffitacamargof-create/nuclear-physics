@@ -977,7 +977,6 @@ def many_body(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
                     group["coincident_position"]["y"],
                     group["coincident_position"]["z"],
                 ]
-                projected["position3d"] = list(projected["projected_position3d"])
                 projected["partial_projection_id"] = group["id"]
                 projected["partial_occupation_expectation"] = group.get("partial_occupation_expectation")
             partial_projection_nodes.append(projected)
