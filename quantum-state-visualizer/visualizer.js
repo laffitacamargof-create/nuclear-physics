@@ -30,11 +30,16 @@
       if(axis===state.data.y_observable)return Number(node.partial_position.y);
     }
     if(axis==="basis_index")return index;
-    if(axis.startsWith("observable:"))return Number(node.observables?.[axis.slice(11)]);
-    if(Object.prototype.hasOwnProperty.call(node.observables||{},axis))return Number(node.observables[axis]);
     const metadata=node.metadata||{};
+    if(axis.startsWith("observable:")){
+      const key=axis.slice(11);
+      if(key===metadata.x_observable)return Number(node.o1??node.R_components?.O1??node.R?.[0]);
+      if(key===metadata.y_observable)return Number(node.o2??node.R_components?.O2??node.R?.[1]);
+      return Number(node.observables?.[key]);
+    }
     if(axis===metadata.x_observable)return Number(node.o1??node.R_components?.O1??node.R?.[0]);
     if(axis===metadata.y_observable)return Number(node.o2??node.R_components?.O2??node.R?.[1]);
+    if(Object.prototype.hasOwnProperty.call(node.observables||{},axis))return Number(node.observables[axis]);
     return Number(node[axis]);
   }
   function configureAxes(payload,preserveSelection=false){
@@ -103,6 +108,7 @@
       ...base,
       nodes:structuredClone(rep.nodes),
       couplings:structuredClone(rep.couplings||[]),
+      coordinate_spaces:isMode&&modeGeometry.coordinate_spaces?structuredClone(modeGeometry.coordinate_spaces):base.coordinate_spaces,
       basisLabel:(id==="partial:configuration"?"Espacio de Laffita · coincidencia parcial · ":isMode?"Espacio de Laffita · modos · ":"Espacio de Laffita · configuraciones · ")+rep.label,
       current_state_space:id,
       x_observable:base.x_observable||base.state_observable_spaces?.[0]?.id||state.axisX,
