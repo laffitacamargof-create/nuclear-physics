@@ -223,7 +223,7 @@
     $("modelName").textContent=d.modelLabel||"General spin-orbital";
     $("statevectorEnergy").textContent=Number.isFinite(d.statevector_energy)?Number(d.statevector_energy).toPrecision(7):"—";
     $("sectorProbability").textContent=Number.isFinite(d.sector_probability)?(100*Number(d.sector_probability)).toFixed(5)+" %":"—";
-    $("stateLabel").textContent=d.stateKind==="operator_transformed"?"Transformado por operadores":d.stateKind==="basis_transformed"?"Cambio de base":d.stateKind==="ground"?"Fundamental (VQE)":d.stateKind==="stationary"?"Estacionario":"Temporal";
+    $("stateLabel").textContent=d.stateKind==="operator_transformed"?"Transformado por operadores":d.stateKind==="basis_transformed"?"Cambio de base":d.stateKind==="ground"?"Fundamental (VQE)":d.stateKind==="stationary"?"Estacionario":d.stateKind==="many_body"?"Análisis de muchos cuerpos":"Temporal";
     $("basisCaption").textContent=d.basisLabel||"Base declarada por el modelo";
     if($("visualTitle"))$("visualTitle").textContent=d.vertex_semantics==="independent_fermionic_field_modes"?"Espacio de Laffita · grafo de modos":"Espacio de Laffita · grafo de configuraciones";
     const node=(d.nodes||[]).find(n=>n.id===state.selected);
@@ -293,8 +293,8 @@
       $("geometryDetails").innerHTML+='<div class="geometry-cycle"><strong>Reconfiguración desde el frame anterior</strong><span>Nodos modificados: '+changed+' / '+(transition.node_count||0)+'</span><span>Altas/bajas de acoplamientos: '+(transition.added_couplings||[]).length+' / '+(transition.removed_couplings||[]).length+'</span><span>Cambios de orientación/peso: '+(transition.coupling_direction_changes||[]).length+' / '+(transition.coupling_weight_changes||[]).length+'</span><span>Puertos de hiperaristas modificados: '+(transition.hyperedge_port_changes||[]).length+'</span><span>Topología de incidencia preservada: '+(transition.topology_preserving?"sí":"no")+'</span></div>';
     }
     const lattice=d.fock_occupation_lattice||state.baseData?.fock_occupation_lattice||{};
-    const physical=lattice.physical_invariants||{};
-    const modePhysical=d.fermionic_mode_geometry?.physical_invariants||{};
+    const physical=lattice.physical_invariants||d.physical_invariants||{};
+    const modePhysical=d.fermionic_mode_geometry?.physical_invariants||d.physical_invariants||{};
     const invariantRows=[
       ["Norma del estado",physical.state_norm],
       ["Número esperado de fermiones",physical.particle_number_expectation],
@@ -343,7 +343,7 @@
   }
   function configureOperatorControls(payload){
     const geometry=payload.fermionic_mode_geometry||{};
-    const count=Number(geometry.mode_count||payload.n_qubits||0);
+    const count=Number(geometry.mode_count||payload.mode_count||payload.n_modes||payload.n_qubits||0);
     const first=$("operatorModeI"),second=$("operatorModeJ");
     first.innerHTML="";second.innerHTML="";
     for(let i=0;i<count;i++){
@@ -370,6 +370,49 @@
       run_id:state.data.run_id,
       operations
     },state.allowedOrigin);
+  }
+  function configureManyBodyControls(payload){
+    const button=$("runManyBodyButton");
+    if(!button)return;
+    const statevector=payload?.statevector||payload?.frames?.[state.frame]?.statevector;
+    const count=Number(payload?.n_modes??payload?.mode_count??payload?.fermionic_mode_geometry?.mode_count);
+    button.disabled=!(Array.isArray(statevector)&&Number.isFinite(count)&&count>0);
+    const labels=$("manyBodyModeLabels");
+    if(labels&&payload?.mode_labels&&!labels.value.trim())labels.value=JSON.stringify(payload.mode_labels,null,2);
+    $("manyBodyStatus").textContent=button.disabled
+      ?"El backend debe entregar el vector de estado complejo y el número de modos."
+      :"Estado disponible · "+count+" modos · se calcularán correlaciones y particiones fermiónicas.";
+  }
+  function runManyBodyAnalysis(){
+    const data=state.data;
+    if(!data)return;
+    try{
+      const statevector=data.statevector||data.frames?.[state.frame]?.statevector;
+      const nModes=Number(data.n_modes??data.mode_count??data.fermionic_mode_geometry?.mode_count);
+      if(!Array.isArray(statevector)||!Number.isFinite(nModes)||nModes<1)throw new Error("No hay vector de estado completo disponible.");
+      const labelsText=$("manyBodyModeLabels").value.trim();
+      const modeLabels=labelsText?JSON.parse(labelsText):data.mode_labels;
+      const collectiveText=$("manyBodyCollectiveSets").value.trim()||"[]";
+      const collectiveSets=JSON.parse(collectiveText);
+      if(!Array.isArray(collectiveSets))throw new Error("Los conjuntos colectivos deben ser un arreglo JSON.");
+      const partialKeys=$("manyBodyPartialKeys").value.split(",").map(value=>value.trim()).filter(Boolean);
+      const payload={
+        n_modes:nModes,statevector,
+        hamiltonian:data.hamiltonian,
+        x_observable:state.axisX,y_observable:state.axisY,
+        mode_momenta:data.mode_momenta,
+        mode_labels:modeLabels,
+        partial_keys:partialKeys,
+        collective_sets:collectiveSets,
+        units:data.units
+      };
+      $("runManyBodyButton").disabled=true;
+      $("manyBodyStatus").textContent="Calculando correlaciones CAR, densidades reducidas y geometría colectiva…";
+      window.parent.postMessage({type:"QSV_LAFFITA_REQUEST",operation:"many-body",payload},state.allowedOrigin);
+    }catch(error){
+      $("manyBodyStatus").textContent="No se pudo iniciar: "+error.message;
+      configureManyBodyControls(data);
+    }
   }
   function applyPayload(payload,persist){
     if(!payload||typeof payload!=="object")throw new Error("Payload inválido: se requiere un objeto.");
@@ -406,9 +449,10 @@
       $("dataNotice").textContent="Se conservó el resultado completo de Python. No se generaron nodos porque el backend todavía no entregó una representación visual con estados, momento, energía y amplitudes.";
       $("emptyState").hidden=false;draw();refreshSessionList();return;
     }
-    state.data=structuredClone(displayPayload);state.baseData=structuredClone(displayPayload);state.selected=displayPayload.nodes[0]?.id??null;state.frame=0;configureStateSpaces(displayPayload);configureAxes(displayPayload);$("stateSelect").value=displayPayload.stateKind==="operator_transformed"?"operator_transformed":displayPayload.stateKind==="basis_transformed"?"basis_transformed":displayPayload.stateKind==="temporal"?"temporal":displayPayload.stateKind==="stationary"?"stationary":"ground";
+    state.data=structuredClone(displayPayload);state.baseData=structuredClone(displayPayload);state.selected=displayPayload.nodes[0]?.id??null;state.frame=0;configureStateSpaces(displayPayload);configureAxes(displayPayload);$("stateSelect").value=displayPayload.stateKind==="operator_transformed"?"operator_transformed":displayPayload.stateKind==="basis_transformed"?"basis_transformed":displayPayload.stateKind==="many_body"?"many_body":displayPayload.stateKind==="temporal"?"temporal":displayPayload.stateKind==="stationary"?"stationary":"ground";
     if((displayPayload.state_representations||[]).length)applyStateSpace(displayPayload.default_state_space||"mode");
     configureOperatorControls(displayPayload);
+    configureManyBodyControls(displayPayload);
     $("presetSelect").value=payload.presetId||$("presetSelect").value;
     renderDetails();
     const vertexLabel=displayPayload.vertex_semantics==="complete_fermionic_fock_configurations"?"configuraciones de Fock":"estados";
@@ -439,7 +483,7 @@
   function getSessionHistory(id){
     return JSON.parse(localStorage.getItem(STORE_PREFIX+"run:"+id)||"[]");
   }
-  function applyFrame(index){const frames=state.baseData?.frames||[];if(!frames.length)return;state.frame=Math.max(0,Math.min(frames.length-1,index));const f=frames[state.frame];state.data={...state.baseData,...f,nodes:f.nodes||state.baseData.nodes,geometryCycles:f.polygons||f.geometryCycles||state.baseData.geometryCycles||[],stateKind:"temporal"};$("timeSlider").max=String(frames.length-1);$("timeSlider").value=String(state.frame);$("timeOutput").textContent="t = "+fmt(f.time);renderDetails();draw();}
+  function applyFrame(index){const frames=state.baseData?.frames||[];if(!frames.length)return;state.frame=Math.max(0,Math.min(frames.length-1,index));const f=frames[state.frame];state.data={...state.baseData,...f,nodes:f.nodes||state.baseData.nodes,geometryCycles:f.polygons||f.geometryCycles||state.baseData.geometryCycles||[],stateKind:"temporal"};$("timeSlider").max=String(frames.length-1);$("timeSlider").value=String(state.frame);$("timeOutput").textContent="t = "+fmt(f.time);configureManyBodyControls(state.data);renderDetails();draw();}
   function stop(){state.playing=false;clearInterval(state.timer);$("playButton").textContent="Reproducir";}
   $("playButton").addEventListener("click",()=>{if(state.playing){stop();return;}if(!state.data?.frames?.length)return;state.playing=true;$("playButton").textContent="Pausar";state.timer=setInterval(()=>{const next=(state.frame+1)%state.data.frames.length;applyFrame(next);},450);});
   $("timeSlider").addEventListener("input",e=>{stop();applyFrame(Number(e.target.value));});
@@ -475,6 +519,7 @@
   canvas.addEventListener("pointerup",()=>state.drag=null);canvas.addEventListener("pointercancel",()=>state.drag=null);
   canvas.addEventListener("wheel",e=>{e.preventDefault();state.zoom=Math.max(.55,Math.min(2.4,state.zoom*(e.deltaY>0?.92:1.08)));draw();},{passive:false});
   canvas.addEventListener("click",e=>{if(!state.data?.nodes?.length)return;const r=canvas.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top,w=canvas.clientWidth,h=canvas.clientHeight;const nodes=state.data.nodes.map((n,i)=>({...n,_basisIndex:i,_x:axisValue(n,i,state.axisX),_y:axisValue(n,i,state.axisY),_amp:amplitude(n)}));const maxAbs=k=>Math.max(1e-9,...nodes.map(n=>Math.abs(Number(n[k])||0)));const range={x:maxAbs("_x"),y:maxAbs("_y"),z:Math.max(1,...nodes.map(n=>Math.abs(n._amp)))};let best=null,dist=20;nodes.forEach(n=>{const p=project(n,w,h,range),d=Math.hypot(p.x-x,p.y-y);if(d<dist){dist=d;best=n.id;}});if(best){state.selected=best;renderDetails();draw();}});
+  $("runManyBodyButton").addEventListener("click",runManyBodyAnalysis);
   $("operatorTypeSelect").addEventListener("change",()=>configureOperatorControls(state.data||{}));
   $("applyOperatorButton").addEventListener("click",()=>{
     const type=$("operatorTypeSelect").value,i=Number($("operatorModeI").value),j=Number($("operatorModeJ").value);
@@ -488,6 +533,12 @@
   window.addEventListener("message",e=>{
     if(state.allowedOrigin!=="*"&&e.origin!==state.allowedOrigin)return;
     if(e.data?.type==="QCOL_STATE_DATA"){try{setData(e.data.payload);}catch(err){setStatus("Error de datos: "+err.message);}}
+    if(e.data?.type==="QSV_LAFFITA_RESULT"){
+      $("runManyBodyButton").disabled=false;
+      $("manyBodyStatus").textContent=e.data.ok
+        ?"Análisis completado · geometría colectiva y correlaciones cargadas."
+        :"Error del motor: "+(e.data.error||"fallo no especificado");
+    }
     if(e.data?.type==="QSV_OPERATOR_RESULT"){
       if(e.data.error){$("operatorStatus").textContent="Error: "+e.data.error;$("applyOperatorButton").disabled=false;return;}
       try{setData(e.data.payload);}catch(err){$("operatorStatus").textContent="Error al cargar transformación: "+err.message;$("applyOperatorButton").disabled=false;}
