@@ -459,11 +459,12 @@
     const densityMatrix=payload?.density_matrix||payload?.frames?.[state.frame]?.density_matrix;
     const hasState=Array.isArray(statevector)||Array.isArray(densityMatrix);
     const count=Number(payload?.n_modes??payload?.mode_count??payload?.fermionic_mode_geometry?.mode_count);
-    button.disabled=!(hasState&&Number.isFinite(count)&&count>0);
+    const validAxes=state.axisX!=="basis_index"&&state.axisY!=="basis_index";
+    button.disabled=!(hasState&&Number.isFinite(count)&&count>0&&validAxes);
     const openButton=$("runOpenSystemButton");
     if(openButton){
       const hasHamiltonian=Array.isArray(payload?.hamiltonian);
-      openButton.disabled=!(hasState&&hasHamiltonian&&Number.isFinite(count)&&count>0);
+      openButton.disabled=!(hasState&&hasHamiltonian&&Number.isFinite(count)&&count>0&&validAxes);
       $("openSystemStatus").textContent=openButton.disabled
         ?"Se necesita estado, Hamiltoniano y número de modos."
         :"Motor Lindblad disponible · "+count+" modos · el estado se propagará como matriz de densidad.";
@@ -483,8 +484,10 @@
     const n=Number(payload?.n_modes??payload?.mode_count);
     const validN=Number.isInteger(n)&&n>0;
     const set=(id,on)=>{if($(id))$(id).disabled=!on;};
-    set("runClosedSystemButton",hasPure&&hasH&&validN);
-    set("runBasisTransformButton",Array.isArray(payload?.statevector)&&hasH&&validN);
+    const modeAxes=state.axisX!=="basis_index"&&state.axisY!=="basis_index";
+    set("runClosedSystemButton",hasPure&&hasH&&validN&&($("closedGraphType").value!=="mode"||modeAxes));
+    const energyBasisReady=$("basisKindSelect").value!=="energy"||Array.isArray(payload?.one_body_hamiltonian||payload?.oneBodyHamiltonian);
+    set("runBasisTransformButton",Array.isArray(payload?.statevector)&&hasH&&validN&&energyBasisReady);
     set("runGeometryButton",hasSpace);set("runTopologyButton",hasSpace);
     set("runQuantumGeometryButton",hasPure&&validN);
     set("runReconfigurationButton",frames.length>1);
@@ -726,8 +729,8 @@
   $("loadSessionButton").addEventListener("click",()=>{const id=$("sessionSelect").value;if(!id)return;try{const entry=loadSession(id);setStatus("Ejecución recuperada · "+id+" · revisión "+entry.revision,true);}catch(err){setStatus("No se pudo cargar: "+err.message);}});
   
   $("stateSpaceSelect").addEventListener("change",e=>applyStateSpace(e.target.value));
-  $("axisXSelect").addEventListener("change",e=>{state.axisX=e.target.value;$("axisXLegend").textContent="X · "+e.target.selectedOptions[0].textContent;draw();});
-  $("axisYSelect").addEventListener("change",e=>{state.axisY=e.target.value;$("axisYLegend").textContent="Y · "+e.target.selectedOptions[0].textContent;draw();});
+  $("axisXSelect").addEventListener("change",e=>{state.axisX=e.target.value;$("axisXLegend").textContent="X · "+e.target.selectedOptions[0].textContent;configureManyBodyControls(state.data||{});configureFullEngineControls(state.data||{});draw();});
+  $("axisYSelect").addEventListener("change",e=>{state.axisY=e.target.value;$("axisYLegend").textContent="Y · "+e.target.selectedOptions[0].textContent;configureManyBodyControls(state.data||{});configureFullEngineControls(state.data||{});draw();});
   $("levelsList").addEventListener("click",e=>{
     const button=e.target.closest("[data-level]");if(!button||!state.baseData)return;
     const item=state.baseData.stationaryStates?.[Number(button.dataset.level)];if(!item)return;
@@ -753,6 +756,8 @@
   canvas.addEventListener("pointerup",()=>state.drag=null);canvas.addEventListener("pointercancel",()=>state.drag=null);
   canvas.addEventListener("wheel",e=>{e.preventDefault();state.zoom=Math.max(.55,Math.min(2.4,state.zoom*(e.deltaY>0?.92:1.08)));draw();},{passive:false});
   canvas.addEventListener("click",e=>{if(!state.data?.nodes?.length)return;const r=canvas.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top,w=canvas.clientWidth,h=canvas.clientHeight;const nodes=state.data.nodes.map((n,i)=>({...n,_basisIndex:i,_x:axisValue(n,i,state.axisX),_y:axisValue(n,i,state.axisY),_amp:amplitude(n)}));const maxAbs=k=>Math.max(1e-9,...nodes.map(n=>Math.abs(Number(n[k])||0)));const range={x:maxAbs("_x"),y:maxAbs("_y"),z:Math.max(1,...nodes.map(n=>Math.abs(n._amp)))};let best=null,dist=20;nodes.forEach(n=>{const p=project(n,w,h,range),d=Math.hypot(p.x-x,p.y-y);if(d<dist){dist=d;best=n.id;}});if(best){state.selected=best;renderDetails();draw();}});
+  $("basisKindSelect").addEventListener("change",()=>configureFullEngineControls(state.data||{}));
+  $("closedGraphType").addEventListener("change",()=>configureFullEngineControls(state.data||{}));
   $("runClosedSystemButton").addEventListener("click",runClosedSystemEvolution);
   $("runBasisTransformButton").addEventListener("click",runBasisTransform);
   $("runGeometryButton").addEventListener("click",runGeometryAnalysis);
