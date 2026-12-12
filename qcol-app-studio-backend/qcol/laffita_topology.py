@@ -8,6 +8,8 @@ from __future__ import annotations
 from collections import deque
 from typing import Iterable
 
+import numpy as np
+
 from .laffita_space import LaffitaChain, LaffitaPolygon, LaffitaSpace
 
 
@@ -95,6 +97,63 @@ def enumerate_simple_cycles(
         visit(start)
     ordered = sorted(found)
     return tuple(LaffitaPolygon(f"cycle_{i + 1}", cycle) for i, cycle in enumerate(ordered))
+
+
+def cycle_phase_invariants(space: LaffitaSpace) -> list[dict[str, object]]:
+    """Wilson-like complex coupling products and phases around declared graph cycles.
+
+    Undirected Hermitian edges are conjugated when traversed opposite to their
+    stored orientation. Directed edges must be traversed in their declared
+    direction. Zero or ambiguous edges do not define a cycle phase.
+    """
+    cycles = enumerate_simple_cycles(space)
+    results = []
+    for cycle in cycles:
+        product = 1.0 + 0.0j
+        valid = True
+        factors = []
+        for source, target in zip(cycle.vertices, cycle.vertices[1:] + cycle.vertices[:1]):
+            forward = [
+                edge for edge in space.couplings
+                if edge.source == source and edge.target == target
+            ]
+            reverse = [
+                edge for edge in space.couplings
+                if edge.source == target and edge.target == source and not edge.directed
+            ]
+            candidates = forward + reverse
+            if len(candidates) != 1:
+                valid = False
+                break
+            edge = candidates[0]
+            if edge.source == source and edge.target == target:
+                value = edge.weight
+            elif not edge.directed:
+                value = edge.weight.conjugate()
+            else:
+                valid = False
+                break
+            if abs(value) <= 1e-14:
+                valid = False
+                break
+            product *= value
+            factors.append({
+                "source": source,
+                "target": target,
+                "weight": {"real": float(value.real), "imag": float(value.imag)},
+            })
+        results.append({
+            "cycle_id": cycle.id,
+            "vertices": list(cycle.vertices),
+            "defined": valid,
+            "coupling_product": (
+                {"real": float(product.real), "imag": float(product.imag)} if valid else None
+            ),
+            "cycle_phase_radians": float(np.angle(product)) if valid else None,
+            "edge_factors": factors if valid else [],
+            "interpretation": "gauge-invariant cycle phase under consistent local mode rephasings; not invariant under arbitrary unitary basis changes",
+        })
+    return results
 
 
 def build_chains_from_paths(
