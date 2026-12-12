@@ -12,6 +12,20 @@ from qcol.laffita_many_body import (
 
 
 class LaffitaManyBodyTests(unittest.TestCase):
+    def test_public_one_body_matrix_uses_gamma_ij_creation_then_annihilation_convention(self):
+        state = np.zeros(4, dtype=complex)
+        state[2] = 1 / np.sqrt(2)
+        state[1] = 1j / np.sqrt(2)
+        result = analyze_many_body_laffita(state, 2, correlation_max_order=1)
+        gamma = np.asarray([
+            [complex(value["real"], value["imag"]) for value in row]
+            for row in result["one_body_correlation_matrix"]
+        ])
+        self.assertAlmostEqual(gamma[0, 1].real, 0.0)
+        self.assertAlmostEqual(gamma[0, 1].imag, 0.5)
+        self.assertAlmostEqual(gamma[1, 0].imag, -0.5)
+        self.assertEqual(result["one_body_correlation_convention"], "Gamma[i,j]=<a_i^dagger a_j>")
+
     def test_first_order_hierarchy_matches_fermionic_one_body_density_convention(self):
         state = np.array([0, 0, 1, 0], dtype=complex)
         result = fermionic_correlation_hierarchy(state, 2, max_order=1)
