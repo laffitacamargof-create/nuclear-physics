@@ -591,11 +591,19 @@
       const nModes=Number(data.n_modes??data.mode_count??data.fermionic_mode_geometry?.mode_count);
       if((!Array.isArray(statevector)&&!Array.isArray(densityMatrix))||!Number.isFinite(nModes)||nModes<1)throw new Error("No hay vector puro ni matriz de densidad disponible.");
       const labelsText=$("manyBodyModeLabels").value.trim();
-      const modeLabels=labelsText?JSON.parse(labelsText):data.mode_labels;
       const collectiveText=$("manyBodyCollectiveSets").value.trim()||"[]";
+      const interactionText=$("manyBodyInteractionTerms").value.trim()||"[]";
       const collectiveSets=JSON.parse(collectiveText);
-      if(!Array.isArray(collectiveSets))throw new Error("Los conjuntos colectivos deben ser un arreglo JSON.");
+      const interactionTerms=JSON.parse(interactionText);
+      if(!Array.isArray(collectiveSets)||!Array.isArray(interactionTerms))throw new Error("Conjuntos colectivos e interacciones deben ser arreglos JSON.");
       const partialKeys=$("manyBodyPartialKeys").value.split(",").map(value=>value.trim()).filter(Boolean);
+      const modeLabels=partialKeys.length?(labelsText?JSON.parse(labelsText):data.mode_labels):undefined;
+      if(partialKeys.length&&!Array.isArray(modeLabels))throw new Error("Las claves parciales requieren etiquetas completas de los modos.");
+      const correlationOrder=Number($("manyBodyCorrelationOrder").value);
+      const collectiveScale=Number($("manyBodyCollectiveScale").value);
+      const entanglementTolerance=Number($("manyBodyEntanglementTolerance").value);
+      if(!Number.isInteger(correlationOrder)||correlationOrder<1||correlationOrder>nModes)throw new Error("El orden de correlación debe estar entre 1 y el número de modos.");
+      if(!Number.isFinite(collectiveScale)||collectiveScale<=0||!Number.isFinite(entanglementTolerance)||entanglementTolerance<0)throw new Error("Las escalas y tolerancias deben ser valores válidos.");
       if(Array.isArray(statevector)&&(state.axisX==="basis_index"||state.axisY==="basis_index"))throw new Error("Selecciona dos observables físicos de la base de modos; el índice de base no es un observable.");
       const payload={
         n_modes:nModes,
@@ -604,9 +612,13 @@
         ...(data.graph_type==="mode"?{mode_nodes:data.nodes,space:data.space,couplings:data.couplings,polygons:data.polygons}:{}),
         x_observable:state.axisX,y_observable:state.axisY,
         mode_momenta:data.mode_momenta,
-        mode_labels:modeLabels,
+        ...(modeLabels?{mode_labels:modeLabels}:{}),
         partial_keys:partialKeys,
         collective_sets:collectiveSets,
+        interaction_terms:interactionTerms,
+        correlation_max_order:correlationOrder,
+        collective_scale:collectiveScale,
+        entanglement_tolerance:entanglementTolerance,
         units:data.units
       };
       $("runManyBodyButton").disabled=true;
