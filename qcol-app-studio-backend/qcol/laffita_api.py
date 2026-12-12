@@ -124,6 +124,44 @@ def _hyperedges_from_interaction_terms(
     return hyperedges
 
 
+def _hyperedges_by_frame(
+    base_edges: list[dict[str, Any]],
+    samples: Any,
+    frame_count: int,
+) -> list[list[dict[str, Any]]]:
+    """Apply time-indexed coefficients without deleting structural hyperedges.
+
+    Each sample is a list of {id, weight} updates. Omitted IDs retain their
+    previous coefficient; every frame carries the full structural hypergraph.
+    """
+    current = {str(edge["id"]): dict(edge) for edge in base_edges}
+    if samples is None:
+        return [[dict(edge) for edge in current.values()] for _ in range(frame_count)]
+    if not isinstance(samples, list) or len(samples) != frame_count:
+        raise ValueError("hyperedge_samples must contain one update list per time frame.")
+    frames = []
+    for frame_index, updates in enumerate(samples):
+        if not isinstance(updates, list):
+            raise ValueError(f"hyperedge_samples[{frame_index}] must be an array.")
+        for update in updates:
+            if not isinstance(update, dict) or not update.get("id"):
+                raise ValueError("Each hyperedge sample update requires an id.")
+            edge_id = str(update["id"])
+            if edge_id not in current:
+                raise ValueError(f"Hyperedge sample references unknown structural id {edge_id!r}.")
+            if update.get("structural") is False:
+                raise ValueError("Time samples may change activation, not erase structural relations.")
+            weight = _complex_value(update.get("weight", current[edge_id]["weight"]))
+            current[edge_id] = {
+                **current[edge_id],
+                "weight": {"real": float(weight.real), "imag": float(weight.imag)},
+                "structural": True,
+                "active": bool(abs(weight) > 1e-12),
+            }
+        frames.append([dict(edge) for edge in current.values()])
+    return frames
+
+
 @router.post("/evolve")
 def evolve(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
     """Generate a time series of basis-resolved Laffita-space configurations.
@@ -221,8 +259,11 @@ def evolve(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
             hyperedges.extend(_hyperedges_from_interaction_terms(
                 payload.get("interaction_terms"), n_modes, known_vertices
             ))
-        for frame in frames:
-            frame["hyperedges"] = hyperedges
+        hyperedges_by_frame = _hyperedges_by_frame(
+            hyperedges, payload.get("hyperedge_samples"), len(frames)
+        )
+        for frame, frame_hyperedges in zip(frames, hyperedges_by_frame):
+            frame["hyperedges"] = frame_hyperedges
         if len(frames) > 1:
             from .laffita_reconfiguration import reconfigure_space
             for index in range(1, len(frames)):
@@ -755,8 +796,11 @@ def evolve_open(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
         hyperedges.extend(_hyperedges_from_interaction_terms(
             payload.get("interaction_terms", []), n_modes, known_mode_ids
         ))
-        for frame in frames:
-            frame["hyperedges"] = hyperedges
+        hyperedges_by_frame = _hyperedges_by_frame(
+            hyperedges, payload.get("hyperedge_samples"), len(frames)
+        )
+        for frame, frame_hyperedges in zip(frames, hyperedges_by_frame):
+            frame["hyperedges"] = frame_hyperedges
         first = frames[0]
         return {
             "schema_version": "laffita-open-system/1.0",
