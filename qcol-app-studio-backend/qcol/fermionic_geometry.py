@@ -525,8 +525,8 @@ def build_fermionic_mode_geometry(
                 "momentum": contributions.get("momentum"),
                 "superposition_group": groups[i],
                 "coherence_row": [
-                    {"mode": j, "real": float(np.real(D[i, j])), "imag": float(np.imag(D[i, j]))}
-                    for j in range(n_modes) if j != i and abs(D[i, j]) > TOL
+                    {"mode": j, "real": float(np.real(D[j, i])), "imag": float(np.imag(D[j, i]))}
+                    for j in range(n_modes) if j != i and abs(D[j, i]) > TOL
                 ],
             })
         # A structural edge may exist even when its instantaneous Hamiltonian
@@ -670,8 +670,13 @@ def build_fermionic_mode_geometry(
                 "reference_cycle_area_vector_norms": [item["reference_area_vector_norm"] for item in cycle_metrics],
                 "universally_conserved": False,
             },
+            # Internal D[i,j]=<a_j^† a_i>; the public PDF convention is
+            # Gamma[i,j]=<a_i^† a_j>=D[j,i].
             "one_body_density_matrix": [
                 [{"real": float(v.real), "imag": float(v.imag)} for v in row] for row in D
+            ],
+            "one_body_correlation_matrix": [
+                [{"real": float(v.real), "imag": float(v.imag)} for v in row] for row in D.T
             ],
             "coherence_components": groups,
             "basis_transform": [
@@ -702,6 +707,7 @@ def build_fermionic_mode_geometry(
         "available": True,
         "vertex_semantics": "independent_fermionic_field_modes",
         "z_semantics": "mode_amplitude_magnitude_sqrt_occupation",
+        "one_body_correlation_convention": "Gamma[i,j]=<a_i^dagger a_j>; internal density D[i,j]=<a_j^dagger a_i>=Gamma[j,i]",
         "fermionic_signs": "canonical_anticommutation_relations",
         "free_hamiltonian_verified": free_verified,
         "particle_number_expectation": particle_number,
