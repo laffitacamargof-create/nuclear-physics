@@ -89,6 +89,7 @@ def test_visualization_projection_uses_vqe_circuit_and_mapped_hamiltonian():
         1.0,
     )
     assert len(payload["mode_labels"]) == 2
+    assert payload["mode_labels"][0]["momentum"] == -2.0
     occupied = next(node for node in payload["nodes"] if node["bitstring"] == "10")
     empty = next(node for node in payload["nodes"] if node["bitstring"] == "01")
     assert np.isclose(occupied["amplitude"]["real"], 1.0)
