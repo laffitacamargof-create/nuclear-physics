@@ -342,6 +342,8 @@ def _space_from_payload(data: dict[str, Any]):
             weight_imag=weight.imag,
             label=str(item.get("label", "coupling")),
             directed=bool(item.get("directed", False)),
+            structural=bool(item.get("structural", True)),
+            active=bool(item.get("active", abs(weight) > 1e-12)),
             metadata=dict(item.get("metadata", {})),
         ))
     chains = tuple(
