@@ -706,6 +706,39 @@ def many_body(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
         analysis["correlation_hierarchy"]["truncated_by_complexity_policy"] = bool(
             n_modes > 8 and maximum_order == 2
         )
+        partial_group_by_mode = {
+            int(mode): group
+            for group in analysis["partial_configuration_groups"]
+            for mode in group["mode_indices"]
+        }
+        partial_projection_nodes = []
+        for original in serialized["nodes"]:
+            projected = dict(original)
+            mode_index = projected.get("metadata", {}).get("mode_index")
+            group = partial_group_by_mode.get(int(mode_index)) if mode_index is not None else None
+            if group and group.get("coincident_position") is not None:
+                projected["individual_position3d"] = list(projected["position3d"])
+                projected["partial_position"] = dict(group["coincident_position"])
+                projected["projected_position3d"] = [
+                    group["coincident_position"]["x"],
+                    group["coincident_position"]["y"],
+                    group["coincident_position"]["z"],
+                ]
+                projected["position3d"] = list(projected["projected_position3d"])
+                projected["partial_projection_id"] = group["id"]
+                projected["partial_occupation_expectation"] = group.get("partial_occupation_expectation")
+            partial_projection_nodes.append(projected)
+        partial_projection = {
+            "id": "partial:configuration",
+            "label": "Coincidencia geométrica por configuración parcial",
+            "vertex_semantics": "distinct_complete_modes_projected_by_partial_configuration",
+            "nodes": partial_projection_nodes,
+            "couplings": serialized["couplings"],
+            "polygons": serialized["polygons"],
+            "hyperedges": serialized["hyperedges"],
+            "preserves_individual_positions": True,
+            "partial_map": "pi: complete fermionic mode -> selected partial quantum numbers",
+        }
         return {
             "schema_version": "laffita-many-body-engine/1.0",
             "engine": "Espacio de Laffita",
@@ -726,6 +759,8 @@ def many_body(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
             "vertex_semantics": "independent_fermionic_field_modes",
             "amplitude_semantics": "complex_basis_amplitudes_retained; mode_embedding_uses_sqrt_occupation_and_relative_coherence",
             "space": serialized,
+            "partial_configuration_projection": partial_projection,
+            "default_state_space": "mode:mode",
             "nodes": serialized["nodes"],
             "couplings": serialized["couplings"],
             "polygons": serialized["polygons"],
