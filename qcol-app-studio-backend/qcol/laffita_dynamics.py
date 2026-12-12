@@ -39,6 +39,10 @@ def _geometric_summary(space: LaffitaSpace) -> dict[str, Any]:
     nonplanar = [item["area"] for item in polygons if item.get("area_kind") == "oriented_vector_area_norm_for_nonplanar_cycle" and item.get("area") is not None]
     areas = [item["area"] for item in polygons if item.get("area") is not None]
     perimeters = [item["perimeter"] for item in polygons if item.get("perimeter") is not None]
+    triangulated_areas = [
+        item["triangulated_surface_area"] for item in polygons
+        if item.get("triangulated_surface_area") is not None
+    ]
     residuals = [item["planarity_residual"] for item in polygons if item.get("planarity_residual") is not None]
     return {
         "topology": topology_invariants(space),
@@ -50,6 +54,8 @@ def _geometric_summary(space: LaffitaSpace) -> dict[str, Any]:
         "total_nonplanar_vector_area_norm": float(sum(nonplanar)),
         "maximum_polygon_planarity_residual": float(max(residuals, default=0.0)),
         "total_polygon_perimeter": float(sum(perimeters)),
+        "total_fan_triangulated_surface_area": float(sum(triangulated_areas)),
+        "nonplanar_area_convention": "fan triangulation from the first listed vertex; triangulation choice is part of the reported definition",
     }
 
 
