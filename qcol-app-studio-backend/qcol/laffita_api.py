@@ -621,6 +621,114 @@ def quantum_geometry(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
         raise HTTPException(status_code=422, detail={"code": "invalid_quantum_geometry_input", "message": str(exc)}) from exc
 
 
+@router.post("/evolve-open")
+def evolve_open(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
+    """Evolve a fermionic density matrix under a Lindblad master equation."""
+    try:
+        from .laffita_open_systems import evolve_laffita_lindblad
+
+        n_modes = int(payload["n_modes"])
+        if n_modes < 1 or n_modes > 12:
+            raise ValueError("The dense open-system engine supports 1 to 12 fermionic modes.")
+        if ("statevector" in payload) == ("density_matrix" in payload):
+            raise ValueError("Provide exactly one of statevector or density_matrix.")
+        initial = _complex_array(
+            payload["statevector"] if "statevector" in payload else payload["density_matrix"],
+            name="initial_state",
+            matrix="density_matrix" in payload,
+        )
+        dimension = 1 << n_modes
+        hamiltonian = _complex_array(payload["hamiltonian"], name="hamiltonian", matrix=True)
+        if hamiltonian.shape != (dimension, dimension):
+            raise ValueError("Hamiltonian dimension does not match n_modes.")
+        hamiltonian_samples = payload.get("hamiltonian_samples")
+        if hamiltonian_samples is not None:
+            hamiltonian_samples = [
+                _complex_array(item, name=f"hamiltonian_samples[{index}]", matrix=True)
+                for index, item in enumerate(hamiltonian_samples)
+            ]
+        observable_matrices = payload.get("observable_matrices")
+        if observable_matrices:
+            observable_matrices = {
+                key: {
+                    **{k: v for k, v in spec.items() if k != "matrix"},
+                    "matrix": _complex_array(
+                        spec["matrix"], name=f"observable_matrices.{key}.matrix", matrix=True
+                    ),
+                }
+                for key, spec in observable_matrices.items()
+            }
+        jumps = []
+        for index, spec in enumerate(payload.get("jump_operators", [])):
+            if not isinstance(spec, dict):
+                raise ValueError("Each Lindblad jump operator must be an object.")
+            item = dict(spec)
+            if "matrix" in item:
+                item["matrix"] = _complex_array(
+                    item["matrix"], name=f"jump_operators[{index}].matrix", matrix=True
+                )
+            jumps.append(item)
+        times = [float(value) for value in payload["times"]]
+        frames = evolve_laffita_lindblad(
+            initial, hamiltonian, n_modes, times, jumps,
+            hbar=float(payload.get("hbar", 1.0)),
+            hamiltonian_samples=hamiltonian_samples,
+            x_observable=payload.get("x_observable"),
+            y_observable=payload.get("y_observable"),
+            observable_matrices=observable_matrices,
+            mode_momenta=payload.get("mode_momenta"),
+            mode_labels=payload.get("mode_labels"),
+            units=payload.get("units"),
+            method=str(payload.get("method", "DOP853")),
+            rtol=float(payload.get("rtol", 1e-9)),
+            atol=float(payload.get("atol", 1e-11)),
+        )
+        known_mode_ids = {f"mode:{mode}" for mode in range(n_modes)}
+        known_mode_ids.update(
+            str(node["id"]) for node in frames[0].get("nodes", []) if "id" in node
+        )
+        hyperedges = _hyperedges_from_payload(payload.get("hyperedges", []), known_mode_ids)
+        hyperedges.extend(_hyperedges_from_interaction_terms(
+            payload.get("interaction_terms", []), n_modes, known_mode_ids
+        ))
+        for frame in frames:
+            frame["hyperedges"] = hyperedges
+        first = frames[0]
+        return {
+            "schema_version": "laffita-open-system/1.0",
+            "engine": "Espacio de Laffita",
+            "stateKind": "temporal",
+            "state_kind": "mixed",
+            "graph_type": "mode" if first.get("nodes") else "density_matrix",
+            "n_modes": n_modes,
+            "mode_count": n_modes,
+            "times": times,
+            "frames": frames,
+            "density_matrix": first["density_matrix"],
+            "nodes": first.get("nodes", []),
+            "couplings": first.get("couplings", []),
+            "polygons": first.get("polygons", []),
+            "hyperedges": hyperedges,
+            "physical_invariants": first["physical_invariants"],
+            "geometric_invariants": first.get("geometric_invariants"),
+            "hamiltonian": [
+                [{"real": float(value.real), "imag": float(value.imag)} for value in row]
+                for row in hamiltonian
+            ],
+            "mode_labels": payload.get("mode_labels"),
+            "mode_momenta": payload.get("mode_momenta"),
+            "x_observable": payload.get("x_observable"),
+            "y_observable": payload.get("y_observable"),
+            "jump_operator_count": len(jumps),
+            "dynamics": "Lindblad_master_equation",
+            "default_state_space": "mode:mode",
+        }
+    except KeyError as exc:
+        raise HTTPException(status_code=422, detail={"code": "missing_open_system_input", "field": str(exc)}) from exc
+    except (TypeError, ValueError, OverflowError, ArithmeticError) as exc:
+        raise HTTPException(status_code=422, detail={"code": "invalid_open_system_input", "message": str(exc)}) from exc
+
+
 @router.post("/many-body")
 def many_body(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
     """Compute fermionic correlators and geometry for pure or mixed global states."""
