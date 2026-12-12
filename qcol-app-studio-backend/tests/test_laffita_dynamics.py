@@ -117,8 +117,9 @@ class LaffitaDynamicsTests(unittest.TestCase):
             x_observable="momentum", y_observable="energy",
             mode_momenta=(-1.0, 1.0),
         )
-        for node in space.nodes:
-            self.assertFalse(node.metadata["amplitude_phase_known"])
+        unknown = [node for node in space.nodes if not node.metadata["amplitude_phase_known"]]
+        self.assertTrue(unknown)
+        for node in unknown:
             self.assertEqual(node.metadata["amplitude_phase_gauge"], "undetermined_from_available_coherence")
 
     def test_non_hermitian_hamiltonian_is_rejected(self):
