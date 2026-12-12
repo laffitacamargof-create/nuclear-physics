@@ -234,10 +234,12 @@ traza unidad y semidefinitud positiva, calcula correlaciones y matrices reducida
 con el orden fermiónico, y reporta pureza/entropía. No asigna automáticamente
 `χ_S=1` ni crea una posición colectiva a partir de la entropía de un estado
 mixto: exige un criterio de separabilidad mixto explícito. La mezcla estadística
-no se confunde con entrelazamiento. El diagnóstico de entropía por partición
-de modos aplica el reordenamiento fermiónico CAR, pero todavía no impone las
-restricciones de accesibilidad de la superselección de paridad; el resultado
-se etiqueta con ese alcance y no se presenta como criterio operacional final.
+no se confunde con entrelazamiento. El diagnóstico de entrelazamiento aplica el reordenamiento fermiónico CAR y,
+por defecto, calcula la entropía accesible tras resolver los sectores de
+paridad local cuando el estado global tiene paridad definida. Si el estado
+mezcla sectores globales de paridad, la cantidad accesible queda indeterminada.
+El análisis de estados mixtos sigue sin emitir certificados de entrelazamiento
+hasta disponer de un criterio de separabilidad explícito.
 
 El endpoint `POST /laffita/many-body` integra ahora la parte del formalismo que
 no estaba cubierta por el primer núcleo geométrico:
@@ -297,7 +299,7 @@ pruebas matemáticas generales.
 - (O_1,O_2) son observables físicos seleccionados y resueltos por modo. Si no conmutan, la pareja es una inmersión geométrica, no una distribución conjunta de medidas.
 - Las aristas binarias distinguen `structural=true` de `active=true`. Una relación estructural sobrevive con coeficiente nulo; la activación se recalcula desde el Hamiltoniano en cada instante. Se conservan dirección, orientación y peso complejo.
 - Las hiperaristas distinguen igualmente existencia estructural y activación. Los términos normales de interacción se conservan aunque su coeficiente sea cero; `hyperedge_samples` permite actualizar el peso por instante sin borrar la relación.
-- Las hiperaristas de entrelazamiento se generan únicamente cuando una partición de estado puro declarada supera el criterio calculado. Se etiquetan como candidatas con su partición y alcance; no se deducen de la proximidad geométrica ni de una conexión del Hamiltoniano.
+- Las hiperaristas de entrelazamiento se generan únicamente cuando una partición de estado puro declarada supera el criterio de entanglement accesible seleccionado. Por defecto se impone superselección local de paridad para estados con paridad global definida. Se etiquetan como candidatas con su partición y alcance; no se deducen de la proximidad geométrica ni de una conexión del Hamiltoniano.
 - Las distancias candidatas se someten a comprobaciones numéricas de no negatividad, simetría, diagonal nula, separación y desigualdad triangular. La distancia de correlación puede fallar los axiomas y entonces se informa como no métrica; no se le asigna esa condición por definición.
 - El clasificador de equivalencia evalúa por separado isomorfismo topológico (incluidas direcciones y puertos), isometría de distancias geométricas y coincidencia de firmas de invariantes físicos. La firma física es evidencia numérica limitada, no una demostración de igualdad de todas las predicciones.
 - Cadenas y polígonos se aceptan como objetos ordenados explícitos y se validan contra las aristas estructurales. Los ciclos generados automáticamente son una capa adicional.
