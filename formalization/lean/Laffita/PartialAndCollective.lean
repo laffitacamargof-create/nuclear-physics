@@ -2,65 +2,65 @@ import Mathlib
 
 namespace Laffita
 
-/-- A partial configuration map forgets selected labels but not mode identity. -/
-def samePartialConfiguration {M C : Type} (partial : M → C)
+/-- A partialMap configuration map forgets selected labels but not mode identity. -/
+def samePartialConfiguration {M C : Type} (partialMap : M → C)
     (left right : M) : Prop :=
-  partial left = partial right
+  partialMap left = partialMap right
 
-theorem partial_configuration_reflexive {M C : Type} (partial : M → C)
+theorem partial_configuration_reflexive {M C : Type} (partialMap : M → C)
     (mode : M) :
-    samePartialConfiguration partial mode mode := by
+    samePartialConfiguration partialMap mode mode := by
   rfl
 
-theorem partial_configuration_symmetric {M C : Type} (partial : M → C)
+theorem partial_configuration_symmetric {M C : Type} (partialMap : M → C)
     {left right : M}
-    (h : samePartialConfiguration partial left right) :
-    samePartialConfiguration partial right left := by
+    (h : samePartialConfiguration partialMap left right) :
+    samePartialConfiguration partialMap right left := by
   exact h.symm
 
-theorem partial_configuration_transitive {M C : Type} (partial : M → C)
+theorem partial_configuration_transitive {M C : Type} (partialMap : M → C)
     {left middle right : M}
-    (h₁ : samePartialConfiguration partial left middle)
-    (h₂ : samePartialConfiguration partial middle right) :
-    samePartialConfiguration partial left right := by
+    (h₁ : samePartialConfiguration partialMap left middle)
+    (h₂ : samePartialConfiguration partialMap middle right) :
+    samePartialConfiguration partialMap left right := by
   exact h₁.trans h₂
 
-/-- Equal partial labels induce equal positions under the declared partial map. -/
+/-- Equal partialMap labels induce equal positions under the declared partialMap map. -/
 theorem partial_configuration_geometric_coincidence
-    {M C X : Type} (partial : M → C) (geometry : C → X)
+    {M C X : Type} (partialMap : M → C) (geometry : C → X)
     {left right : M}
-    (h : samePartialConfiguration partial left right) :
-    geometry (partial left) = geometry (partial right) := by
+    (h : samePartialConfiguration partialMap left right) :
+    geometry (partialMap left) = geometry (partialMap right) := by
   exact congrArg geometry h
 
-/-- The complete modes lying over one partial configuration. -/
+/-- The complete modes lying over one partialMap configuration. -/
 def partialFiber {M C : Type} [Fintype M] [DecidableEq C]
-    (partial : M → C) (configuration : C) : Finset M :=
-  Finset.univ.filter fun mode => partial mode = configuration
+    (partialMap : M → C) (configuration : C) : Finset M :=
+  Finset.univ.filter fun mode => partialMap mode = configuration
 
-/-- Expected occupation assigned to a partial configuration. -/
+/-- Expected occupation assigned to a partialMap configuration. -/
 def partialOccupation {M C : Type} [Fintype M] [DecidableEq C]
-    (partial : M → C) (occupations : M → ℝ) (configuration : C) : ℝ :=
-  ∑ mode ∈ partialFiber partial configuration, occupations mode
+    (partialMap : M → C) (occupations : M → ℝ) (configuration : C) : ℝ :=
+  ∑ mode ∈ partialFiber partialMap configuration, occupations mode
 
 theorem partialOccupation_nonnegative {M C : Type} [Fintype M] [DecidableEq C]
-    (partial : M → C) (occupations : M → ℝ) (configuration : C)
-    (h : ∀ mode ∈ partialFiber partial configuration, 0 ≤ occupations mode) :
-    0 ≤ partialOccupation partial occupations configuration := by
+    (partialMap : M → C) (occupations : M → ℝ) (configuration : C)
+    (h : ∀ mode ∈ partialFiber partialMap configuration, 0 ≤ occupations mode) :
+    0 ≤ partialOccupation partialMap occupations configuration := by
   unfold partialOccupation
   apply Finset.sum_nonneg
   intro mode hmem
   exact h mode hmem
 
-/-- The generalized partial-configuration height sqrt(N_kappa). -/
+/-- The generalized partialMap-configuration height sqrt(N_kappa). -/
 def partialOccupationHeight {M C : Type} [Fintype M] [DecidableEq C]
-    (partial : M → C) (occupations : M → ℝ) (configuration : C) : ℝ :=
-  Real.sqrt (partialOccupation partial occupations configuration)
+    (partialMap : M → C) (occupations : M → ℝ) (configuration : C) : ℝ :=
+  Real.sqrt (partialOccupation partialMap occupations configuration)
 
 theorem partialOccupationHeight_nonnegative {M C : Type} [Fintype M] [DecidableEq C]
-    (partial : M → C) (occupations : M → ℝ) (configuration : C)
-    (h : ∀ mode ∈ partialFiber partial configuration, 0 ≤ occupations mode) :
-    0 ≤ partialOccupationHeight partial occupations configuration := by
+    (partialMap : M → C) (occupations : M → ℝ) (configuration : C)
+    (h : ∀ mode ∈ partialFiber partialMap configuration, 0 ≤ occupations mode) :
+    0 ≤ partialOccupationHeight partialMap occupations configuration := by
   exact Real.sqrt_nonneg _
 
 /-- A family of collective subsets; members are not required to be disjoint. -/
@@ -88,7 +88,7 @@ structure CollectiveGeometry (V : Type) where
   individualPosition : V → ℝ × ℝ × ℝ
   collectivePosition : Finset V → ℝ × ℝ × ℝ
 
-def extendedPosition {V : Type} (geometry : CollectiveGeometry V)
+noncomputable def extendedPosition {V : Type} (geometry : CollectiveGeometry V)
     (vertex : V) (groups : Finset (Finset V)) :
     (ℝ × ℝ × ℝ) × List (ℝ × ℝ × ℝ) :=
   (geometry.individualPosition vertex,
