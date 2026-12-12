@@ -218,12 +218,12 @@
       ?"Vértices: configuraciones completas de Fock |n⟩, con nᵢ∈{0,1}."
       :"Vértices: estados propios de la base "+zBasis+".";
     $("dataNotice").textContent=state.data.vertex_semantics==="complete_fermionic_fock_configurations"
-      ?vertexDescription+" Aₙ es la amplitud compleja del estado de la base; Z muestra "+zValueLabel()+" y P = |Aₙ|². Se conservan Re(Aₙ), Im(Aₙ) y arg(Aₙ). X: "+xLabel+(state.axisX==="basis_index"?" (coordenada auxiliar, no observable físico)":"")+". Y: "+yLabel+(state.axisY==="basis_index"?" (coordenada auxiliar, no observable físico)":"")+". Aristas: elementos no nulos del Hamiltoniano transformado entre configuraciones. "+(state.data.geometryWarning||"")
+      ?vertexDescription+" La altura geométrica sigue Z="+zValueLabel()+"; la probabilidad es |A|² y la fase se conserva como atributo complejo, no como coordenada Z. X: "+xLabel+(state.axisX==="basis_index"?" (coordenada auxiliar, no observable físico)":"")+". Y: "+yLabel+(state.axisY==="basis_index"?" (coordenada auxiliar, no observable físico)":"")+". Aristas: elementos no nulos del Hamiltoniano transformado entre configuraciones. "+(state.data.geometryWarning||"")
       :"Vértices: modos fermiónicos independientes. Z = amplitud de modo; la coherencia compleja y la fase relativa se conservan en los datos. X: "+xLabel+". Y: "+yLabel+". Las aristas son acoplamientos explícitos del Hamiltoniano. No se infiere acoplamiento por proximidad.";
   }
   function drawAxes(w,h){
     const o={x:w*.17,y:h*.8},len=Math.min(w,h)*.22;
-    const axes=[{x:len,y:0,c:"#59a9ff",t:"X · "+($("axisXSelect").selectedOptions[0]?.textContent||state.axisX)},{x:0,y:-len,c:"#50d6a0",t:"Y · "+($("axisYSelect").selectedOptions[0]?.textContent||state.axisY)},{x:len*.5,y:-len*.55,c:"#f1bd62",t:"Z · "+($("viewSelect").value==="probability"?"|cᵢ|²":$("viewSelect").value==="phase"?"arg(cᵢ)":"|cᵢ|")}];
+    const axes=[{x:len,y:0,c:"#59a9ff",t:"X · "+($("axisXSelect").selectedOptions[0]?.textContent||state.axisX)},{x:0,y:-len,c:"#50d6a0",t:"Y · "+($("axisYSelect").selectedOptions[0]?.textContent||state.axisY)},{x:len*.5,y:-len*.55,c:"#f1bd62",t:"Z · "+(zValueLabel())}];
     axes.forEach(a=>{ctx.beginPath();ctx.moveTo(o.x,o.y);ctx.lineTo(o.x+a.x,o.y+a.y);ctx.strokeStyle=a.c;ctx.lineWidth=2;ctx.stroke();ctx.fillStyle=a.c;ctx.font="12px system-ui";ctx.fillText(a.t,o.x+a.x+5,o.y+a.y-5);});
   }
   function complexParts(value){
@@ -236,8 +236,12 @@
     return fmt(z.real)+imagSign+fmt(Math.abs(z.imag))+"i";
   }
   function complexPhase(value,fallback){const z=complexParts(value);return (z.real!==0||z.imag!==0)?Math.atan2(z.imag,z.real):(Number(fallback)||0);}
-  function amplitude(n){const a=complexMagnitude(n.amplitude);if($("viewSelect").value==="probability")return a*a;if($("viewSelect").value==="phase")return Number.isFinite(n.amplitude?.phase)?n.amplitude.phase:(Number.isFinite(n.relative_phase)?n.relative_phase:complexPhase(n.amplitude,0));return a;}
-  function zValueLabel(){const mode=$("viewSelect").value;return mode==="probability"?"|Aᵢ|²":mode==="phase"?"arg(Aᵢ)":"|Aᵢ|";}
+  function amplitude(n){return complexMagnitude(n.amplitude);}
+  function zValueLabel(){
+    return state.data?.vertex_semantics==="independent_fermionic_field_modes"||state.data?.graph_type==="mode"
+      ?"√Nᵢ (|cᵢ| en el sector de una partícula)"
+      :"|Cₙ| (módulo de amplitud de configuración)";
+  }
   function renderDetails(){
     const d=state.data;if(!d)return;
     $("totalEnergy").textContent=Number.isFinite(d.energy)?Number(d.energy).toPrecision(7):"—";
@@ -249,9 +253,19 @@
     $("basisCaption").textContent=d.basisLabel||"Base declarada por el modelo";
     if($("visualTitle"))$("visualTitle").textContent=d.vertex_semantics==="independent_fermionic_field_modes"?"Espacio de Laffita · grafo de modos":"Espacio de Laffita · grafo de configuraciones";
     const node=(d.nodes||[]).find(n=>n.id===state.selected);
+    const isModeNode=node?.metadata?.vertex_semantics==="independent_fermionic_field_mode"||d.vertex_semantics==="independent_fermionic_field_modes"||d.graph_type==="mode";
     const nodeRows=node?[
-      ["Configuración de Fock",node.label||node.id],["Modos ocupados",(node.occupation||[]).join(", ")||"Vacío"],["Número de fermiones",fmt(node.particle_number)],["Amplitud compleja Aₙ",formatComplex(node.amplitude)],["Módulo |Aₙ|",fmt(complexMagnitude(node.amplitude))],["Probabilidad de la base |Aₙ|²",fmt(node.probability)],["Fase arg(Aₙ)",fmt(node.amplitude?.phase??node.relative_phase)],["Coordenada de representación Z",fmt(amplitude(node))],["Momento",fmt(node.momentum)],["Energía diagonal",fmt(node.energy)],
-      ...(node.metadata?.mode_index!==undefined?[["Modo fermiónico",node.metadata.mode_index],["Ocupación esperada",fmt(node.metadata.occupation_probability)],["Fase relativa de coherencia",fmt(node.metadata.relative_phase)]]:[]),
+      [isModeNode?"Modo fermiónico":"Configuración de Fock",node.label||node.id],
+      ...(!isModeNode?[["Modos ocupados",(node.occupation||[]).join(", ")||"Vacío"],["Número de fermiones",fmt(node.particle_number)]]:[]),
+      [isModeNode?"Representante complejo de coherencia":"Amplitud compleja Cₙ",formatComplex(node.amplitude)],
+      ["Módulo de amplitud / altura Z",fmt(complexMagnitude(node.amplitude))],
+      [isModeNode?"Ocupación esperada Nᵢ = |Zᵢ|²":"Probabilidad de configuración |Cₙ|²",fmt(node.probability)],
+      ["Fase compleja",node.metadata?.amplitude_phase_known===false?"indeterminada por falta de coherencia":fmt(node.amplitude?.phase??node.relative_phase)],
+      ["Vector geométrico Rᵢ",JSON.stringify([Number(node.o1??node.O1??0),Number(node.o2??node.O2??0),complexMagnitude(node.amplitude)])],
+      ["Observable X",fmt(node.o1??node.O1??node.observables?.[state.axisX])],
+      ["Observable Y",fmt(node.o2??node.O2??node.observables?.[state.axisY])],
+      ["Momento",fmt(node.momentum)],["Energía diagonal",fmt(node.energy)],
+      ...(node.metadata?.mode_index!==undefined?[["Índice del modo",node.metadata.mode_index],["Fase relativa de coherencia",node.metadata.relative_phase===null?"no determinada":fmt(node.metadata.relative_phase)]]:[]),
       ...(node.partial_position?[["Posición individual conservada",JSON.stringify(node.individual_position3d)],["Posición proyectada parcial",JSON.stringify(node.partial_position)]]:[]),
       ...((node.partial_configuration_groups||[]).length?[["Coincidencia por configuración parcial",(node.partial_configuration_groups||[]).join(", ")]]:[]),
       ...((node.collective_groups||[]).length?[["Solapamientos colectivos",(node.collective_groups||[]).join(", ")]]:[]),
@@ -675,7 +689,7 @@
   $("refreshSessionsButton").addEventListener("click",refreshSessionList);
   $("sessionSelect").addEventListener("change",()=>{$("loadSessionButton").disabled=!$("sessionSelect").value;});
   $("loadSessionButton").addEventListener("click",()=>{const id=$("sessionSelect").value;if(!id)return;try{const entry=loadSession(id);setStatus("Ejecución recuperada · "+id+" · revisión "+entry.revision,true);}catch(err){setStatus("No se pudo cargar: "+err.message);}});
-  $("viewSelect").addEventListener("change",()=>{renderDetails();draw();});
+  
   $("stateSpaceSelect").addEventListener("change",e=>applyStateSpace(e.target.value));
   $("axisXSelect").addEventListener("change",e=>{state.axisX=e.target.value;$("axisXLegend").textContent="X · "+e.target.selectedOptions[0].textContent;draw();});
   $("axisYSelect").addEventListener("change",e=>{state.axisY=e.target.value;$("axisYLegend").textContent="Y · "+e.target.selectedOptions[0].textContent;draw();});
