@@ -56,7 +56,8 @@
     geometry: "/laffita/geometry",
     "quantum-geometry": "/laffita/quantum-geometry",
     "many-body": "/laffita/many-body",
-    "compare-invariants": "/laffita/invariants/compare"
+    "compare-invariants": "/laffita/invariants/compare",
+    equivalence: "/laffita/equivalence/compare"
   };
 
   async function requestLaffita(operation, payload) {
