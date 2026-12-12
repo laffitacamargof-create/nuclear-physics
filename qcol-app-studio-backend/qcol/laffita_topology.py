@@ -16,6 +16,8 @@ from .laffita_space import LaffitaChain, LaffitaPolygon, LaffitaSpace
 def _adjacency(space: LaffitaSpace, *, weak: bool = False) -> dict[str, set[str]]:
     graph = {node.id: set() for node in space.nodes}
     for edge in space.couplings:
+        if not edge.structural:
+            continue
         graph[edge.source].add(edge.target)
         if weak or not edge.directed:
             graph[edge.target].add(edge.source)
@@ -45,7 +47,7 @@ def connected_components(space: LaffitaSpace) -> list[tuple[str, ...]]:
 
 def cycle_rank(space: LaffitaSpace) -> int:
     """First Betti number of the underlying undirected graph: E - V + beta_0."""
-    edges = {tuple(sorted((edge.source, edge.target))) for edge in space.couplings}
+    edges = {tuple(sorted((edge.source, edge.target))) for edge in space.couplings if edge.structural}
     return len(edges) - len(space.nodes) + len(connected_components(space))
 
 
@@ -64,7 +66,7 @@ def enumerate_simple_cycles(
     graph = _adjacency(space)
     undirected_pairs = {
         frozenset((edge.source, edge.target))
-        for edge in space.couplings if not edge.directed
+        for edge in space.couplings if edge.structural and not edge.directed
     }
     found: set[tuple[str, ...]] = set()
     for start in sorted(graph):
