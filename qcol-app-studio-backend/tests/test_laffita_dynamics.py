@@ -128,6 +128,26 @@ class LaffitaDynamicsTests(unittest.TestCase):
         for node in unknown:
             self.assertEqual(node.metadata["amplitude_phase_gauge"], "not_applicable_to_nonnegative_occupation_coordinate")
 
+    def test_structural_edges_persist_across_mode_evolution_when_inactive(self):
+        from qcol.laffita_dynamics import evolve_laffita_mode_state
+        psi = np.zeros(4, dtype=complex)
+        psi[2] = 1.0
+        frames = evolve_laffita_mode_state(
+            psi, np.zeros((4, 4), dtype=complex), 2, [0.0, 0.5, 1.0],
+            x_observable="momentum", y_observable="energy",
+            mode_momenta=(-1.0, 1.0),
+            structural_edges=[{
+                "source_mode": 0, "target_mode": 1,
+                "directed": True, "label": "allowed transfer",
+            }],
+        )
+        self.assertEqual(len(frames), 3)
+        for frame in frames:
+            self.assertEqual(len(frame["couplings"]), 1)
+            self.assertTrue(frame["couplings"][0]["structural"])
+            self.assertFalse(frame["couplings"][0]["active"])
+            self.assertTrue(frame["couplings"][0]["directed"])
+
     def test_non_hermitian_hamiltonian_is_rejected(self):
         with self.assertRaises(ValueError):
             evolve_laffita_fermionic_state(
