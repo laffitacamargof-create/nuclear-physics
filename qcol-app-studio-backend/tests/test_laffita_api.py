@@ -275,7 +275,7 @@ class LaffitaApiTests(unittest.TestCase):
         })
         self.assertEqual(result["graph_type"], "mode")
         self.assertEqual(len(result["nodes"]), 2)
-        self.assertTrue(all("position" in node["observables"] for node in result["nodes"]))
+        self.assertTrue(all(node["metadata"]["x_observable"] == "position" for node in result["nodes"]))
 
     def test_quantum_geometry_endpoint_returns_projective_invariants(self):
         result = quantum_geometry({
