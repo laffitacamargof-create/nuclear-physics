@@ -1116,6 +1116,7 @@ def apply_operators(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
         }
         if graph_type == "mode":
             common["mode_labels"] = payload.get("mode_labels")
+            common["structural_edges"] = payload.get("structural_edges", [])
             common["basis_id"] = str(payload.get("basis_id", "independent_fermionic_modes"))
             build_snapshot = build_laffita_mode_snapshot
         else:
