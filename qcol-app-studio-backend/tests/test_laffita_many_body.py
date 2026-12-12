@@ -77,9 +77,13 @@ class LaffitaManyBodyTests(unittest.TestCase):
             rho, 2, collective_sets=[{"id": "mode-zero", "modes": [0]}]
         )
         collective = result["collective_overlaps"][0]
-        self.assertIsNone(collective["entangled_across_declared_cut"])
-        self.assertIsNone(collective["chi_S"])
+        self.assertFalse(collective["entangled_across_declared_cut"])
+        self.assertEqual(collective["chi_S"], 0)
         self.assertIsNone(collective["collective_position"])
+        self.assertEqual(
+            collective["entanglement"]["mixed_state_separability_diagnostic"]["status"],
+            "ppt_separable_2x2",
+        )
         self.assertEqual(
             collective["entanglement_criterion"],
             "mixed_state_requires_explicit_separability_criterion",
@@ -87,6 +91,25 @@ class LaffitaManyBodyTests(unittest.TestCase):
         self.assertTrue(result["semantics"]["mixed_state_entanglement_requires_separability_criterion"])
         self.assertTrue(result["semantics"]["fermionic_parity_superselection_enforced"])
         self.assertEqual(result["global_state"]["state_kind"], "mixed")
+
+    def test_mixed_npt_state_generates_a_criterion_backed_entanglement_relation(self):
+        psi = np.zeros(16, dtype=complex)
+        psi[0] = 1 / np.sqrt(2)
+        psi[15] = 1 / np.sqrt(2)
+        pure = np.outer(psi, psi.conj())
+        rho = 0.8 * pure + 0.2 * np.eye(16, dtype=complex) / 16
+        result = analyze_many_body_laffita(
+            rho, 4, collective_sets=[{"id": "mixed-encoded-bell", "modes": [0, 1]}],
+            parity_superselection=True,
+        )
+        group = result["collective_overlaps"][0]
+        self.assertTrue(group["entangled_across_declared_cut"])
+        self.assertEqual(
+            group["entanglement"]["mixed_state_separability_diagnostic"]["status"],
+            "npt_entangled",
+        )
+        self.assertEqual(len(result["entanglement_hyperedges"]), 1)
+        self.assertEqual(result["entanglement_hyperedges"][0]["metadata"]["state_kind"], "mixed")
 
     def test_partial_configuration_groups_keep_complete_modes_distinct(self):
         labels = [
