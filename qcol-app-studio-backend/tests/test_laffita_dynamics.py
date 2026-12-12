@@ -110,7 +110,6 @@ class LaffitaDynamicsTests(unittest.TestCase):
             self.assertAlmostEqual(node.position3d[2], 1 / np.sqrt(2))
             self.assertAlmostEqual(node.probability, 0.5)
             self.assertFalse(node.metadata["amplitude_phase_known"])
-            self.assertAlmostEqual(node.metadata["relative_phase"] if node.metadata["relative_phase"] is not None else 0, node.metadata.get("relative_phase", 0) or 0)
         relative = sorted(node.metadata["relative_phase"] for node in space.nodes)
         self.assertAlmostEqual(abs(relative[0] - relative[1]), np.pi / 2)
 
