@@ -128,6 +128,41 @@ class LaffitaDynamicsTests(unittest.TestCase):
         for node in unknown:
             self.assertEqual(node.metadata["amplitude_phase_gauge"], "not_applicable_to_nonnegative_occupation_coordinate")
 
+    def test_four_mode_full_occupancy_ring_reference_case(self):
+        from qcol.laffita_dynamics import build_laffita_mode_snapshot
+        from qcol.laffita_topology import topology_invariants
+        n_modes = 4
+        state = np.zeros(1 << n_modes, dtype=complex)
+        state[(1 << n_modes) - 1] = 1.0
+        structural_ring = [
+            {"source_mode": 0, "target_mode": 1},
+            {"source_mode": 1, "target_mode": 2},
+            {"source_mode": 2, "target_mode": 3},
+            {"source_mode": 3, "target_mode": 0},
+        ]
+        space, diagnostics = build_laffita_mode_snapshot(
+            state, np.zeros((1 << n_modes, 1 << n_modes), dtype=complex),
+            n_modes, x_observable="momentum", y_observable="energy",
+            mode_momenta=(-1.5, -0.5, 0.5, 1.5),
+            structural_edges=structural_ring,
+        )
+        self.assertEqual(len(space.nodes), 4)
+        self.assertTrue(all(abs(node.amplitude) == 1.0 for node in space.nodes))
+        self.assertTrue(all(not edge.active for edge in space.couplings))
+        self.assertEqual(len(space.polygons), 1)
+        topology = topology_invariants(space)
+        self.assertEqual(topology["cycle_rank"], 1)
+        self.assertEqual(topology["active_edge_count"], 0)
+        self.assertEqual(topology["inactive_structural_edge_count"], 4)
+
+        broken_space, _ = build_laffita_mode_snapshot(
+            state, np.zeros((1 << n_modes, 1 << n_modes), dtype=complex),
+            n_modes, x_observable="momentum", y_observable="energy",
+            mode_momenta=(-1.5, -0.5, 0.5, 1.5),
+            structural_edges=structural_ring[:-1],
+        )
+        self.assertEqual(topology_invariants(broken_space)["cycle_rank"], 0)
+
     def test_structural_edges_persist_across_mode_evolution_when_inactive(self):
         from qcol.laffita_dynamics import evolve_laffita_mode_state
         psi = np.zeros(4, dtype=complex)
