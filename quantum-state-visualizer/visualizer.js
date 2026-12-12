@@ -700,6 +700,7 @@ const hyperMarkup=hyperedges.map(edge=>{
         correlation_max_order:correlationOrder,
         collective_scale:collectiveScale,
         entanglement_tolerance:entanglementTolerance,
+        parity_superselection:$("manyBodyParitySuperselection").checked,
         units:data.units
       };
       $("runManyBodyButton").disabled=true;
