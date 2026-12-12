@@ -60,7 +60,7 @@ class LaffitaApiTests(unittest.TestCase):
         })
         self.assertEqual(result["graph_type"], "mode")
         self.assertEqual(result["vertex_semantics"], "independent_fermionic_field_modes")
-        self.assertEqual(result["amplitude_semantics"], "complex_mode_amplitude_with_relative_coherence_phase")
+        self.assertEqual(result["amplitude_semantics"], "sqrt_mode_occupation_with_coherences_stored_separately")
         self.assertEqual(len(result["nodes"]), 2)
         self.assertEqual(len(result["frames"][1]["nodes"]), 2)
         self.assertEqual(result["default_state_space"], "mode:mode")
