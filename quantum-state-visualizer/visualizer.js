@@ -404,6 +404,7 @@
     $("operatorModeJLabel").hidden=!needsSecond;
     const ready=Boolean(payload.run_id)&&count>0;
     $("applyOperatorButton").disabled=!ready;
+    $("applyLaffitaOperatorButton").disabled=!(Array.isArray(payload.statevector)&&count>0);
     $("resetOperatorButton").disabled=!ready||!(payload.operator_sequence||[]).length;
     const transition=payload.operator_transition;
     $("operatorStatus").textContent=transition
@@ -419,6 +420,28 @@
       run_id:state.data.run_id,
       operations
     },state.allowedOrigin);
+  }
+  function applyOperatorInLaffitaEngine(){
+    const data=state.baseData||state.data;
+    try{
+      const initial=data?.frames?.[state.frame]?.statevector||data?.statevector;
+      const n=Number(data?.n_modes??data?.mode_count);
+      if(!Array.isArray(initial)||!Number.isInteger(n)||n<1)throw new Error("El motor de operadores requiere un vector puro y el número de modos.");
+      const type=$("operatorTypeSelect").value,i=Number($("operatorModeI").value),j=Number($("operatorModeJ").value);
+      const request={type};
+      if(type==="create"||type==="annihilate")request.mode=i;
+      else if(type==="transfer"){request.source_mode=i;request.target_mode=j;}
+      else{request.first_mode=i;request.second_mode=j;}
+      const graphType=(state.data?.current_state_space||data.default_state_space||"").startsWith("mode:")?"mode":"fock";
+      if(graphType==="mode"&&(state.axisX==="basis_index"||state.axisY==="basis_index"))throw new Error("Selecciona dos observables físicos antes de aplicar operadores al grafo de modos.");
+      const payload={n_modes:n,statevector:initial,hamiltonian:data.hamiltonian,graph_type:graphType,
+        x_observable:state.axisX,y_observable:state.axisY,operations:[request],
+        observable_matrices:data.observable_matrices,mode_momenta:data.mode_momenta,
+        mode_labels:data.mode_labels,units:data.units};
+      $("applyLaffitaOperatorButton").disabled=true;
+      $("operatorStatus").textContent="Aplicando operador CAR y calculando la reconfiguración de Laffita…";
+      window.parent.postMessage({type:"QSV_LAFFITA_REQUEST",operation:"apply-operators",payload},state.allowedOrigin);
+    }catch(error){$("operatorStatus").textContent="No se pudo aplicar: "+error.message;configureOperatorControls(data||{});}
   }
   function configureManyBodyControls(payload){
     const button=$("runManyBodyButton");
@@ -728,6 +751,7 @@
   $("runManyBodyButton").addEventListener("click",runManyBodyAnalysis);
   $("runOpenSystemButton").addEventListener("click",runOpenSystemEvolution);
   $("operatorTypeSelect").addEventListener("change",()=>configureOperatorControls(state.data||{}));
+  $("applyLaffitaOperatorButton").addEventListener("click",applyOperatorInLaffitaEngine);
   $("applyOperatorButton").addEventListener("click",()=>{
     const type=$("operatorTypeSelect").value,i=Number($("operatorModeI").value),j=Number($("operatorModeJ").value);
     const request={type};
@@ -744,7 +768,12 @@
       if(e.data.result)$("engineResult").textContent=JSON.stringify(e.data.result,null,2);
       configureManyBodyControls(state.data||{});
       configureFullEngineControls(state.data||{});
-      if(e.data.operation==="evolve-open"){
+      if(e.data.operation==="apply-operators"){
+        $("applyLaffitaOperatorButton").disabled=false;
+        $("operatorStatus").textContent=e.data.ok
+          ?"Operador aplicado · reconfiguración y comparación de invariantes calculadas."
+          :"Error del motor de operadores: "+(e.data.error||"fallo no especificado");
+      }else if(e.data.operation==="evolve-open"){
         $("openSystemStatus").textContent=e.data.ok
           ?"Evolución abierta completada · matrices de densidad y geometría temporal cargadas."
           :"Error del motor Lindblad: "+(e.data.error||"fallo no especificado");
