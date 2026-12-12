@@ -40,12 +40,16 @@ class LaffitaApiTests(unittest.TestCase):
             "x_observable": "momentum",
             "y_observable": "energy",
             "mode_momenta": [-1, 1],
+            "structural_edges": [{"source_mode": 0, "target_mode": 1, "directed": True}],
         })
         self.assertEqual(result["graph_type"], "mode")
         self.assertEqual(result["default_state_space"], "mode:mode")
         self.assertEqual(result["vertex_semantics"], "independent_fermionic_field_modes")
         self.assertEqual(len(result["nodes"]), 2)
         self.assertEqual(result["amplitude_semantics"], "sqrt_mode_occupation_with_coherences_stored_separately")
+        self.assertEqual(len(result["couplings"]), 1)
+        self.assertTrue(result["couplings"][0]["structural"])
+        self.assertFalse(result["couplings"][0]["active"])
 
     def test_evolution_api_can_return_independent_mode_graph(self):
         result = evolve({
