@@ -79,6 +79,16 @@ def test_visualization_projection_uses_vqe_circuit_and_mapped_hamiltonian():
     assert np.isclose(payload["state_norm"], 1.0)
     assert np.isclose(payload["sector_probability"], 1.0)
     assert np.isclose(payload["statevector_energy"], -1.0)
+    assert payload["n_modes"] == 2
+    assert payload["mode_count"] == 2
+    assert len(payload["statevector"]) == 4
+    assert len(payload["hamiltonian"]) == 4
+    assert len(payload["hamiltonian"][0]) == 4
+    assert np.isclose(
+        sum(item["real"]**2 + item["imag"]**2 for item in payload["statevector"]),
+        1.0,
+    )
+    assert len(payload["mode_labels"]) == 2
     occupied = next(node for node in payload["nodes"] if node["bitstring"] == "10")
     empty = next(node for node in payload["nodes"] if node["bitstring"] == "01")
     assert np.isclose(occupied["amplitude"]["real"], 1.0)
