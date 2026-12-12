@@ -473,8 +473,12 @@ class LaffitaApiTests(unittest.TestCase):
         self.assertEqual(len(result["nodes"]), 2)
         self.assertIsNotNone(result["partial_configuration_groups"][0]["coincident_position"])
         self.assertEqual(result["correlation_hierarchy"]["state_kind"], "mixed")
-        self.assertIsNone(result["collective_overlaps"][0]["entangled_across_declared_cut"])
+        self.assertFalse(result["collective_overlaps"][0]["entangled_across_declared_cut"])
         self.assertIsNone(result["collective_overlaps"][0]["collective_position"])
+        self.assertEqual(
+            result["collective_overlaps"][0]["entanglement"]["mixed_state_separability_diagnostic"]["status"],
+            "ppt_separable_2x2",
+        )
         self.assertEqual(result["entanglement_hyperedges"], [])
         self.assertAlmostEqual(result["physical_invariants"]["state_norm"], 1.0)
         self.assertAlmostEqual(result["physical_invariants"]["particle_number_expectation"], 1.0)
@@ -953,8 +957,12 @@ if __name__ == "__main__":
         self.assertEqual(len(result["nodes"]), 2)
         self.assertIsNotNone(result["partial_configuration_groups"][0]["coincident_position"])
         self.assertEqual(result["correlation_hierarchy"]["state_kind"], "mixed")
-        self.assertIsNone(result["collective_overlaps"][0]["entangled_across_declared_cut"])
+        self.assertFalse(result["collective_overlaps"][0]["entangled_across_declared_cut"])
         self.assertIsNone(result["collective_overlaps"][0]["collective_position"])
+        self.assertEqual(
+            result["collective_overlaps"][0]["entanglement"]["mixed_state_separability_diagnostic"]["status"],
+            "ppt_separable_2x2",
+        )
         self.assertEqual(result["entanglement_hyperedges"], [])
         self.assertAlmostEqual(result["physical_invariants"]["state_norm"], 1.0)
         self.assertAlmostEqual(result["physical_invariants"]["particle_number_expectation"], 1.0)
