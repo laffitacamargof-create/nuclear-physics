@@ -464,7 +464,7 @@ def evolve_laffita_time_dependent_mode_state(
         states.append(psi.copy())
         snapshots.append({
             "time": time,
-            "statevector": _serialize_statevector(psi_t),
+            "statevector": _serialize_statevector(psi),
             "nodes": payload["nodes"],
             "couplings": payload["couplings"],
             "chains": payload["chains"],
