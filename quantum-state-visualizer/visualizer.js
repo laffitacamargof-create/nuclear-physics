@@ -149,13 +149,14 @@
       const rawWeight=c.value??c.weight;
       const cv=complexParts(rawWeight),strength=Number.isFinite(Number(c.magnitude))?Math.abs(Number(c.magnitude)):complexMagnitude(rawWeight),width=1+Math.min(5,strength*3);
       ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);
-      ctx.strokeStyle=(cv.real<0)?"rgba(255,123,123,.8)":"rgba(80,214,160,.8)";ctx.lineWidth=width;ctx.stroke();
+      const edgeColor=c.active===false?"rgba(150,164,180,.55)":(cv.real<0?"rgba(255,123,123,.8)":"rgba(80,214,160,.8)");
+      ctx.strokeStyle=edgeColor;ctx.lineWidth=width;ctx.setLineDash(c.active===false?[5,4]:[]);ctx.stroke();ctx.setLineDash([]);
       if(c.directed){
         const angle=Math.atan2(b.y-a.y,b.x-a.x),size=7;
         ctx.beginPath();ctx.moveTo(b.x,b.y);
         ctx.lineTo(b.x-size*Math.cos(angle-.48),b.y-size*Math.sin(angle-.48));
         ctx.lineTo(b.x-size*Math.cos(angle+.48),b.y-size*Math.sin(angle+.48));
-        ctx.closePath();ctx.fillStyle="rgba(80,214,160,.95)";ctx.fill();
+        ctx.closePath();ctx.fillStyle=edgeColor;ctx.fill();
       }
       const mx=(a.x+b.x)/2,my=(a.y+b.y)/2;ctx.fillStyle="#b5c5d8";ctx.font="10px system-ui";ctx.fillText(c.label||String(strength.toPrecision(3)),mx+5,my-5);
     });
@@ -310,7 +311,8 @@
       const deltaA={real:ampB.real-ampA.real,imag:ampB.imag-ampA.imag};
       const phaseKnown=a?.metadata?.amplitude_phase_known!==false&&b?.metadata?.amplitude_phase_known!==false;
       const deltaALabel=phaseKnown?formatComplex(deltaA):"indeterminada · fase de modo no fijada por coherencia";
-      return '<div class="coupling-line"><span>'+escapeHtml(c.source+' ↔ '+c.target)+'<br><small>ΔR visual = ('+vector.map(v=>Number(v).toPrecision(3)).join(', ')+')</small><br><small>ΔA = '+escapeHtml(deltaALabel)+'</small><br><small>φ(w) = '+escapeHtml(fmt(phase))+' rad</small></span><strong>'+escapeHtml(complexLabel)+'<br><small>|w| = '+escapeHtml(fmt(c.magnitude??Math.hypot(weight.real,weight.imag)))+'</small></strong></div>';
+      const relationState=c.structural===false?"relación no estructural":c.active===false?"relación estructural · coeficiente inactivo":"relación estructural · acoplamiento activo";
+      return '<div class="coupling-line"><span>'+escapeHtml(c.source+' ↔ '+c.target)+'<br><small>'+escapeHtml(relationState)+(c.directed?" · dirigida":" · no dirigida")+'</small><br><small>ΔR visual = ('+vector.map(v=>Number(v).toPrecision(3)).join(', ')+')</small><br><small>ΔA = '+escapeHtml(deltaALabel)+'</small><br><small>φ(w) = '+escapeHtml(fmt(phase))+' rad</small></span><strong>'+escapeHtml(complexLabel)+'<br><small>|w| = '+escapeHtml(fmt(c.magnitude??Math.hypot(weight.real,weight.imag)))+'</small></strong></div>';
     }).join("");
     const hyperMarkup=hyperedges.map(edge=>{
       const semantics=edge.port_semantics||"bidirectional";
