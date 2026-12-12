@@ -10,6 +10,7 @@ class LaffitaApiTests(unittest.TestCase):
     def test_static_evolution_endpoint_returns_basis_amplitude_frames(self):
         result = evolve({
             "n_modes": 1,
+            "graph_type": "fock",
             "initial_state": [1, 0],
             "hamiltonian": [[0, 1], [1, 0]],
             "times": [0.0, 0.1, 0.2],
@@ -29,6 +30,22 @@ class LaffitaApiTests(unittest.TestCase):
             1.0,
             places=9,
         )
+
+    def test_evolution_defaults_to_the_canonical_fermionic_mode_graph(self):
+        result = evolve({
+            "n_modes": 2,
+            "initial_state": [0, 1 / np.sqrt(2), 1 / np.sqrt(2), 0],
+            "hamiltonian": np.zeros((4, 4)).tolist(),
+            "times": [0.0, 0.1],
+            "x_observable": "momentum",
+            "y_observable": "energy",
+            "mode_momenta": [-1, 1],
+        })
+        self.assertEqual(result["graph_type"], "mode")
+        self.assertEqual(result["default_state_space"], "mode:mode")
+        self.assertEqual(result["vertex_semantics"], "independent_fermionic_field_modes")
+        self.assertEqual(len(result["nodes"]), 2)
+        self.assertEqual(result["amplitude_semantics"], "sqrt_mode_occupation_with_coherences_stored_separately")
 
     def test_evolution_api_can_return_independent_mode_graph(self):
         result = evolve({
@@ -71,6 +88,7 @@ class LaffitaApiTests(unittest.TestCase):
     def test_evolution_preserves_declared_hyperedge_port_semantics(self):
         result = evolve({
             "n_modes": 2,
+            "graph_type": "fock",
             "initial_state": [1, 0, 0, 0],
             "hamiltonian": [[0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]],
             "times": [0.0, 0.1],
@@ -208,6 +226,7 @@ class LaffitaApiTests(unittest.TestCase):
     def test_apply_operators_endpoint_updates_laffita_basis_amplitudes(self):
         created = apply_operators({
             "n_modes": 1,
+            "graph_type": "fock",
             "statevector": [1, 0],
             "hamiltonian": [[0, 0], [0, 0]],
             "operations": [{"type": "create", "mode": 0}],
@@ -226,6 +245,7 @@ class LaffitaApiTests(unittest.TestCase):
 
         annihilated = apply_operators({
             "n_modes": 1,
+            "graph_type": "fock",
             "statevector": created["statevector"],
             "hamiltonian": [[0, 0], [0, 0]],
             "operations": [{"type": "annihilate", "mode": 0}],
