@@ -288,6 +288,8 @@ class LaffitaSpace:
             "real_embedding_convention": "Z_i=|A_i|; single-particle nodes use |c_i| and generalized many-body mode nodes use sqrt(N_i), with amplitude semantics declared in metadata",
             "nodes": [{
                 "id": n.id,
+                "o1": n.o1,
+                "o2": n.o2,
                 "R": [n.o1, n.o2, {"real": n.amplitude.real, "imag": n.amplitude.imag}],
                 "R_components": {"O1": n.o1, "O2": n.o2, "A": {
                     "real": n.amplitude.real, "imag": n.amplitude.imag,
