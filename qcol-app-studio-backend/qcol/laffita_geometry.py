@@ -79,7 +79,10 @@ def analyze_laffita_geometry(
             pairwise_amplitudes.append({
                 "source": left.id,
                 "target": right.id,
-                "delta_amplitude": {"real": float(delta_a.real), "imag": float(delta_a.imag)},
+                "delta_amplitude": (
+                    {"real": float(delta_a.real), "imag": float(delta_a.imag)}
+                    if pair_phase_known else None
+                ),
                 "delta_amplitude_modulus": float(abs(right.amplitude) - abs(left.amplitude)),
                 "delta_probability": float(right.probability - left.probability),
                 "relative_phase_difference": phase_difference if pair_phase_known else None,
