@@ -87,6 +87,40 @@ class LaffitaDynamicsTests(unittest.TestCase):
             self.assertAlmostEqual(node.phase, node.metadata["relative_phase"])
             self.assertAlmostEqual(node.probability, node.metadata["occupation_probability"])
 
+    def test_single_particle_basis_amplitudes_define_mode_height_and_relative_phase(self):
+        from qcol.laffita_dynamics import build_laffita_mode_snapshot
+
+        psi = np.zeros(4, dtype=complex)
+        psi[1] = 1 / np.sqrt(2)
+        psi[2] = 1j / np.sqrt(2)
+        H = np.zeros((4, 4), dtype=complex)
+        space, _ = build_laffita_mode_snapshot(
+            psi, H, 2,
+            x_observable="momentum", y_observable="energy",
+            mode_momenta=(-1.0, 1.0),
+        )
+        self.assertEqual(len(space.nodes), 2)
+        for node in space.nodes:
+            self.assertAlmostEqual(node.position3d[2], 1 / np.sqrt(2))
+            self.assertAlmostEqual(node.probability, 0.5)
+            self.assertTrue(node.metadata["amplitude_phase_known"])
+        relative = sorted(node.metadata["relative_phase"] for node in space.nodes)
+        self.assertAlmostEqual(abs(relative[0] - relative[1]), np.pi / 2)
+
+    def test_incoherent_mixed_mode_does_not_claim_a_complex_amplitude_phase(self):
+        from qcol.laffita_dynamics import build_laffita_mode_snapshot
+
+        rho = np.diag([0.0, 0.5, 0.5, 0.0]).astype(complex)
+        H = np.zeros((4, 4), dtype=complex)
+        space, _ = build_laffita_mode_snapshot(
+            rho, H, 2,
+            x_observable="momentum", y_observable="energy",
+            mode_momenta=(-1.0, 1.0),
+        )
+        for node in space.nodes:
+            self.assertFalse(node.metadata["amplitude_phase_known"])
+            self.assertEqual(node.metadata["amplitude_phase_gauge"], "undetermined_from_available_coherence")
+
     def test_non_hermitian_hamiltonian_is_rejected(self):
         with self.assertRaises(ValueError):
             evolve_laffita_fermionic_state(
