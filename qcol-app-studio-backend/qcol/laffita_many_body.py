@@ -267,8 +267,74 @@ def _parity_resolved_accessible_entanglement(
     }
 
 
+def _car_reordered_ppt_diagnostic(
+    state: np.ndarray,
+    n_modes: int,
+    subsystem_modes: Sequence[int],
+    *,
+    parity_superselection: bool = True,
+    tolerance: float = 1e-10,
+) -> dict[str, Any]:
+    """PPT witness after CAR-signed mode reordering and optional local parity twirl.
+
+    NPT proves entanglement. PPT proves separability only in 2x2 (or 2x3)
+    tensor dimensions; larger PPT cases remain inconclusive.
+    """
+    raw = np.asarray(state, dtype=np.complex128)
+    pure = raw.ndim == 1
+    psi = _statevector(raw, n_modes) if pure else None
+    rho_global = np.outer(psi, psi.conj()) if pure else _density_matrix(raw, n_modes)
+    subsystem = tuple(int(mode) for mode in subsystem_modes)
+    complement = tuple(mode for mode in range(n_modes) if mode not in subsystem)
+    ordered_modes = subsystem + complement
+    d_a, d_b = 1 << len(subsystem), 1 << len(complement)
+    dimension = 1 << n_modes
+    permutation = np.zeros((dimension, dimension), dtype=np.complex128)
+    for old_index in range(dimension):
+        occupied = _occupied(old_index, n_modes)
+        new_index, sign = _fermionic_reordered_coefficient(
+            occupied, ordered_modes, n_modes
+        )
+        permutation[new_index, old_index] = sign
+    reordered = permutation @ rho_global @ permutation.conj().T
+    tensor = reordered.reshape(d_a, d_b, d_a, d_b)
+    if parity_superselection:
+        parity_a = [index.bit_count() % 2 for index in range(d_a)]
+        parity_b = [index.bit_count() % 2 for index in range(d_b)]
+        for a in range(d_a):
+            for b in range(d_b):
+                for ap in range(d_a):
+                    for bp in range(d_b):
+                        if parity_a[a] != parity_a[ap] or parity_b[b] != parity_b[bp]:
+                            tensor[a, b, ap, bp] = 0.0
+    partial_transpose = tensor.transpose(2, 1, 0, 3).reshape(dimension, dimension)
+    partial_transpose = 0.5 * (partial_transpose + partial_transpose.conj().T)
+    eigenvalues = np.real(np.linalg.eigvalsh(partial_transpose))
+    negativity = float(np.sum(np.abs(eigenvalues[eigenvalues < -tolerance])))
+    max_negativity = max(0.5, (min(d_a, d_b) - 1.0) / 2.0)
+    normalized = float(np.clip(negativity / max_negativity, 0.0, 1.0))
+    ppt = negativity <= tolerance
+    ppt_sufficient = min(d_a, d_b) == 2 and max(d_a, d_b) <= 3
+    status = "npt_entangled" if not ppt else "ppt_separable_2x2" if ppt_sufficient else "ppt_inconclusive"
+    return {
+        "status": status,
+        "negativity": negativity,
+        "normalized_negativity": normalized,
+        "logarithmic_negativity_bits": float(np.log2(1.0 + 2.0 * negativity)),
+        "partial_transpose_eigenvalues": [float(value) for value in eigenvalues],
+        "subsystem_dimensions": [d_a, d_b],
+        "local_parity_superselection_applied": bool(parity_superselection),
+        "criterion": "PPT_after_CAR_signed_mode_reordering_and_local_parity_twirl",
+        "interpretation": (
+            "NPT is an entanglement witness; PPT is sufficient for 2x2 mode cuts, "
+            "but is inconclusive for larger dimensions."
+        ),
+    }
+
+
 def _partition_metrics(
-    state: np.ndarray, n_modes: int, modes: Sequence[int]
+    state: np.ndarray, n_modes: int, modes: Sequence[int], *,
+    parity_superselection: bool = True,
 ) -> dict[str, Any]:
     subsystem = tuple(sorted(int(mode) for mode in modes))
     complement = tuple(mode for mode in range(n_modes) if mode not in subsystem)
@@ -276,6 +342,9 @@ def _partition_metrics(
     metrics = density_matrix_entanglement(rho)
     parity_report = _parity_resolved_accessible_entanglement(
         rho, _global_parity_probabilities(state, n_modes)
+    )
+    ppt_report = _car_reordered_ppt_diagnostic(
+        state, n_modes, subsystem, parity_superselection=parity_superselection
     )
     if complement:
         max_linear = 1.0 - 1.0 / min(1 << len(subsystem), 1 << len(complement))
@@ -297,6 +366,7 @@ def _partition_metrics(
             else None
         ),
         **parity_report,
+        "mixed_state_separability_diagnostic": ppt_report,
         **metrics,
         "reduced_density_matrix": [
             [{"real": float(value.real), "imag": float(value.imag)} for value in row]
@@ -431,7 +501,7 @@ def analyze_many_body_laffita(
                         left = tuple(sorted((anchor, *tail)))
                         if len(left) == n_modes:
                             continue
-                        partitions.append(_partition_metrics(state_data, n_modes, left))
+                        partitions.append(_partition_metrics(state_data, n_modes, left, parity_superselection=parity_superselection))
                 intensity_key = (
                     "normalized_accessible_cut_entanglement_intensity"
                     if parity_superselection else "normalized_cut_entanglement_intensity"
@@ -448,7 +518,7 @@ def analyze_many_body_laffita(
                 )
                 genuine_multipartite_candidate = entangled
             else:
-                metrics = _partition_metrics(state_data, n_modes, members)
+                metrics = _partition_metrics(state_data, n_modes, members, parity_superselection=parity_superselection)
                 intensity_key = (
                     "normalized_accessible_cut_entanglement_intensity"
                     if parity_superselection else "normalized_cut_entanglement_intensity"
