@@ -53,7 +53,7 @@ theorem partialOccupation_nonnegative {M C : Type} [Fintype M] [DecidableEq C]
   exact h mode hmem
 
 /-- The generalized partialMap-configuration height sqrt(N_kappa). -/
-def partialOccupationHeight {M C : Type} [Fintype M] [DecidableEq C]
+noncomputable def partialOccupationHeight {M C : Type} [Fintype M] [DecidableEq C]
     (partialMap : M → C) (occupations : M → ℝ) (configuration : C) : ℝ :=
   Real.sqrt (partialOccupation partialMap occupations configuration)
 
