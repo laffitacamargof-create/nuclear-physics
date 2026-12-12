@@ -234,7 +234,10 @@ traza unidad y semidefinitud positiva, calcula correlaciones y matrices reducida
 con el orden fermiónico, y reporta pureza/entropía. No asigna automáticamente
 `χ_S=1` ni crea una posición colectiva a partir de la entropía de un estado
 mixto: exige un criterio de separabilidad mixto explícito. La mezcla estadística
-no se confunde con entrelazamiento.
+no se confunde con entrelazamiento. El diagnóstico de entropía por partición
+de modos aplica el reordenamiento fermiónico CAR, pero todavía no impone las
+restricciones de accesibilidad de la superselección de paridad; el resultado
+se etiqueta con ese alcance y no se presenta como criterio operacional final.
 
 El endpoint `POST /laffita/many-body` integra ahora la parte del formalismo que
 no estaba cubierta por el primer núcleo geométrico:
