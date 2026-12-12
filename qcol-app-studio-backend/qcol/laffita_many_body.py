@@ -567,7 +567,7 @@ def analyze_many_body_laffita(
                 ],
                 "normalized_cut_entanglement_intensity": group["collective_intensity"],
                 "entropy_bits": metrics.get("entropy_bits"),
-                "fermionic_parity_superselection_enforced": False,
+                "fermionic_parity_superselection_enforced": bool(parity_superselection),
                 "interpretation": (
                     "state-dependent relation from the declared pure-state mode cut; "
                     "parity-superselection accessibility is not imposed"
