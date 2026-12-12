@@ -526,6 +526,7 @@
     set("runQuantumGeometryButton",hasPure&&validN);
     set("runReconfigurationButton",frames.length>1);
     set("runInvariantComparisonButton",frames.length>1);
+    set("runEquivalenceComparisonButton",frames.length>1);
     $("closedSystemStatus").textContent=hasPure&&hasH&&validN
       ?"Motor dinámico cerrado disponible · "+n+" modos · propagación y cambios de base."
       :"Se necesita un vector puro, Hamiltoniano completo y número de modos.";
