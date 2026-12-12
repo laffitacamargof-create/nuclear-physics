@@ -291,6 +291,31 @@ class LaffitaApiTests(unittest.TestCase):
         self.assertNotEqual(projected[0]["individual_position3d"], projected[1]["individual_position3d"])
         self.assertTrue(result["partial_configuration_projection"]["preserves_individual_positions"])
 
+    def test_many_body_endpoint_accepts_mixed_density_matrix_without_false_entanglement_claim(self):
+        result = many_body({
+            "n_modes": 2,
+            "density_matrix": [
+                [0.25, 0, 0, 0],
+                [0, 0.25, 0, 0],
+                [0, 0, 0.25, 0],
+                [0, 0, 0, 0.25],
+            ],
+            "mode_labels": [
+                {"n": 1, "l": 0, "ml": 0, "ms": "+1/2"},
+                {"n": 1, "l": 0, "ml": 0, "ms": "-1/2"},
+            ],
+            "partial_keys": ["n", "l", "ml"],
+            "collective_sets": [{"id": "spin-pair", "modes": [0, 1]}],
+        })
+        self.assertEqual(result["state_kind"], "mixed")
+        self.assertNotIn("statevector", result)
+        self.assertEqual(len(result["density_matrix"]), 4)
+        self.assertEqual(result["correlation_hierarchy"]["state_kind"], "mixed")
+        self.assertIsNone(result["collective_overlaps"][0]["entangled_across_declared_cut"])
+        self.assertIsNone(result["collective_overlaps"][0]["collective_position"])
+        self.assertAlmostEqual(result["physical_invariants"]["state_norm"], 1.0)
+        self.assertAlmostEqual(result["physical_invariants"]["particle_number_expectation"], 1.0)
+
     def test_invalid_input_returns_422(self):
         with self.assertRaises(HTTPException) as raised:
             evolve({"n_modes": 1})
