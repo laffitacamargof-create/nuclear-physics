@@ -57,6 +57,21 @@ class LaffitaGeometryTests(unittest.TestCase):
         self.assertAlmostEqual(result["euclidean"]["pairwise_distance_matrix"][0][1], 1.0)
         self.assertEqual(len(result["euclidean"]["gram_matrix"]), 3)
 
+    def test_complex_metric_is_withheld_when_mode_phase_is_undetermined(self):
+        space = LaffitaSpace(nodes=(
+            LaffitaNode("a", 0, 0, 0.5, metadata={"amplitude_phase_known": True}),
+            LaffitaNode("b", 1, 0, 0.5, metadata={"amplitude_phase_known": False}),
+        ))
+        result = analyze_laffita_geometry(
+            space,
+            metric_scales={"s_o1": 1, "s_o2": 1, "s_amplitude": 1},
+        )
+        metric = result["candidate_complex_amplitude_metric"]
+        self.assertFalse(metric["available"])
+        self.assertIsNone(metric["distance_matrix"])
+        self.assertIsNone(result["pairwise_amplitude_relations"][0]["delta_amplitude"])
+        self.assertIsNone(result["pairwise_amplitude_relations"][0]["constructive_interference_probability"])
+
     def test_candidate_metric_rejects_nonpositive_scales(self):
         space = LaffitaSpace(nodes=(LaffitaNode("a", 0, 0, 1),))
         with self.assertRaises(ValueError):
