@@ -184,7 +184,7 @@ def with_generated_polygons(
 
 def hypergraph_invariants(space: LaffitaSpace) -> dict[str, int]:
     """Betti/Euler diagnostics of the bipartite vertex-hyperedge incidence graph."""
-    hyperedges = list(space.hyperedges)
+    hyperedges = [edge for edge in space.hyperedges if edge.structural]
     total_vertices = len(space.nodes) + len(hyperedges)
     incidence_count = sum(len(edge.vertices) for edge in hyperedges)
     adjacency = {f"v:{node.id}": set() for node in space.nodes}
@@ -208,6 +208,8 @@ def hypergraph_invariants(space: LaffitaSpace) -> dict[str, int]:
     beta_1 = incidence_count - total_vertices + components
     return {
         "hyperedge_count": len(hyperedges),
+        "active_hyperedge_count": sum(1 for edge in hyperedges if edge.active),
+        "inactive_structural_hyperedge_count": sum(1 for edge in hyperedges if not edge.active),
         "hyperedge_incidence_count": incidence_count,
         "hypergraph_component_count": components,
         "hypergraph_cycle_rank_beta_1": beta_1,
@@ -231,7 +233,9 @@ def topology_invariants(space: LaffitaSpace) -> dict[str, int]:
         "connected_component_count": len(components),
         "cycle_rank_beta_1": cycle_rank(space),
         "euler_characteristic": len(space.nodes) - len(edges),
-        "directed_edge_count": sum(1 for edge in space.couplings if edge.directed),
-        "undirected_edge_count": sum(1 for edge in space.couplings if not edge.directed),
+        "directed_edge_count": sum(1 for edge in space.couplings if edge.structural and edge.directed),
+        "undirected_edge_count": sum(1 for edge in space.couplings if edge.structural and not edge.directed),
+        "active_edge_count": sum(1 for edge in space.couplings if edge.structural and edge.active),
+        "inactive_structural_edge_count": sum(1 for edge in space.couplings if edge.structural and not edge.active),
         **hypergraph_invariants(space),
     }
