@@ -424,6 +424,9 @@ def analyze_many_body_laffita(
             "overlap_semantics": (
                 "representational_shared_collective_position; individual node identities and positions are retained"
             ),
+            "entanglement_diagnostic_scope": (
+                "fermionic mode bipartition with CAR reordering; parity superselection is not enforced"
+            ),
             "entanglement": metrics,
         }
         collective_results.append(result)
@@ -486,6 +489,8 @@ def analyze_many_body_laffita(
             "collective_overlap_is_not_a_physical_space_coincidence": True,
             "correlation_is_not_entanglement": True,
             "hyperedges_are_not_entanglement_certificates": True,
+            "fermionic_parity_superselection_enforced": False,
+            "entanglement_diagnostic_scope": "mode-bipartition entropy with fermionic reordering; parity superselection/accessibility constraints are not imposed",
             "mixed_state_entanglement_requires_separability_criterion": not pure,
             "collective_cut": (
                 "S versus complement for proper subsets; minimum over bipartitions for the full pure mode set"
