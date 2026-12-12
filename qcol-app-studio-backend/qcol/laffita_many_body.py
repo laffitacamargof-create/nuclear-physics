@@ -341,6 +341,10 @@ def analyze_many_body_laffita(
         psi, n_modes, max_order=correlation_max_order
     )
     one_body = hierarchy["correlations"]["1"]
+    one_body_complex = np.asarray([
+        [complex(item["real"], item["imag"]) for item in row]
+        for row in one_body["tensor"]
+    ], dtype=np.complex128)
     return {
         "schema_version": "laffita-many-body/1.0",
         "global_state": {
@@ -358,6 +362,7 @@ def analyze_many_body_laffita(
         },
         "correlation_hierarchy": hierarchy,
         "one_body_correlation_matrix": one_body["tensor"],
+        "coherence_magnitude_matrix": np.abs(one_body_complex).tolist(),
         "semantics": {
             "partial_coincidence_is_not_mode_identity": True,
             "collective_overlap_is_not_a_physical_space_coincidence": True,
