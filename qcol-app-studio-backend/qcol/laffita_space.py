@@ -261,6 +261,19 @@ class LaffitaSpace:
         x, y, z = self.polygon_area_vector(polygon)
         return sqrt(x*x + y*y + z*z)
 
+    def polygon_triangulated_surface_area(self, polygon: LaffitaPolygon) -> float:
+        """Surface area under the explicit fan triangulation from the first vertex."""
+        if not self.polygon_is_supported_by_graph(polygon):
+            raise ValueError("Polygon boundary must consist of declared couplings.")
+        points = [np.asarray(self.node_index[key].position3d, dtype=float) for key in polygon.vertices]
+        anchor = points[0]
+        area = 0.0
+        for index in range(1, len(points) - 1):
+            area += 0.5 * float(np.linalg.norm(
+                np.cross(points[index] - anchor, points[index + 1] - anchor)
+            ))
+        return float(area)
+
     def polygon_perimeter(self, polygon: LaffitaPolygon) -> float:
         if not self.polygon_is_supported_by_graph(polygon):
             raise ValueError("Polygon boundary must consist of declared couplings.")
@@ -272,7 +285,7 @@ class LaffitaSpace:
         return {
             "name": self.name,
             "coordinate_definition": "R_i=(O1_i,O2_i,A_i), where A_i is the complex probability amplitude of basis state i",
-            "real_embedding_convention": "Z_i=|A_i| for the current 3D renderer; complex A_i is retained exactly",
+            "real_embedding_convention": "Z_i=|A_i|; single-particle nodes use |c_i| and generalized many-body mode nodes use sqrt(N_i), with amplitude semantics declared in metadata",
             "nodes": [{
                 "id": n.id,
                 "R": [n.o1, n.o2, {"real": n.amplitude.real, "imag": n.amplitude.imag}],
@@ -315,6 +328,8 @@ class LaffitaSpace:
                 "planarity_residual": self.polygon_planarity_residual(p) if self.polygon_is_supported_by_graph(p) else None,
                 "area_vector": list(self.polygon_area_vector(p)) if self.polygon_is_supported_by_graph(p) else None,
                 "perimeter": self.polygon_perimeter(p) if self.polygon_is_supported_by_graph(p) else None,
+                "triangulation_rule": "fan_from_first_vertex",
+                "triangulated_surface_area": self.polygon_triangulated_surface_area(p) if self.polygon_is_supported_by_graph(p) else None,
             } for p in self.polygons],
             "hyperedges": [{
                 "id": edge.id,
