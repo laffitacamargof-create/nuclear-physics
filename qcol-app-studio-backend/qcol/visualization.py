@@ -595,11 +595,12 @@ def build_operator_visualization_payload(record: Any, operations: list[Mapping[s
     if not isinstance(mapping_metadata, Mapping):
         mapping_metadata = {}
     mode_momenta = _declared_mode_momenta(mapping_metadata, n_modes)
+    mode_labels = _normalized_mode_labels(mapping_metadata, n_modes)
     observable_matrices = _declared_observable_matrices(artifact, n_modes)
     units = getattr(artifact, "units", {}) or {}
     before_geometry = build_fermionic_mode_geometry(
         statevector, hamiltonian, n_modes, observable_matrices=observable_matrices,
-        mode_momenta=mode_momenta, mode_labels=mapping_metadata.get("mode_labels", ()),
+        mode_momenta=mode_momenta, mode_labels=mode_labels,
         units={"energy": units.get("energy", "unspecified"),
                "momentum": mapping_metadata.get("momentum_unit", "unspecified")},
     )
@@ -684,7 +685,7 @@ def build_operator_visualization_payload(record: Any, operations: list[Mapping[s
     base["n_modes"] = n_modes
     base["mode_count"] = n_modes
     base["mode_momenta"] = mode_momenta
-    base["mode_labels"] = mapping_metadata.get("mode_labels")
+    base["mode_labels"] = mode_labels
     base["hamiltonian"] = [
         [_complex_json(value) for value in row] for row in hamiltonian
     ]
