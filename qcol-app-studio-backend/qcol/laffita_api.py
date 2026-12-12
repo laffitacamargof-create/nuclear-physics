@@ -511,6 +511,104 @@ def quantum_geometry(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
         raise HTTPException(status_code=422, detail={"code": "invalid_quantum_geometry_input", "message": str(exc)}) from exc
 
 
+@router.post("/many-body")
+def many_body(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
+    """Compute full fermionic correlators, partial coincidences and collective overlaps."""
+    try:
+        from .laffita_dynamics import build_laffita_mode_snapshot
+        from .laffita_many_body import analyze_many_body_laffita
+
+        n_modes = int(payload["n_modes"])
+        if n_modes < 1 or n_modes > 12:
+            raise ValueError("The statevector engine supports 1 to 12 fermionic modes per many-body request.")
+        state = _complex_array(payload["statevector"], name="statevector")
+        dimension = 1 << n_modes
+        hamiltonian = (
+            _complex_array(payload["hamiltonian"], name="hamiltonian", matrix=True)
+            if payload.get("hamiltonian") is not None
+            else np.zeros((dimension, dimension), dtype=np.complex128)
+        )
+        if hamiltonian.shape != (dimension, dimension):
+            raise ValueError("Hamiltonian dimension does not match n_modes.")
+        x_observable = str(payload["x_observable"])
+        y_observable = str(payload["y_observable"])
+        observable_matrices = payload.get("observable_matrices")
+        if observable_matrices:
+            observable_matrices = {
+                key: {
+                    **{k: v for k, v in spec.items() if k != "matrix"},
+                    "matrix": _complex_array(
+                        spec["matrix"], name=f"observable_matrices.{key}.matrix", matrix=True
+                    ),
+                }
+                for key, spec in observable_matrices.items()
+            }
+        mode_labels = payload.get("mode_labels")
+        mode_space, diagnostics = build_laffita_mode_snapshot(
+            state, hamiltonian, n_modes,
+            x_observable=x_observable,
+            y_observable=y_observable,
+            observable_matrices=observable_matrices,
+            mode_momenta=payload.get("mode_momenta"),
+            mode_labels=mode_labels,
+            units=payload.get("units"),
+            basis_id=str(payload.get("basis_id", "independent_fermionic_modes")),
+        )
+        serialized = mode_space.to_dict()
+        mode_nodes = []
+        for node in serialized["nodes"]:
+            metadata = node.get("metadata", {})
+            mode_nodes.append({
+                "mode_index": metadata.get("mode_index"),
+                "o1": node["R_components"]["O1"],
+                "o2": node["R_components"]["O2"],
+                "amplitude": node["amplitude"],
+            })
+        maximum_order = payload.get("correlation_max_order")
+        if maximum_order is None and n_modes > 8:
+            maximum_order = 2
+        analysis = analyze_many_body_laffita(
+            state, n_modes,
+            mode_labels=mode_labels,
+            partial_keys=payload.get("partial_keys"),
+            collective_sets=payload.get("collective_sets", []),
+            mode_nodes=mode_nodes,
+            entanglement_tolerance=float(payload.get("entanglement_tolerance", 1e-10)),
+            collective_scale=float(payload.get("collective_scale", 1.0)),
+            correlation_max_order=None if maximum_order is None else int(maximum_order),
+        )
+        partial_memberships = {}
+        for group in analysis["partial_configuration_groups"]:
+            for mode in group["mode_indices"]:
+                partial_memberships.setdefault(str(mode), []).append(group["id"])
+        for node in serialized["nodes"]:
+            mode_index = node.get("metadata", {}).get("mode_index")
+            node["partial_configuration_groups"] = partial_memberships.get(str(mode_index), [])
+            node["collective_groups"] = analysis["node_collective_memberships"].get(str(mode_index), [])
+        analysis["correlation_hierarchy"]["truncated_by_complexity_policy"] = bool(
+            n_modes > 8 and maximum_order == 2
+        )
+        return {
+            "schema_version": "laffita-many-body-engine/1.0",
+            "engine": "Espacio de Laffita",
+            "graph_type": "mode",
+            "vertex_semantics": "independent_fermionic_field_modes",
+            "amplitude_semantics": "complex_basis_amplitudes_retained; mode_embedding_uses_sqrt_occupation_and_relative_coherence",
+            "space": serialized,
+            "nodes": serialized["nodes"],
+            "couplings": serialized["couplings"],
+            "polygons": serialized["polygons"],
+            "hyperedges": serialized["hyperedges"],
+            "physical_invariants": diagnostics["physical_invariants"],
+            "geometric_invariants": diagnostics["geometric_invariants"],
+            **analysis,
+        }
+    except KeyError as exc:
+        raise HTTPException(status_code=422, detail={"code": "missing_many_body_input", "field": str(exc)}) from exc
+    except (TypeError, ValueError, OverflowError, ArithmeticError) as exc:
+        raise HTTPException(status_code=422, detail={"code": "invalid_many_body_input", "message": str(exc)}) from exc
+
+
 @router.post("/apply-operators")
 def apply_operators(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
     """Apply CAR-ordered creation/annihilation processes and return new Laffita geometry."""
