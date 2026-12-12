@@ -922,5 +922,7 @@ const hyperMarkup=hyperedges.map(edge=>{
   });
   window.QuantumStateVisualizer={setData,setAllowedOrigin(origin){state.allowedOrigin=origin;},getCatalog:()=>catalog,listSessions,loadSession,getSessionHistory};
   window.parent!==window&&window.parent.postMessage({type:"QSV_READY"},state.allowedOrigin);
+  const printReportButton=$("printReportButton");
+  if(printReportButton)printReportButton.addEventListener("click",()=>{draw();window.print();});
   refreshSessionList();$("presetSelect").dispatchEvent(new Event("change"));resize();window.addEventListener("resize",resize);
 })();
