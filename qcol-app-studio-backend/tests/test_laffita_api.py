@@ -419,7 +419,7 @@ class LaffitaApiTests(unittest.TestCase):
                 {"n": 1, "l": 0, "ml": 0, "ms": "-1/2"},
             ],
             "partial_keys": ["n", "l", "ml"],
-            "collective_sets": [{"id": "spin-pair", "modes": [0, 1]}],
+            "collective_sets": [{"id": "spin-pair", "modes": [0]}],
             "parity_superselection": False,
             "interaction_terms": [{
                 "id": "density-density",
@@ -464,7 +464,7 @@ class LaffitaApiTests(unittest.TestCase):
                 {"n": 1, "l": 0, "ml": 0, "ms": "-1/2"},
             ],
             "partial_keys": ["n", "l", "ml"],
-            "collective_sets": [{"id": "spin-pair", "modes": [0, 1]}],
+            "collective_sets": [{"id": "spin-pair", "modes": [0]}],
             "parity_superselection": False,
         })
         self.assertEqual(result["state_kind"], "mixed")
@@ -903,7 +903,7 @@ if __name__ == "__main__":
                 {"n": 1, "l": 0, "ml": 0, "ms": "-1/2"},
             ],
             "partial_keys": ["n", "l", "ml"],
-            "collective_sets": [{"id": "spin-pair", "modes": [0, 1]}],
+            "collective_sets": [{"id": "spin-pair", "modes": [0]}],
             "parity_superselection": False,
             "interaction_terms": [{
                 "id": "density-density",
@@ -948,7 +948,7 @@ if __name__ == "__main__":
                 {"n": 1, "l": 0, "ml": 0, "ms": "-1/2"},
             ],
             "partial_keys": ["n", "l", "ml"],
-            "collective_sets": [{"id": "spin-pair", "modes": [0, 1]}],
+            "collective_sets": [{"id": "spin-pair", "modes": [0]}],
             "parity_superselection": False,
         })
         self.assertEqual(result["state_kind"], "mixed")
