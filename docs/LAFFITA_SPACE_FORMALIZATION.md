@@ -189,6 +189,14 @@ de un cuerpo permanecen en la capa de conexiones binarias.
 
 ## Capa de muchos cuerpos y solapamientos colectivos
 
+El mismo endpoint acepta tanto un vector puro `statevector` como una matriz
+de densidad global `density_matrix`. Para una matriz mixta valida hermiticidad,
+traza unidad y semidefinitud positiva, calcula correlaciones y matrices reducidas
+con el orden fermiónico, y reporta pureza/entropía. No asigna automáticamente
+`χ_S=1` ni crea una posición colectiva a partir de la entropía de un estado
+mixto: exige un criterio de separabilidad mixto explícito. La mezcla estadística
+no se confunde con entrelazamiento.
+
 El endpoint `POST /laffita/many-body` integra ahora la parte del formalismo que
 no estaba cubierta por el primer núcleo geométrico:
 
