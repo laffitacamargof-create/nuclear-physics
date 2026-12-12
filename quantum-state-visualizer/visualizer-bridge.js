@@ -53,6 +53,7 @@
     reconfigure: "/laffita/reconfigure",
     topology: "/laffita/topology",
     "quantum-geometry": "/laffita/quantum-geometry",
+    "many-body": "/laffita/many-body",
     "compare-invariants": "/laffita/invariants/compare"
   };
 
