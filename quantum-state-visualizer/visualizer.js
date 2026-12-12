@@ -534,7 +534,7 @@
       $("emptyState").hidden=false;draw();refreshSessionList();return;
     }
     state.data=structuredClone(displayPayload);state.baseData=structuredClone(displayPayload);state.selected=displayPayload.nodes[0]?.id??null;state.frame=0;configureStateSpaces(displayPayload);configureAxes(displayPayload);$("stateSelect").value=displayPayload.stateKind==="operator_transformed"?"operator_transformed":displayPayload.stateKind==="basis_transformed"?"basis_transformed":displayPayload.stateKind==="many_body"?"many_body":displayPayload.stateKind==="temporal"?"temporal":displayPayload.stateKind==="stationary"?"stationary":"ground";
-    if((displayPayload.state_representations||[]).length||displayPayload.graph_type==="mode")applyStateSpace(displayPayload.default_state_space||"mode:mode");
+    if((displayPayload.state_representations||[]).length||displayPayload.graph_type==="mode"||displayPayload.fermionic_mode_geometry?.representations?.length)applyStateSpace(displayPayload.default_state_space||"mode:mode");
     configureOperatorControls(displayPayload);
     configureManyBodyControls(displayPayload);
     $("presetSelect").value=payload.presetId||$("presetSelect").value;
