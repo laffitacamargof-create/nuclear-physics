@@ -525,7 +525,7 @@ def analyze_many_body_laffita(
         "correlation_hierarchy": hierarchy,
         "one_body_correlation_matrix": [
             [{"real": float(value.real), "imag": float(value.imag)} for value in row]
-            for row in one_body_complex.T
+            for row in one_body_complex
         ],
         "one_body_correlation_convention": "Gamma[i,j]=<a_i^dagger a_j>",
         "coherence_magnitude_matrix": np.abs(one_body_complex).tolist(),
