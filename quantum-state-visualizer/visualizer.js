@@ -134,7 +134,9 @@
     const range={x:maxAbs(nodes,"_x"),y:maxAbs(nodes,"_y"),z:Math.max(1,...nodes.map(n=>Math.abs(n._amp)))};
     const points=new Map(nodes.map(n=>[n.id,{...project(n,w,h,range),node:n}]));
     drawAxes(w,h);
-    (data.geometryCycles||[]).forEach(cycle=>{
+    let declaredPolygons=[];
+    try{declaredPolygons=JSON.parse($("laffitaPolygons").value.trim()||"[]");}catch(_error){}
+    [...(data.geometryCycles||data.polygons||[]),...declaredPolygons].forEach(cycle=>{
       const polygon=(cycle.vertices||[]).map(vertex=>points.get(String(vertex))||points.get(nodes[Number(vertex)]?.id)).filter(Boolean);
       if(polygon.length<3)return;
       ctx.beginPath();ctx.moveTo(polygon[0].x,polygon[0].y);
