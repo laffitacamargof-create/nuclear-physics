@@ -32,6 +32,8 @@ class TestLaffitaSpace(unittest.TestCase):
         self.assertAlmostEqual(node.phase, 1.57079632679, places=8)
         serialized = LaffitaSpace((node,)).to_dict()["nodes"][0]
         self.assertEqual(serialized["R"][2], {"real": 0.0, "imag": 1.0})
+        self.assertEqual(serialized["o1"], 2.0)
+        self.assertEqual(serialized["o2"], 3.0)
         self.assertEqual(serialized["R_components"]["A"]["imag"], 1.0)
         self.assertAlmostEqual(serialized["probability"], 1.0)
 
