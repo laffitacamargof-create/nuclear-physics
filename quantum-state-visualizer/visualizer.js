@@ -727,22 +727,24 @@
     if(state.allowedOrigin!=="*"&&e.origin!==state.allowedOrigin)return;
     if(e.data?.type==="QCOL_STATE_DATA"){try{setData(e.data.payload);}catch(err){setStatus("Error de datos: "+err.message);}}
     if(e.data?.type==="QSV_LAFFITA_RESULT"){
-      $("runManyBodyButton").disabled=false;
-      ["runClosedSystemButton","runBasisTransformButton","runGeometryButton","runTopologyButton","runQuantumGeometryButton","runReconfigurationButton","runInvariantComparisonButton"].forEach(id=>{if($(id))$(id).disabled=false;});
       if(e.data.result)$("engineResult").textContent=JSON.stringify(e.data.result,null,2);
-      if(["evolve","change-basis"].includes(e.data.operation)){
-        $("closedSystemStatus").textContent=e.data.ok?"Operación completada · resultado y representación cargados.":"Error del motor: "+(e.data.error||"fallo no especificado");
-      }else if(!["many-body","evolve-open"].includes(e.data.operation)){
-        $("geometryEngineStatus").textContent=e.data.ok?"Diagnóstico completado · resultado disponible en el panel.":"Error del motor: "+(e.data.error||"fallo no especificado");
-      }
-      $("runOpenSystemButton").disabled=false;
+      configureManyBodyControls(state.data||{});
+      configureFullEngineControls(state.data||{});
       if(e.data.operation==="evolve-open"){
         $("openSystemStatus").textContent=e.data.ok
           ?"Evolución abierta completada · matrices de densidad y geometría temporal cargadas."
           :"Error del motor Lindblad: "+(e.data.error||"fallo no especificado");
-      }else{
+      }else if(e.data.operation==="many-body"){
         $("manyBodyStatus").textContent=e.data.ok
-          ?"Análisis completado · geometría colectiva y correlaciones cargadas."
+          ?"Análisis completado · correlaciones, configuraciones parciales y solapamientos cargados."
+          :"Error del motor: "+(e.data.error||"fallo no especificado");
+      }else if(["evolve","change-basis"].includes(e.data.operation)){
+        $("closedSystemStatus").textContent=e.data.ok
+          ?"Operación completada · resultado y representación cargados."
+          :"Error del motor: "+(e.data.error||"fallo no especificado");
+      }else{
+        $("geometryEngineStatus").textContent=e.data.ok
+          ?"Diagnóstico completado · resultado disponible en el panel."
           :"Error del motor: "+(e.data.error||"fallo no especificado");
       }
     }
