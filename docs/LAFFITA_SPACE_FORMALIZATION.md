@@ -238,8 +238,11 @@ no se confunde con entrelazamiento. El diagnóstico de entrelazamiento aplica el
 por defecto, calcula la entropía accesible tras resolver los sectores de
 paridad local cuando el estado global tiene paridad definida. Si el estado
 mezcla sectores globales de paridad, la cantidad accesible queda indeterminada.
-El análisis de estados mixtos sigue sin emitir certificados de entrelazamiento
-hasta disponer de un criterio de separabilidad explícito.
+Para estados mixtos se aplica además un test PPT tras reordenamiento CAR con
+twirl de paridad local: NPT certifica entrelazamiento; PPT certifica
+separabilidad en cortes 2×2 y queda inconcluso en dimensiones mayores. Las
+hiperaristas mixtas se generan solo en el caso NPT; un resultado PPT de mayor
+dimensión no se etiqueta como separable.
 
 El endpoint `POST /laffita/many-body` integra ahora la parte del formalismo que
 no estaba cubierta por el primer núcleo geométrico:
