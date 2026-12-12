@@ -166,6 +166,14 @@ documento:
 La respuesta la etiqueta como métrica representacional candidata, dependiente
 de la convención de fase de la base, no como distancia física universal.
 
+La métrica correlacional candidata del apartado 11.1 también está
+implementada como diagnóstico opcional cuando cada nodo conserva ocupación y
+coherencia de modo:
+`d²_corr=ell0²[(ΔX/sX)²+(ΔY/sY)²+(Δsqrt(N)/sN)²+|Γij|²/sΓ²]`.
+Se informa por separado de su disponibilidad y de las escalas usadas; no se
+declara definitiva hasta comprobar positividad, separación, desigualdad
+triangular y covariancia bajo cambios de base.
+
 El análisis topológico calcula además productos complejos de acoplamientos y
 fases de ciclo. Para aristas no dirigidas hermíticas usa el conjugado al recorrer
 una arista en sentido opuesto a su orientación almacenada. La fase de ciclo
