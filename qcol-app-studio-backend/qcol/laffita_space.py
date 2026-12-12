@@ -284,7 +284,7 @@ class LaffitaSpace:
     def to_dict(self) -> dict[str, Any]:
         return {
             "name": self.name,
-            "coordinate_definition": "R_i=(O1_i,O2_i,A_i), where A_i is the complex probability amplitude of basis state i",
+            "coordinate_definition": "R_i=(O1_i,O2_i,A_i); A_i semantics are declared in node metadata: complex basis coefficient for a single-particle/Fock basis state, or sqrt expected mode occupation with coherence phase where available for a many-body mode node",
             "real_embedding_convention": "Z_i=|A_i|; single-particle nodes use |c_i| and generalized many-body mode nodes use sqrt(N_i), with amplitude semantics declared in metadata",
             "nodes": [{
                 "id": n.id,
