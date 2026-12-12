@@ -419,7 +419,7 @@ def compare_laffita_equivalence(
             all_equal = all_equal and equal
         if compared:
             physical = {
-                "status": "equivalent" if all_equal else "not_equivalent",
+                "status": "equivalent_on_supplied_signature" if all_equal else "not_equivalent",
                 "compared_invariants": compared,
                 "criterion": "supplied_physical_invariant_signature_only",
             }
@@ -428,8 +428,11 @@ def compare_laffita_equivalence(
     geometry_status = geometry["status"]
     physical_status = physical["status"]
     complete = (
-        "equivalent" if topology_status == geometry_status == physical_status == "equivalent"
-        else "not_equivalent" if "not_equivalent" in (topology_status, geometry_status, physical_status)
+        "equivalent_on_supplied_signature"
+        if topology_status == geometry_status == "equivalent"
+        and physical_status == "equivalent_on_supplied_signature"
+        else "not_equivalent"
+        if "not_equivalent" in (topology_status, geometry_status, physical_status)
         else "insufficient_data"
     )
     return {
