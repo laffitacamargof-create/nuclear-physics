@@ -66,6 +66,56 @@ def _hyperedges_from_payload(items: Any, known_ids: set[str]):
     return hyperedges
 
 
+def _hyperedges_from_interaction_terms(
+    items: Any, n_modes: int, known_mode_ids: set[str]
+) -> list[dict[str, Any]]:
+    """Map explicit normal-ordered fermionic interaction terms to mode hyperedges."""
+    hyperedges = []
+    for index, item in enumerate(items or []):
+        if not isinstance(item, dict):
+            raise ValueError("Each interaction term must be an object.")
+        creation = tuple(int(mode) for mode in item.get("creation_modes", []))
+        annihilation = tuple(int(mode) for mode in item.get("annihilation_modes", []))
+        if not creation and not annihilation:
+            continue
+        if len(set(creation)) != len(creation) or len(set(annihilation)) != len(annihilation):
+            raise ValueError("Creation and annihilation mode lists cannot contain duplicates.")
+        modes = tuple(dict.fromkeys((*creation, *annihilation)))
+        if any(mode < 0 or mode >= n_modes for mode in modes):
+            raise ValueError("Interaction term references a mode outside n_modes.")
+        vertices = [f"mode:{mode}" for mode in modes]
+        if len(vertices) < 2:
+            continue
+        missing = set(vertices) - known_mode_ids
+        if missing:
+            raise ValueError(f"Interaction term references unavailable mode vertices: {sorted(missing)}.")
+        coefficient = _complex_value(item.get("coefficient", 1))
+        body_order = max(len(creation), len(annihilation))
+        hyperedges.append({
+            "id": str(item.get("id", f"interaction_{index+1}")),
+            "vertices": vertices,
+            "inputs": [f"mode:{mode}" for mode in annihilation],
+            "outputs": [f"mode:{mode}" for mode in creation],
+            "port_semantics": (
+                "bidirectional" if not annihilation and not creation else
+                "output_only" if creation and not annihilation else
+                "input_only" if annihilation and not creation else "directed"
+            ),
+            "overlapping_ports": sorted(set(f"mode:{mode}" for mode in creation)
+                                        & set(f"mode:{mode}" for mode in annihilation)),
+            "weight": {"real": float(coefficient.real), "imag": float(coefficient.imag)},
+            "label": str(item.get("label", f"{body_order}-body fermionic interaction")),
+            "metadata": {
+                "physical_origin": "explicit_normal_ordered_fermionic_interaction_term",
+                "creation_modes": list(creation),
+                "annihilation_modes": list(annihilation),
+                "body_order": body_order,
+                "operator_convention": "a†_{i1}...a†_{ip} a_{jq}...a_{j1}",
+            },
+        })
+    return hyperedges
+
+
 @router.post("/evolve")
 def evolve(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
     """Generate a time series of basis-resolved Laffita-space configurations.
