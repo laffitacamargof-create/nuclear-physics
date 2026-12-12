@@ -55,7 +55,7 @@
   function configureStateSpaces(payload){
     const select=$("stateSpaceSelect"),items=payload.state_representations||[];
     select.innerHTML="";
-    items.forEach(item=>{const option=document.createElement("option");option.value=item.id;option.textContent="Configuraciones · "+item.label;select.appendChild(option);});
+    items.forEach(item=>{const option=document.createElement("option");option.value=item.id;option.textContent="Auxiliar · Fock · "+item.label;select.appendChild(option);});
     const modeGeometry=payload.fermionic_mode_geometry||{};
     (modeGeometry.representations||[]).forEach(item=>{
       const option=document.createElement("option");
@@ -631,7 +631,7 @@
         couplings:structuredClone(lattice.couplings||[]),
         cycles:structuredClone(lattice.cycles||[])
       }]),
-      default_state_space:lattice.default_representation||"occupation",
+      default_state_space:payload.default_state_space||(geometry?.default_representation?"mode:"+geometry.default_representation:("mode:mode")),
       coordinate_spaces:lattice.coordinate_spaces,
       state_observable_spaces:[],
       basisLabel:"Retículo de configuraciones de Fock",
