@@ -75,6 +75,26 @@ class LaffitaTopologyTests(unittest.TestCase):
         self.assertEqual(values["input_only_hyperedge_count"], 1)
         self.assertEqual(values["output_only_hyperedge_count"], 1)
 
+    def test_topology_separates_structural_relations_from_active_coefficients(self):
+        space = LaffitaSpace(
+            nodes=tuple(LaffitaNode(key, i, 0, 0.5) for i, key in enumerate("abc")),
+            couplings=(
+                LaffitaCoupling("a", "b", weight_real=0.0, active=False),
+                LaffitaCoupling("b", "c", weight_real=0.5, active=True),
+            ),
+            hyperedges=(
+                LaffitaHyperedge("h0", ("a", "b"), weight_real=0.0, active=False),
+                LaffitaHyperedge("h1", ("b", "c"), weight_real=0.5, active=True),
+            ),
+        )
+        result = topology_invariants(space)
+        self.assertEqual(result["underlying_edge_count"], 2)
+        self.assertEqual(result["active_edge_count"], 1)
+        self.assertEqual(result["inactive_structural_edge_count"], 1)
+        self.assertEqual(result["hyperedge_count"], 2)
+        self.assertEqual(result["active_hyperedge_count"], 1)
+        self.assertEqual(result["inactive_structural_hyperedge_count"], 1)
+
     def test_enumerates_all_simple_cycles_from_edges_only(self):
         cycles = enumerate_simple_cycles(self.space)
         # The graph contains two triangles and their outer quadrilateral.
