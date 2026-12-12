@@ -138,6 +138,20 @@
           <label>Conjuntos colectivos · JSON
             <textarea id="manyBodyCollectiveSets" rows="3" placeholder='[{"id":"grupo-1","modes":[0,1]},{"id":"grupo-2","modes":[0,2]}]'>[]</textarea>
           </label>
+          <label>Interacciones de orden superior · JSON
+            <textarea id="manyBodyInteractionTerms" rows="3" placeholder='[{"id":"interaccion-1","creation_modes":[0,1],"annihilation_modes":[0,1],"coefficient":0.5}]'>[]</textarea>
+          </label>
+          <div class="field-grid">
+            <label>Orden máximo de correlación
+              <input id="manyBodyCorrelationOrder" type="number" min="1" max="12" value="2">
+            </label>
+            <label>Escala colectiva
+              <input id="manyBodyCollectiveScale" type="number" min="0.000001" step="any" value="1">
+            </label>
+            <label>Tolerancia de entrelazamiento
+              <input id="manyBodyEntanglementTolerance" type="number" min="0" step="any" value="1e-10">
+            </label>
+          </div>
           <div class="operator-actions">
             <button id="runManyBodyButton" type="button" disabled>Calcular estructura de muchos cuerpos</button>
           </div>
