@@ -195,6 +195,8 @@ def evolve(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
             ),
             "graph_type": graph_type,
             "basis_id": first.get("metadata", {}).get("basis_id"),
+            "n_modes": n_modes,
+            "mode_count": n_modes,
             "statevector": [
                 {"real": float(value.real), "imag": float(value.imag)}
                 for value in initial
@@ -426,6 +428,10 @@ def change_basis(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
             "vertex_semantics": "complete_fermionic_fock_configurations",
             "basis_convention": "c_new=U†c_old; O_new=U†OU",
             "basis_kind": basis_kind,
+            "n_modes": n_modes,
+            "mode_count": n_modes,
+            "mode_momenta": payload.get("mode_momenta"),
+            "mode_labels": payload.get("mode_labels"),
             "basis_id": basis_id,
             "basis_matrix": [
                 [{"real": float(value.real), "imag": float(value.imag)} for value in row]
@@ -712,6 +718,15 @@ def apply_operators(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
             "engine": "Espacio de Laffita",
             "stateKind": "operator_transformed",
             "graph_type": graph_type,
+            "n_modes": n_modes,
+            "mode_count": n_modes,
+            "hamiltonian": [
+                [{"real": float(value.real), "imag": float(value.imag)} for value in row]
+                for row in hamiltonian
+            ],
+            "mode_momenta": payload.get("mode_momenta"),
+            "mode_labels": payload.get("mode_labels"),
+            "units": payload.get("units"),
             "vertex_semantics": (
                 "independent_fermionic_field_modes" if graph_type == "mode"
                 else "complete_fermionic_fock_configurations"
