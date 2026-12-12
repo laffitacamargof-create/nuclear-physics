@@ -200,3 +200,237 @@ def compare_laffita_snapshots(
             "trajectory/data set and tolerance; it is not a general theorem."
         ),
     }
+
+
+def _space_nodes(space: Any) -> list[dict[str, Any]]:
+    raw = space.to_dict() if hasattr(space, "to_dict") else dict(space)
+    nodes = raw.get("nodes", [])
+    return [dict(node) for node in nodes]
+
+
+def _space_edges(space: Any) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    raw = space.to_dict() if hasattr(space, "to_dict") else dict(space)
+    binary = [dict(edge) for edge in raw.get("couplings", []) if edge.get("structural", True)]
+    hyper = [dict(edge) for edge in raw.get("hyperedges", []) if edge.get("structural", True)]
+    return binary, hyper
+
+
+def _adjacency(nodes: Sequence[Mapping[str, Any]], edges: Sequence[Mapping[str, Any]]):
+    index = {str(node["id"]): i for i, node in enumerate(nodes)}
+    matrix = [[False for _ in nodes] for _ in nodes]
+    for edge in edges:
+        source, target = str(edge["source"]), str(edge["target"])
+        if source not in index or target not in index:
+            raise ValueError("A structural edge references an unknown node.")
+        i, j = index[source], index[target]
+        matrix[i][j] = True
+        if not edge.get("directed", False):
+            matrix[j][i] = True
+    return matrix
+
+
+def _hyperedge_signature(edges, mapping, target_ids):
+    signatures = []
+    for edge in edges:
+        vertices = tuple(sorted(target_ids[mapping[item]] for item in edge["vertices"]))
+        inputs = tuple(sorted(target_ids[mapping[item]] for item in edge.get("inputs", [])))
+        outputs = tuple(sorted(target_ids[mapping[item]] for item in edge.get("outputs", [])))
+        signatures.append((vertices, inputs, outputs, edge.get("port_semantics", "bidirectional")))
+    return sorted(signatures)
+
+
+def compare_laffita_equivalence(
+    source: Any,
+    target: Any,
+    *,
+    source_physical: Mapping[str, Any] | None = None,
+    target_physical: Mapping[str, Any] | None = None,
+    atol: float = 1e-9,
+    rtol: float = 1e-7,
+    max_search_nodes: int = 200000,
+) -> dict[str, Any]:
+    """Classify topological, geometric and physical equivalence independently.
+
+    Structural relations define topology; dynamic edge weights do not erase
+    them. Geometry is compared through pairwise Euclidean distances under a
+    topology-preserving node bijection. Physical equivalence compares supplied
+    invariant signatures and is not inferred from graph shape.
+    """
+    source_nodes, target_nodes = _space_nodes(source), _space_nodes(target)
+    source_edges, source_hyper = _space_edges(source)
+    target_edges, target_hyper = _space_edges(target)
+    n = len(source_nodes)
+    if n != len(target_nodes):
+        topological = False
+        mapping = None
+        search_status = "different_vertex_count"
+    elif n > 12:
+        topological = None
+        mapping = None
+        search_status = "vertex_limit_exceeded"
+    else:
+        source_adj = _adjacency(source_nodes, source_edges)
+        target_adj = _adjacency(target_nodes, target_edges)
+        source_ids = [str(node["id"]) for node in source_nodes]
+        target_ids = [str(node["id"]) for node in target_nodes]
+        source_index = {value: i for i, value in enumerate(source_ids)}
+        target_index = {value: i for i, value in enumerate(target_ids)}
+
+        def node_signature(i, adj, hyper, ids):
+            outgoing = sum(adj[i])
+            incoming = sum(adj[j][i] for j in range(len(adj)))
+            incidence = []
+            roles = []
+            for edge in hyper:
+                if ids[i] in edge.get("vertices", []):
+                    incidence.append(len(edge.get("vertices", [])))
+                if ids[i] in edge.get("inputs", []):
+                    roles.append("in")
+                if ids[i] in edge.get("outputs", []):
+                    roles.append("out")
+            return (outgoing, incoming, tuple(sorted(incidence)), tuple(sorted(roles)))
+
+        source_signatures = [node_signature(i, source_adj, source_hyper, source_ids) for i in range(n)]
+        target_signatures = [node_signature(i, target_adj, target_hyper, target_ids) for i in range(n)]
+        candidates = {
+            i: [j for j in range(n) if source_signatures[i] == target_signatures[j]]
+            for i in range(n)
+        }
+        order = sorted(range(n), key=lambda i: (len(candidates[i]), -sum(source_adj[i]) - sum(source_adj[j][i] for j in range(n))))
+        mapping_indices: dict[int, int] = {}
+        used: set[int] = set()
+        attempts = 0
+        solution = None
+
+        def search(depth: int):
+            nonlocal attempts, solution
+            if attempts >= max_search_nodes:
+                return False
+            if depth == n:
+                id_map = {source_ids[i]: target_ids[j] for i, j in mapping_indices.items()}
+                if _hyperedge_signature(source_hyper, id_map, target_ids) != _hyperedge_signature(
+                    target_hyper, {value: value for value in target_ids}, target_ids
+                ):
+                    return False
+                solution = dict(mapping_indices)
+                return True
+            i = order[depth]
+            for j in candidates[i]:
+                attempts += 1
+                if j in used:
+                    continue
+                valid = True
+                for old_i, old_j in mapping_indices.items():
+                    if source_adj[i][old_i] != target_adj[j][old_j] or source_adj[old_i][i] != target_adj[old_j][j]:
+                        valid = False
+                        break
+                if not valid:
+                    continue
+                mapping_indices[i] = j
+                used.add(j)
+                if search(depth + 1):
+                    return True
+                used.remove(j)
+                del mapping_indices[i]
+            return False
+
+        found = search(0)
+        if found:
+            topological = True
+            mapping = {source_ids[i]: target_ids[j] for i, j in solution.items()}
+            search_status = "isomorphic"
+        elif attempts >= max_search_nodes:
+            topological = None
+            mapping = None
+            search_status = "search_limit_reached"
+        else:
+            topological = False
+            mapping = None
+            search_status = "not_isomorphic"
+
+    geometry = {"status": "insufficient_data", "max_pairwise_distance_residual": None}
+    if topological is True and mapping is not None:
+        src = {str(node["id"]): node for node in source_nodes}
+        tgt = {str(node["id"]): node for node in target_nodes}
+
+        def position(node):
+            value = node.get("position3d")
+            if value is None:
+                return None
+            if not isinstance(value, (list, tuple)) or len(value) != 3:
+                return None
+            result = tuple(float(x) for x in value)
+            return result if all(math.isfinite(x) for x in result) else None
+
+        positions_src = {key: position(node) for key, node in src.items()}
+        positions_tgt = {key: position(node) for key, node in tgt.items()}
+        if all(value is not None for value in positions_src.values()) and all(
+            value is not None for value in positions_tgt.values()
+        ):
+            residuals = []
+            keys = list(src)
+            for a in range(len(keys)):
+                for b in range(a + 1, len(keys)):
+                    left, right = keys[a], keys[b]
+                    mapped_left, mapped_right = mapping[left], mapping[right]
+                    d_source = math.dist(positions_src[left], positions_src[right])
+                    d_target = math.dist(positions_tgt[mapped_left], positions_tgt[mapped_right])
+                    residuals.append(abs(d_source - d_target))
+            maximum = max(residuals, default=0.0)
+            scale = max(
+                [1.0] + [math.dist((0, 0, 0), value) for value in positions_src.values()]
+                + [math.dist((0, 0, 0), value) for value in positions_tgt.values()]
+            )
+            equivalent = maximum <= atol + rtol * scale
+            geometry = {
+                "status": "equivalent" if equivalent else "not_equivalent",
+                "max_pairwise_distance_residual": maximum,
+                "distance_count": len(residuals),
+                "criterion": "isometry_of_pairwise_Euclidean_distances",
+            }
+
+    physical = {"status": "insufficient_data", "compared_invariants": {}, "criterion": "supplied_physical_invariant_signature"}
+    if isinstance(source_physical, Mapping) and isinstance(target_physical, Mapping):
+        compared = {}
+        all_equal = True
+        for key in sorted(set(source_physical) & set(target_physical)):
+            left, right = source_physical[key], target_physical[key]
+            if isinstance(left, (int, float)) and isinstance(right, (int, float)):
+                equal = math.isclose(float(left), float(right), abs_tol=atol, rel_tol=rtol)
+                residual = abs(float(left) - float(right))
+            elif isinstance(left, (list, tuple)) and isinstance(right, (list, tuple)) and len(left) == len(right):
+                pairs = [(_number(a), _number(b)) for a, b in zip(left, right)]
+                equal = all(a is not None and b is not None and math.isclose(a, b, abs_tol=atol, rel_tol=rtol) for a, b in pairs)
+                residual = max((abs(a-b) for a, b in pairs if a is not None and b is not None), default=None)
+            else:
+                continue
+            compared[key] = {"equivalent": equal, "max_abs_residual": residual}
+            all_equal = all_equal and equal
+        if compared:
+            physical = {
+                "status": "equivalent" if all_equal else "not_equivalent",
+                "compared_invariants": compared,
+                "criterion": "supplied_physical_invariant_signature_only",
+            }
+
+    topology_status = "equivalent" if topological is True else "not_equivalent" if topological is False else "inconclusive"
+    geometry_status = geometry["status"]
+    physical_status = physical["status"]
+    complete = (
+        "equivalent" if topology_status == geometry_status == physical_status == "equivalent"
+        else "not_equivalent" if "not_equivalent" in (topology_status, geometry_status, physical_status)
+        else "insufficient_data"
+    )
+    return {
+        "schema_version": "laffita-equivalence/1.0",
+        "topological_equivalence": {"status": topology_status, "search": search_status, "node_mapping": mapping},
+        "geometric_equivalence": geometry,
+        "physical_equivalence": physical,
+        "complete_equivalence": complete,
+        "tolerances": {"absolute": atol, "relative": rtol},
+        "interpretation": (
+            "Topological isomorphism, geometric isometry and physical-invariant equivalence "
+            "are evaluated separately. Complete equivalence requires all three; numerical "
+            "invariant signatures are not a proof of equality of every physical prediction."
+        ),
+    }
