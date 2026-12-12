@@ -18,6 +18,7 @@ This Lake project is the proof layer for the mathematical engine.
 - `Laffita.PartialAndCollective`
   - Equality of partial configuration labels is proved to be an equivalence relation.
   - Equal partial labels induce equal positions under the declared partial geometric map.
+  - The occupation of a partial configuration is the sum over its complete-mode fiber, and its square-root height is nonnegative.
   - Collective subsets may overlap and one mode may belong to multiple groups.
   - Individual and collective positions are stored as separate components.
 
