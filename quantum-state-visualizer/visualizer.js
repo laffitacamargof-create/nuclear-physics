@@ -468,8 +468,9 @@
       if(graphType==="mode"&&(state.axisX==="basis_index"||state.axisY==="basis_index"))throw new Error("Selecciona dos observables físicos antes de aplicar operadores al grafo de modos.");
       const interactionTerms=JSON.parse($("manyBodyInteractionTerms").value.trim()||"[]");
       const hyperedges=JSON.parse($("laffitaHyperedges").value.trim()||"[]");
+      const hyperedgeSamples=JSON.parse($("laffitaHyperedgeSamples").value.trim()||"[]");
       const structuralEdges=JSON.parse($("laffitaStructuralEdges").value.trim()||"[]");
-      if(!Array.isArray(interactionTerms)||!Array.isArray(hyperedges)||!Array.isArray(structuralEdges))throw new Error("Conexiones, interacciones e hiperaristas deben ser arreglos JSON.");
+      if(!Array.isArray(interactionTerms)||!Array.isArray(hyperedges)||!Array.isArray(hyperedgeSamples)||!Array.isArray(structuralEdges))throw new Error("Conexiones, interacciones e hiperaristas deben ser arreglos JSON.");
       if(graphType==="fock"&&(interactionTerms.length||hyperedges.length||structuralEdges.length))throw new Error("Las conexiones estructurales y las hiperaristas requieren la representación de modos.");
       const payload={n_modes:n,statevector:initial,hamiltonian:data.hamiltonian,graph_type:graphType,
         x_observable:state.axisX,y_observable:state.axisY,operations:[request],
@@ -569,7 +570,7 @@
       const payload={n_modes:n,initial_state:initial,hamiltonian:data.hamiltonian,times,
         x_observable:state.axisX,y_observable:state.axisY,graph_type:graphType,
         mode_momenta:data.mode_momenta,mode_labels:data.mode_labels,units:data.units,
-        observable_matrices:data.observable_matrices,structural_edges:structuralEdges,interaction_terms:interactionTerms,hyperedges,
+        observable_matrices:data.observable_matrices,structural_edges:structuralEdges,interaction_terms:interactionTerms,hyperedges,hyperedge_samples:hyperedgeSamples,
         ...(samples?{hamiltonian_samples:samples}:{})};
       $("runClosedSystemButton").disabled=true;
       sendEngineRequest("evolve",payload,"closedSystemStatus","Integrando evolución y generando frames geométricos…");
@@ -632,12 +633,14 @@
       const collectiveText=$("manyBodyCollectiveSets").value.trim()||"[]";
       const interactionText=$("manyBodyInteractionTerms").value.trim()||"[]";
       const hyperedgeText=$("laffitaHyperedges").value.trim()||"[]";
+      const hyperedgeSampleText=$("laffitaHyperedgeSamples").value.trim()||"[]";
       const structuralEdgeText=$("laffitaStructuralEdges").value.trim()||"[]";
       const collectiveSets=JSON.parse(collectiveText);
       const interactionTerms=JSON.parse(interactionText);
       const hyperedges=JSON.parse(hyperedgeText);
+      const hyperedgeSamples=JSON.parse(hyperedgeSampleText);
       const structuralEdges=JSON.parse(structuralEdgeText);
-      if(!Array.isArray(collectiveSets)||!Array.isArray(interactionTerms)||!Array.isArray(hyperedges)||!Array.isArray(structuralEdges))throw new Error("Conjuntos colectivos, conexiones, interacciones e hiperaristas deben ser arreglos JSON.");
+      if(!Array.isArray(collectiveSets)||!Array.isArray(interactionTerms)||!Array.isArray(hyperedges)||!Array.isArray(hyperedgeSamples)||!Array.isArray(structuralEdges))throw new Error("Conjuntos colectivos, conexiones, interacciones e hiperaristas deben ser arreglos JSON.");
       const partialKeys=$("manyBodyPartialKeys").value.split(",").map(value=>value.trim()).filter(Boolean);
       const modeLabels=partialKeys.length?(labelsText?JSON.parse(labelsText):data.mode_labels):undefined;
       if(partialKeys.length&&!Array.isArray(modeLabels))throw new Error("Las claves parciales requieren etiquetas completas de los modos.");
@@ -660,6 +663,7 @@
         interaction_terms:interactionTerms,
         structural_edges:structuralEdges,
         hyperedges,
+        hyperedge_samples:hyperedgeSamples,
         correlation_max_order:correlationOrder,
         collective_scale:collectiveScale,
         entanglement_tolerance:entanglementTolerance,
@@ -690,8 +694,9 @@
       const hamiltonianSamples=samplesText?JSON.parse(samplesText):undefined;
       const interactionTerms=JSON.parse($("manyBodyInteractionTerms").value.trim()||"[]");
       const hyperedges=JSON.parse($("laffitaHyperedges").value.trim()||"[]");
+      const hyperedgeSamples=JSON.parse($("laffitaHyperedgeSamples").value.trim()||"[]");
       const structuralEdges=JSON.parse($("laffitaStructuralEdges").value.trim()||"[]");
-      if(!Array.isArray(times)||!times.length||!Array.isArray(jumps)||!Array.isArray(interactionTerms)||!Array.isArray(hyperedges)||!Array.isArray(structuralEdges))throw new Error("Tiempos, saltos, conexiones, interacciones e hiperaristas deben ser arreglos JSON.");
+      if(!Array.isArray(times)||!times.length||!Array.isArray(jumps)||!Array.isArray(interactionTerms)||!Array.isArray(hyperedges)||!Array.isArray(hyperedgeSamples)||!Array.isArray(structuralEdges))throw new Error("Tiempos, saltos, conexiones, interacciones e hiperaristas deben ser arreglos JSON.");
       const payload={
         n_modes:nModes,
         ...(Array.isArray(statevector)?{statevector}:{density_matrix:densityMatrix}),
@@ -702,7 +707,7 @@
         mode_momenta:data.mode_momenta,
         mode_labels:data.mode_labels,
         observable_matrices:data.observable_matrices,
-        structural_edges:structuralEdges,interaction_terms:interactionTerms,hyperedges,
+        structural_edges:structuralEdges,interaction_terms:interactionTerms,hyperedges,hyperedge_samples:hyperedgeSamples,
         units:data.units
       };
       $("runOpenSystemButton").disabled=true;
