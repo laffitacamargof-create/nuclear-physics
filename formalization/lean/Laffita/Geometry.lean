@@ -3,7 +3,7 @@ import Laffita.Algebra
 namespace Laffita
 
 /-- Height of a single-particle basis amplitude: Zᵢ = |cᵢ|. -/
-def amplitudeHeight (A : ℂ) : ℝ :=
+noncomputable def amplitudeHeight (A : ℂ) : ℝ :=
   Real.sqrt (probabilityAmplitude A)
 
 theorem amplitudeHeight_nonnegative (A : ℂ) :
@@ -18,11 +18,11 @@ theorem born_probability_eq_height_sq (A : ℂ) :
   exact Real.sq_sqrt (probabilityAmplitude_nonnegative A)
 
 /-- The individual three-dimensional node position from the v1.0 definition. -/
-def nodePosition3D (node : LaffitaNode) : ℝ × ℝ × ℝ :=
+noncomputable def nodePosition3D (node : LaffitaNode) : ℝ × ℝ × ℝ :=
   (node.O1, node.O2, amplitudeHeight node.A)
 
 /-- Expected mode occupation for a global many-body state. -/
-def modeOccupationHeight (occupation : ℝ) : ℝ :=
+noncomputable def modeOccupationHeight (occupation : ℝ) : ℝ :=
   Real.sqrt occupation
 
 theorem modeOccupationHeight_nonnegative (occupation : ℝ) :
@@ -31,7 +31,7 @@ theorem modeOccupationHeight_nonnegative (occupation : ℝ) :
 
 /-- A candidate amplitude-sensitive distance in the fixed complex basis gauge.
     Its status as a physical metric requires additional covariance and separation proofs. -/
-def candidateAmplitudeDistance
+noncomputable def candidateAmplitudeDistance
     (ell sx sy sa : ℝ) (left right : LaffitaNode) : ℝ :=
   ell * Real.sqrt (
     ((left.O1 - right.O1) / sx) ^ 2
