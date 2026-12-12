@@ -211,6 +211,62 @@ def density_matrix_entanglement(rho: Sequence[Sequence[complex]]) -> dict[str, f
     }
 
 
+def _global_parity_probabilities(state: np.ndarray, n_modes: int) -> tuple[float, float]:
+    raw = np.asarray(state, dtype=np.complex128)
+    probabilities = np.abs(raw) ** 2 if raw.ndim == 1 else np.real(np.diag(raw))
+    total = float(np.sum(probabilities))
+    if total <= 0:
+        raise ValueError("The state has zero trace/norm.")
+    even = sum(float(probabilities[index]) for index in range(1 << n_modes) if index.bit_count() % 2 == 0) / total
+    odd = sum(float(probabilities[index]) for index in range(1 << n_modes) if index.bit_count() % 2 == 1) / total
+    return float(even), float(odd)
+
+
+def _parity_resolved_accessible_entanglement(
+    reduced_density: np.ndarray,
+    global_parity_probabilities: tuple[float, float],
+    *,
+    tolerance: float = 1e-10,
+) -> dict[str, Any]:
+    even_global, odd_global = global_parity_probabilities
+    definite = max(even_global, odd_global) >= 1.0 - tolerance
+    sectors = []
+    accessible_entropy_bits = 0.0
+    accessible_linear_entropy = 0.0
+    for parity in (0, 1):
+        indices = [index for index in range(reduced_density.shape[0]) if index.bit_count() % 2 == parity]
+        block = reduced_density[np.ix_(indices, indices)]
+        probability = float(np.real(np.trace(block)))
+        if probability <= tolerance:
+            sectors.append({"local_parity": parity, "probability": max(0.0, probability), "entropy_bits": 0.0})
+            continue
+        normalized = block / probability
+        eigenvalues = np.clip(np.real(np.linalg.eigvalsh(normalized)), 0.0, 1.0)
+        eigenvalues = eigenvalues[eigenvalues > tolerance]
+        entropy = float(-np.sum(eigenvalues * np.log2(eigenvalues))) if eigenvalues.size else 0.0
+        linear = float(max(0.0, 1.0 - np.real(np.trace(normalized @ normalized))))
+        accessible_entropy_bits += probability * entropy
+        accessible_linear_entropy += probability * linear
+        sectors.append({
+            "local_parity": parity,
+            "probability": probability,
+            "entropy_bits": entropy,
+            "linear_entropy": linear,
+            "sector_dimension": len(indices),
+        })
+    return {
+        "global_parity_sector_probabilities": {
+            "even": even_global, "odd": odd_global,
+        },
+        "global_parity_is_definite": definite,
+        "local_parity_sector_probabilities": sectors,
+        "accessible_entanglement_entropy_bits": float(accessible_entropy_bits) if definite else None,
+        "accessible_entanglement_linear_entropy": float(accessible_linear_entropy) if definite else None,
+        "parity_superselection_scope": "local_parity_twirl_for_definite_global_parity_states",
+        "unavailable_reason": None if definite else "global_state_has_coherence_or_mixture_across_total_parity_sectors",
+    }
+
+
 def _partition_metrics(
     state: np.ndarray, n_modes: int, modes: Sequence[int]
 ) -> dict[str, Any]:
@@ -218,6 +274,9 @@ def _partition_metrics(
     complement = tuple(mode for mode in range(n_modes) if mode not in subsystem)
     rho = fermionic_reduced_density_matrix(state, n_modes, subsystem)
     metrics = density_matrix_entanglement(rho)
+    parity_report = _parity_resolved_accessible_entanglement(
+        rho, _global_parity_probabilities(state, n_modes)
+    )
     if complement:
         max_linear = 1.0 - 1.0 / min(1 << len(subsystem), 1 << len(complement))
         normalized = metrics["linear_entropy"] / max_linear if max_linear > 0 else 0.0
@@ -230,6 +289,14 @@ def _partition_metrics(
         "complement_modes": list(complement),
         "cut_defined": cut_defined,
         "normalized_cut_entanglement_intensity": float(np.clip(normalized, 0.0, 1.0)),
+        "normalized_accessible_cut_entanglement_intensity": (
+            float(np.clip(
+                parity_report["accessible_entanglement_linear_entropy"] / max_linear, 0.0, 1.0
+            ))
+            if complement and parity_report["accessible_entanglement_linear_entropy"] is not None and max_linear > 0
+            else None
+        ),
+        **parity_report,
         **metrics,
         "reduced_density_matrix": [
             [{"real": float(value.real), "imag": float(value.imag)} for value in row]
@@ -296,6 +363,7 @@ def analyze_many_body_laffita(
     entanglement_tolerance: float = 1e-10,
     collective_scale: float = 1.0,
     correlation_max_order: int | None = None,
+    parity_superselection: bool = True,
 ) -> dict[str, Any]:
     """Analyze pure or mixed fermionic states without conflating mixedness and entanglement."""
     raw = np.asarray(state, dtype=np.complex128)
@@ -364,19 +432,31 @@ def analyze_many_body_laffita(
                         if len(left) == n_modes:
                             continue
                         partitions.append(_partition_metrics(state_data, n_modes, left))
-                metrics = min(
-                    partitions,
-                    key=lambda part: part["normalized_cut_entanglement_intensity"],
+                intensity_key = (
+                    "normalized_accessible_cut_entanglement_intensity"
+                    if parity_superselection else "normalized_cut_entanglement_intensity"
                 )
-                intensity = metrics["normalized_cut_entanglement_intensity"]
-                criterion = "minimum_normalized_linear_entropy_over_all_bipartitions"
-                entangled = bool(intensity > entanglement_tolerance)
+                partitions = [part for part in partitions if part.get(intensity_key) is not None]
+                metrics = min(partitions, key=lambda part: part[intensity_key]) if partitions else None
+                intensity = metrics[intensity_key] if metrics is not None else None
+                criterion = (
+                    "minimum_local_parity_accessible_linear_entropy_over_all_bipartitions"
+                    if parity_superselection else "minimum_normalized_linear_entropy_over_all_bipartitions"
+                )
+                entangled = bool(intensity is not None and intensity > entanglement_tolerance)
                 genuine_multipartite_candidate = entangled
             else:
                 metrics = _partition_metrics(state_data, n_modes, members)
-                intensity = metrics["normalized_cut_entanglement_intensity"]
-                entangled = bool(metrics["cut_defined"] and intensity > entanglement_tolerance)
-                criterion = "pure_state_mode_cut_linear_entropy"
+                intensity_key = (
+                    "normalized_accessible_cut_entanglement_intensity"
+                    if parity_superselection else "normalized_cut_entanglement_intensity"
+                )
+                intensity = metrics.get(intensity_key)
+                entangled = bool(metrics["cut_defined"] and intensity is not None and intensity > entanglement_tolerance)
+                criterion = (
+                    "local_parity_accessible_mode_cut_linear_entropy"
+                    if parity_superselection else "pure_state_mode_cut_linear_entropy"
+                )
                 genuine_multipartite_candidate = False
         else:
             metrics = _partition_metrics(state_data, n_modes, members)
@@ -425,7 +505,9 @@ def analyze_many_body_laffita(
                 "representational_shared_collective_position; individual node identities and positions are retained"
             ),
             "entanglement_diagnostic_scope": (
-                "fermionic mode bipartition with CAR reordering; parity superselection is not enforced"
+                "fermionic mode bipartition with CAR reordering and local parity-resolved accessible entropy"
+                if parity_superselection else
+                "fermionic mode bipartition with CAR reordering; local parity superselection explicitly disabled"
             ),
             "entanglement": metrics,
         }
@@ -535,8 +617,11 @@ def analyze_many_body_laffita(
             "correlation_is_not_entanglement": True,
             "hyperedges_are_not_entanglement_certificates": True,
             "entanglement_hyperedges_are_criterion_backed_candidates": True,
-            "fermionic_parity_superselection_enforced": False,
-            "entanglement_diagnostic_scope": "mode-bipartition entropy with fermionic reordering; parity superselection/accessibility constraints are not imposed",
+            "fermionic_parity_superselection_enforced": bool(parity_superselection),
+            "entanglement_diagnostic_scope": (
+                "local parity-resolved accessible entanglement for definite global parity"
+                if parity_superselection else "ordinary mode-bipartition entanglement with parity superselection disabled"
+            ),
             "mixed_state_entanglement_requires_separability_criterion": not pure,
             "collective_cut": (
                 "S versus complement for proper subsets; minimum over bipartitions for the full pure mode set"
