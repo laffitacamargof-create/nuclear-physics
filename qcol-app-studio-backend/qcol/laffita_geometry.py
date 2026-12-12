@@ -42,7 +42,12 @@ def analyze_laffita_geometry(
 
     pairwise_amplitudes = []
     candidate_distances = None
-    if metric_scales is not None:
+    phase_complete = all(
+        node.metadata.get("amplitude_phase_known", True)
+        or abs(node.amplitude) <= 1e-14
+        for node in nodes
+    )
+    if metric_scales is not None and phase_complete:
         sx = float(metric_scales["s_o1"])
         sy = float(metric_scales["s_o2"])
         sa = float(metric_scales["s_amplitude"])
@@ -59,15 +64,26 @@ def analyze_laffita_geometry(
                 if abs(left.amplitude) > 1e-14 and abs(right.amplitude) > 1e-14
                 else None
             )
-            plus_probability = float(abs(left.amplitude + right.amplitude) ** 2)
-            minus_probability = float(abs(left.amplitude - right.amplitude) ** 2)
+            pair_phase_known = (
+                left.metadata.get("amplitude_phase_known", True)
+                and right.metadata.get("amplitude_phase_known", True)
+            ) or abs(left.amplitude) <= 1e-14 or abs(right.amplitude) <= 1e-14
+            plus_probability = (
+                float(abs(left.amplitude + right.amplitude) ** 2)
+                if pair_phase_known else None
+            )
+            minus_probability = (
+                float(abs(left.amplitude - right.amplitude) ** 2)
+                if pair_phase_known else None
+            )
             pairwise_amplitudes.append({
                 "source": left.id,
                 "target": right.id,
                 "delta_amplitude": {"real": float(delta_a.real), "imag": float(delta_a.imag)},
                 "delta_amplitude_modulus": float(abs(right.amplitude) - abs(left.amplitude)),
                 "delta_probability": float(right.probability - left.probability),
-                "relative_phase_difference": phase_difference,
+                "relative_phase_difference": phase_difference if pair_phase_known else None,
+                "complex_amplitude_relation_available": pair_phase_known,
                 "constructive_interference_probability": plus_probability,
                 "destructive_interference_probability": minus_probability,
             })
@@ -156,8 +172,16 @@ def analyze_laffita_geometry(
                 if available else "insufficient_mode_occupation_or_coherence_metadata"
             ),
         }
+    if metric_scales is not None and candidate_distances is None:
+        result["candidate_complex_amplitude_metric"] = {
+            "available": False,
+            "distance_matrix": None,
+            "reason": "At least one occupied mode has no phase fixed by available coherence; a complex-amplitude metric would invent phase information.",
+            "status": "undetermined_phase_not_a_metric_input",
+        }
     if candidate_distances is not None:
         result["candidate_complex_amplitude_metric"] = {
+            "available": True,
             "distance_matrix": candidate_distances.tolist(),
             "scales": {
                 "s_o1": sx, "s_o2": sy, "s_amplitude": sa, "length_scale": ell,
