@@ -157,18 +157,22 @@
       const incident=(edge.vertices||[]).map(id=>points.get(String(id))).filter(Boolean);
       if(incident.length<2)return;
       const center={x:incident.reduce((s,p)=>s+p.x,0)/incident.length,y:incident.reduce((s,p)=>s+p.y,0)/incident.length};
+      const isEntanglement=edge.metadata?.relationship_type==="entanglement_candidate";
+      const edgeColor=isEntanglement?"rgba(255,190,92,.9)":"rgba(183,142,255,.82)";
       const inputs=new Set(edge.inputs||[]),outputs=new Set(edge.outputs||[]);
       const drawPort=(from,to,arrow)=>{
         ctx.beginPath();ctx.moveTo(from.x,from.y);ctx.lineTo(to.x,to.y);
-        ctx.strokeStyle="rgba(183,142,255,.82)";ctx.lineWidth=2;ctx.setLineDash([5,3]);ctx.stroke();ctx.setLineDash([]);
+        ctx.strokeStyle=edgeColor;ctx.lineWidth=isEntanglement?2.5:2;ctx.setLineDash(isEntanglement?[2,4]:[5,3]);ctx.stroke();ctx.setLineDash([]);
         if(arrow){
           const angle=Math.atan2(to.y-from.y,to.x-from.x),size=7;
           ctx.beginPath();ctx.moveTo(to.x,to.y);
           ctx.lineTo(to.x-size*Math.cos(angle-.48),to.y-size*Math.sin(angle-.48));
           ctx.lineTo(to.x-size*Math.cos(angle+.48),to.y-size*Math.sin(angle+.48));
-          ctx.closePath();ctx.fillStyle="rgba(183,142,255,.95)";ctx.fill();
+          ctx.closePath();ctx.fillStyle=edgeColor;ctx.fill();
         }
       };
+      ctx.fillStyle=isEntanglement?"#ffd18a":"#d3c0ff";ctx.font="10px system-ui";
+      ctx.fillText(isEntanglement?"Entrelazamiento candidato":"Interacción",center.x+5,center.y-5);
       incident.forEach(point=>{
         const id=String(point.node.id);
         const isInput=inputs.has(id),isOutput=outputs.has(id);
