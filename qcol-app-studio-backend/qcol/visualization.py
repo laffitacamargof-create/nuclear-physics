@@ -660,6 +660,14 @@ def build_operator_visualization_payload(record: Any, operations: list[Mapping[s
     base["default_state_space"] = occupation_lattice["default_representation"]
     base["state_observable_spaces"] = transformed_spaces
     base["operator_sequence"] = applied_sequence
+    base["statevector"] = [_complex_json(value) for value in statevector]
+    base["n_modes"] = n_modes
+    base["mode_count"] = n_modes
+    base["mode_momenta"] = mode_momenta
+    base["mode_labels"] = mapping_metadata.get("mode_labels")
+    base["hamiltonian"] = [
+        [_complex_json(value) for value in row] for row in hamiltonian
+    ]
     base["operator_transition"] = {
         "source": "optimized_vqe_ansatz_ideal_cirq_reconstruction",
         "state_norm_before": state_norm_before,
