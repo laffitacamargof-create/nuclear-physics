@@ -24,6 +24,28 @@ class LaffitaGeometryTests(unittest.TestCase):
         self.assertAlmostEqual(pair["constructive_interference_probability"], 2.0)
         self.assertAlmostEqual(pair["destructive_interference_probability"], 2.0)
 
+    def test_correlation_candidate_metric_uses_occupations_and_coherence(self):
+        space = LaffitaSpace(nodes=(
+            LaffitaNode("a", 0, 0, 0.5, metadata={
+                "mode_index": 0, "occupation_probability": 0.25,
+                "coherence_row": [{"mode": 1, "real": 0.1, "imag": 0.2}],
+            }),
+            LaffitaNode("b", 1, 2, np.sqrt(0.75), metadata={
+                "mode_index": 1, "occupation_probability": 0.75,
+                "coherence_row": [{"mode": 0, "real": 0.1, "imag": -0.2}],
+            }),
+        ))
+        result = analyze_laffita_geometry(
+            space,
+            correlation_metric_scales={
+                "s_o1": 1, "s_o2": 1, "s_occupation": 1, "s_coherence": 1,
+            },
+        )
+        metric = result["candidate_correlation_metric"]
+        self.assertTrue(metric["available"])
+        expected = np.sqrt(1 + 4 + (0.5 - np.sqrt(0.75))**2 + 0.05)
+        self.assertAlmostEqual(metric["distance_matrix"][0][1], expected)
+
     def test_euclidean_gram_and_affine_rank(self):
         space = LaffitaSpace(nodes=(
             LaffitaNode("a", 0, 0, 0),
