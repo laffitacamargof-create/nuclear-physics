@@ -420,6 +420,7 @@ class LaffitaApiTests(unittest.TestCase):
             ],
             "partial_keys": ["n", "l", "ml"],
             "collective_sets": [{"id": "spin-pair", "modes": [0, 1]}],
+            "parity_superselection": False,
             "interaction_terms": [{
                 "id": "density-density",
                 "creation_modes": [0, 1],
@@ -430,6 +431,7 @@ class LaffitaApiTests(unittest.TestCase):
         self.assertEqual(result["schema_version"], "laffita-many-body/1.0")
         self.assertEqual(result["partial_configuration_groups"][0]["mode_indices"], [0, 1])
         self.assertTrue(result["collective_overlaps"][0]["genuine_multipartite_entanglement_candidate"])
+        self.assertFalse(result["semantics"]["fermionic_parity_superselection_enforced"])
         self.assertEqual(result["correlation_hierarchy"]["max_order_computed"], 2)
         self.assertEqual(len(result["nodes"]), 2)
         self.assertEqual(result["hyperedges"][0]["port_semantics"], "directed")
@@ -463,6 +465,7 @@ class LaffitaApiTests(unittest.TestCase):
             ],
             "partial_keys": ["n", "l", "ml"],
             "collective_sets": [{"id": "spin-pair", "modes": [0, 1]}],
+            "parity_superselection": False,
         })
         self.assertEqual(result["state_kind"], "mixed")
         self.assertNotIn("statevector", result)
@@ -897,6 +900,7 @@ if __name__ == "__main__":
             ],
             "partial_keys": ["n", "l", "ml"],
             "collective_sets": [{"id": "spin-pair", "modes": [0, 1]}],
+            "parity_superselection": False,
             "interaction_terms": [{
                 "id": "density-density",
                 "creation_modes": [0, 1],
@@ -907,6 +911,7 @@ if __name__ == "__main__":
         self.assertEqual(result["schema_version"], "laffita-many-body/1.0")
         self.assertEqual(result["partial_configuration_groups"][0]["mode_indices"], [0, 1])
         self.assertTrue(result["collective_overlaps"][0]["genuine_multipartite_entanglement_candidate"])
+        self.assertFalse(result["semantics"]["fermionic_parity_superselection_enforced"])
         self.assertEqual(result["correlation_hierarchy"]["max_order_computed"], 2)
         self.assertEqual(len(result["nodes"]), 2)
         self.assertEqual(result["hyperedges"][0]["port_semantics"], "directed")
@@ -940,6 +945,7 @@ if __name__ == "__main__":
             ],
             "partial_keys": ["n", "l", "ml"],
             "collective_sets": [{"id": "spin-pair", "modes": [0, 1]}],
+            "parity_superselection": False,
         })
         self.assertEqual(result["state_kind"], "mixed")
         self.assertNotIn("statevector", result)
