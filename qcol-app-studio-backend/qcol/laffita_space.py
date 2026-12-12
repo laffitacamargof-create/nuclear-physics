@@ -108,6 +108,8 @@ class LaffitaHyperedge:
     weight_real: float = 1.0
     weight_imag: float = 0.0
     label: str = "hyperconnection"
+    structural: bool = True
+    active: bool = True
     metadata: Mapping[str, Any] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
@@ -345,6 +347,8 @@ class LaffitaSpace:
                 "overlapping_ports": list(edge.overlapping_ports),
                 "weight": {"real": edge.weight.real, "imag": edge.weight.imag},
                 "label": edge.label,
+                "structural": edge.structural,
+                "active": edge.active,
                 "metadata": dict(edge.metadata),
             } for edge in self.hyperedges],
             "metadata": dict(self.metadata),
