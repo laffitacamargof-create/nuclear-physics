@@ -613,6 +613,11 @@ def build_visualization_payload(record: Any) -> Dict[str, Any]:
     occupation_lattice["default_representation"] = (
         "position" if "position" in observable_matrices else "occupation"
     )
+    default_mode_representation = next(
+        (item for item in mode_geometry.get("representations", [])
+         if item.get("id") == mode_geometry.get("default_representation")),
+        mode_geometry.get("representations", [{}])[0],
+    )
     return {
         "schema_version": SCHEMA_VERSION,
         "run_id": run_id,
@@ -653,35 +658,21 @@ def build_visualization_payload(record: Any) -> Dict[str, Any]:
         "state_norm": norm,
         "sector_probability": sector_norm,
         "basisLabel": f"Base JW de ocupación · N={particle_number} · {n_qubits} qubits",
-        "coordinate_spaces": {
-            "x": [
-                {"id": "momentum", "label": "Momento total p", "unit": mapping_metadata.get("momentum_unit", "unidad de momento"), "available": mode_momenta is not None or "momentum" in observable_matrices},
-                {"id": "basis_index", "label": "Índice de base", "unit": "índice", "available": True},
-                *[
-                    {"id": "observable:" + key, "label": spec["label"] + " · ⟨i|O|i⟩", "unit": spec["unit"], "available": True}
-                    for key, spec in observable_matrices.items() if key != "momentum"
-                ],
-            ],
-            "y": [
-                {"id": "energy", "label": "Energía diagonal ⟨i|H|i⟩", "unit": (getattr(artifact, "units", {}) or {}).get("energy", "unspecified"), "available": True},
-                *[
-                    {"id": "observable:" + key, "label": spec["label"] + " · ⟨i|O|i⟩", "unit": spec["unit"], "available": True}
-                    for key, spec in observable_matrices.items() if key != "momentum"
-                ],
-            ],
-            "z": {"id": "amplitude", "label": "Amplitud de probabilidad", "available": True},
-            "default_x": "momentum" if (mode_momenta is not None or "momentum" in observable_matrices) else "basis_index",
-            "default_y": "energy",
-        },
+        "coordinate_spaces": mode_geometry.get("coordinate_spaces", {}),
         "modelLabel": "General spin-orbital · Jordan–Wigner",
-        "nodes": occupation_lattice["nodes"],
+        "nodes": default_mode_representation.get("nodes", []),
+        "couplings": default_mode_representation.get("couplings", []),
+        "polygons": default_mode_representation.get("cycles", []),
+        "geometryCycles": default_mode_representation.get("cycles", []),
+        "graph_type": "mode",
+        "vertex_semantics": "independent_fermionic_field_modes",
         "fock_configuration_nodes": occupation_lattice["nodes"],
         "state_representations": occupation_lattice["representations"],
         "fermionic_mode_geometry": mode_geometry,
         "fock_occupation_lattice": occupation_lattice,
-        "state_observable_spaces": state_observable_spaces,
+        "fock_coordinate_spaces": occupation_lattice["coordinate_spaces"],
+        "state_observable_spaces": [],
         "default_state_space": "mode:" + str(mode_geometry.get("default_representation", "mode")),
-        "couplings": occupation_lattice["couplings"],
         "provenance": {
             "run_id": run_id,
             "artifact_id": str(getattr(artifact, "artifact_id", "")),
