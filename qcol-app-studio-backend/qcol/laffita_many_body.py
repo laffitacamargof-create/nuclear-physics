@@ -220,6 +220,16 @@ def partial_configuration_groups(
     ]
 
 
+def _node_amplitude_modulus(node: Mapping[str, Any]) -> float:
+    amplitude = node.get("amplitude", {})
+    if "modulus" in amplitude:
+        return float(amplitude["modulus"])
+    return float(abs(complex(
+        float(amplitude.get("real", 0.0)),
+        float(amplitude.get("imag", 0.0)),
+    )))
+
+
 def analyze_many_body_laffita(
     state: Sequence[complex],
     n_modes: int,
@@ -249,10 +259,10 @@ def analyze_many_body_laffita(
         if coords and len(coords) == len(members):
             x = float(np.mean([float(item["o1"]) for item in coords]))
             y = float(np.mean([float(item["o2"]) for item in coords]))
-            z = float(np.mean([float(item["amplitude"]["modulus"]) for item in coords]))
+            z = float(np.mean([_node_amplitude_modulus(item) for item in coords]))
             group["coincident_position"] = {"x": x, "y": y, "z": z}
             group["partial_occupation_expectation"] = float(sum(
-                abs(complex(item["amplitude"]["real"], item["amplitude"].get("imag", 0.0))) ** 2
+                _node_amplitude_modulus(item) ** 2
                 for item in coords
             ))
             group["coincidence_rule"] = "arithmetic_mean_over_complete_modes_with_equal_partial_label"
