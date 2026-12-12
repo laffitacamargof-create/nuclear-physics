@@ -721,24 +721,28 @@
     state.sessionId=persist?saveSession(payload):stableId(payload);
     const geometry=payload.fermionic_mode_geometry;
     const lattice=payload.fock_occupation_lattice;
+    const defaultModeRepresentation=(geometry?.representations||[]).find(
+      item=>item.id===(geometry?.default_representation||"mode")
+    )||(geometry?.representations||[])[0];
     const displayPayload=lattice?.nodes?{
       ...payload,
-      nodes:structuredClone(lattice.nodes),
-      couplings:structuredClone(lattice.couplings||[]),
+      nodes:structuredClone(defaultModeRepresentation?.nodes||payload.nodes||[]),
+      couplings:structuredClone(defaultModeRepresentation?.couplings||payload.couplings||[]),
       state_representations:(lattice.representations?.length?structuredClone(lattice.representations):[{
         id:"occupation",
-        label:"Retículo de ocupaciones fermiónicas",
+        label:"Retículo auxiliar de configuraciones de Fock",
         nodes:structuredClone(lattice.nodes),
         couplings:structuredClone(lattice.couplings||[]),
         cycles:structuredClone(lattice.cycles||[])
       }]),
-      default_state_space:payload.default_state_space||(geometry?.default_representation?"mode:"+geometry.default_representation:("mode:mode")),
-      coordinate_spaces:lattice.coordinate_spaces,
+      fock_configuration_nodes:structuredClone(lattice.nodes),
+      default_state_space:payload.default_state_space||(geometry?.default_representation?"mode:"+geometry.default_representation:"mode:mode"),
+      coordinate_spaces:geometry?.coordinate_spaces||payload.coordinate_spaces||{},
       state_observable_spaces:[],
-      basisLabel:"Retículo de configuraciones de Fock",
-      vertex_semantics:lattice.vertex_semantics,
-      z_semantics:lattice.z_semantics,
-      geometryCycles:lattice.cycles||[],
+      basisLabel:"Grafo canónico de modos fermiónicos",
+      graph_type:"mode",
+      vertex_semantics:"independent_fermionic_field_modes",
+      geometryCycles:defaultModeRepresentation?.cycles||payload.geometryCycles||[],
       geometryWarning:lattice.geometry_warning,
       mode_count:geometry?.mode_count||payload.n_qubits
     }:payload;
