@@ -147,6 +147,44 @@
           <div id="manyBodyStatus" class="muted">Se habilita al recibir un estado fermiónico con amplitudes completas.</div>
         </section>
         <section class="panel many-body-panel">
+          <div class="panel-heading compact"><div><h2>Evolución unitaria y cambios de base</h2><p>Propagación cerrada, Hamiltonianos variables y transformaciones unitarias</p></div></div>
+          <label>Tiempo de evolución · JSON
+            <textarea id="closedSystemTimes" rows="2">[0, 0.5, 1, 2, 4]</textarea>
+          </label>
+          <label>Representación dinámica
+            <select id="closedGraphType"><option value="mode">Grafo de modos fermiónicos</option><option value="fock">Configuraciones completas de Fock</option></select>
+          </label>
+          <label>Hamiltonianos dependientes del tiempo · JSON opcional
+            <textarea id="closedHamiltonianSamples" rows="3" placeholder='[{"time":0,"matrix":[...]},{"time":1,"matrix":[...]}]'></textarea>
+          </label>
+          <div class="operator-actions"><button id="runClosedSystemButton" type="button" disabled>Ejecutar evolución unitaria</button></div>
+          <label>Cambio de base
+            <select id="basisKindSelect"><option value="position">Base original / posición</option><option value="momentum">Base de momento</option><option value="energy">Base de energía</option></select>
+          </label>
+          <div class="operator-actions"><button id="runBasisTransformButton" type="button" disabled>Transformar la base</button></div>
+          <div id="closedSystemStatus" class="muted">Requiere estado normalizado y Hamiltoniano hermítico.</div>
+        </section>
+        <section class="panel many-body-panel">
+          <div class="panel-heading compact"><div><h2>Diagnóstico geométrico y cuántico</h2><p>Métricas candidatas, topología, reconfiguración e invariantes</p></div></div>
+          <label>Escalas de métrica compleja · JSON opcional
+            <input id="geometryMetricScales" type="text" placeholder='{"s_o1":1,"s_o2":1,"s_amplitude":1,"length_scale":1}'>
+          </label>
+          <label>Escalas de métrica correlacional · JSON opcional
+            <input id="correlationMetricScales" type="text" placeholder='{"s_o1":1,"s_o2":1,"s_occupation":1,"s_coherence":1}'>
+          </label>
+          <div class="operator-actions">
+            <button id="runGeometryButton" type="button" disabled>Calcular geometría</button>
+            <button id="runTopologyButton" type="button" disabled>Calcular topología</button>
+          </div>
+          <div class="operator-actions">
+            <button id="runQuantumGeometryButton" type="button" disabled>Geometría cuántica</button>
+            <button id="runReconfigurationButton" type="button" disabled>Reconfigurar frames</button>
+          </div>
+          <div class="operator-actions"><button id="runInvariantComparisonButton" type="button" disabled>Comparar invariantes temporales</button></div>
+          <div id="geometryEngineStatus" class="muted">Los diagnósticos se habilitan al recibir un Espacio de Laffita.</div>
+          <pre id="engineResult" class="engine-result" aria-live="polite"></pre>
+        </section>
+        <section class="panel many-body-panel">
           <div class="panel-heading compact"><div><h2>Evolución abierta · Lindblad</h2><p>Dinámica de matrices de densidad con operadores de salto fermiónicos</p></div></div>
           <label>Tiempos de muestreo · JSON
             <textarea id="openSystemTimes" rows="2">[0, 1, 2, 4, 6]</textarea>
