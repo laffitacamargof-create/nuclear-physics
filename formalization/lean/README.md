@@ -10,6 +10,13 @@ This Lake project is the proof layer for the mathematical engine.
   - A node displacement stores `ΔO1, ΔO2, ΔRe(A), ΔIm(A)`.
   - Identity, composition, associativity and inverse laws are proved for additive reconfiguration maps.
   - Typed reconfigurations connect configurations only when their basis identities agree.
+- `Laffita.Geometry`
+  - The single-particle height is defined as Zᵢ = |cᵢ| through the square root of the Born probability.
+  - The identity Pᵢ = Zᵢ² is proved.
+  - The generalized many-body height √Nᵢ is defined and proved nonnegative.
+  - A basis-gauge-dependent complex-amplitude candidate distance is defined and proved nonnegative; it is not asserted to be a universal physical metric.
+  - Constructive and destructive interference probabilities are defined from the full complex amplitudes and proved nonnegative.
+
 - `Laffita.Hypergraph`
   - Input and output port sets are independent subsets of the incident vertices.
   - The four port cases are classified.
