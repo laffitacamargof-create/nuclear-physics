@@ -300,6 +300,9 @@ class LaffitaApiTests(unittest.TestCase):
                 [0, 0, 0.25, 0],
                 [0, 0, 0, 0.25],
             ],
+            "x_observable": "momentum",
+            "y_observable": "energy",
+            "mode_momenta": [-1, 1],
             "mode_labels": [
                 {"n": 1, "l": 0, "ml": 0, "ms": "+1/2"},
                 {"n": 1, "l": 0, "ml": 0, "ms": "-1/2"},
@@ -310,6 +313,8 @@ class LaffitaApiTests(unittest.TestCase):
         self.assertEqual(result["state_kind"], "mixed")
         self.assertNotIn("statevector", result)
         self.assertEqual(len(result["density_matrix"]), 4)
+        self.assertEqual(len(result["nodes"]), 2)
+        self.assertIsNotNone(result["partial_configuration_groups"][0]["coincident_position"])
         self.assertEqual(result["correlation_hierarchy"]["state_kind"], "mixed")
         self.assertIsNone(result["collective_overlaps"][0]["entangled_across_declared_cut"])
         self.assertIsNone(result["collective_overlaps"][0]["collective_position"])
