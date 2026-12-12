@@ -743,6 +743,8 @@ def many_body(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
             "schema_version": "laffita-many-body-engine/1.0",
             "engine": "Espacio de Laffita",
             "graph_type": "mode",
+            "x_observable": x_observable,
+            "y_observable": y_observable,
             "n_modes": n_modes,
             "mode_count": n_modes,
             "stateKind": "many_body",
