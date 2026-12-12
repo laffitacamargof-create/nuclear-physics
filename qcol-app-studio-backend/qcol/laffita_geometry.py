@@ -12,6 +12,7 @@ def analyze_laffita_geometry(
     space: LaffitaSpace,
     *,
     metric_scales: Mapping[str, float] | None = None,
+    correlation_metric_scales: Mapping[str, float] | None = None,
 ) -> dict[str, Any]:
     """Return Euclidean embedding invariants and optional candidate complex metric.
 
@@ -100,6 +101,56 @@ def analyze_laffita_geometry(
             "automatic_invariance_claim": False,
         },
     }
+    if correlation_metric_scales is not None:
+        sx = float(correlation_metric_scales["s_o1"])
+        sy = float(correlation_metric_scales["s_o2"])
+        sn = float(correlation_metric_scales["s_occupation"])
+        sg = float(correlation_metric_scales["s_coherence"])
+        ell = float(correlation_metric_scales.get("length_scale", 1.0))
+        if min(sx, sy, sn, sg, ell) <= 0 or not np.all(np.isfinite([sx, sy, sn, sg, ell])):
+            raise ValueError("All correlation metric scales must be finite and positive.")
+        occupation = [
+            node.metadata.get("occupation_probability")
+            for node in nodes
+        ]
+        mode_indices = [node.metadata.get("mode_index") for node in nodes]
+        coherence = {}
+        for i, node in enumerate(nodes):
+            for entry in node.metadata.get("coherence_row", []):
+                coherence[(mode_indices[i], int(entry["mode"]))] = complex(
+                    float(entry["real"]), float(entry["imag"])
+                )
+        corr_distances = np.zeros((count, count), dtype=float)
+        available = True
+        for i, left in enumerate(nodes):
+            for j in range(i + 1, count):
+                right = nodes[j]
+                ni, nj = occupation[i], occupation[j]
+                mi, mj = mode_indices[i], mode_indices[j]
+                gamma = coherence.get((mi, mj)) if mi is not None and mj is not None else None
+                if ni is None or nj is None or gamma is None:
+                    available = False
+                    continue
+                value = ell * np.sqrt(
+                    ((right.o1 - left.o1) / sx) ** 2
+                    + ((right.o2 - left.o2) / sy) ** 2
+                    + ((np.sqrt(float(ni)) - np.sqrt(float(nj))) / sn) ** 2
+                    + (abs(gamma) / sg) ** 2
+                )
+                corr_distances[i, j] = corr_distances[j, i] = float(value)
+        result["candidate_correlation_metric"] = {
+            "available": available,
+            "distance_matrix": corr_distances.tolist() if available else None,
+            "scales": {
+                "s_o1": sx, "s_o2": sy, "s_occupation": sn,
+                "s_coherence": sg, "length_scale": ell,
+            },
+            "formula": "ell*sqrt((ΔO1/s_o1)^2+(ΔO2/s_o2)^2+(Δsqrt(N)/s_occupation)^2+|Gamma_ij|^2/s_coherence^2)",
+            "status": (
+                "candidate_many_body_correlation_metric_not_universal_physical_metric"
+                if available else "insufficient_mode_occupation_or_coherence_metadata"
+            ),
+        }
     if candidate_distances is not None:
         result["candidate_complex_amplitude_metric"] = {
             "distance_matrix": candidate_distances.tolist(),
