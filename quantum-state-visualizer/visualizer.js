@@ -257,7 +257,10 @@
     const nodeRows=node?[
       [isModeNode?"Modo fermiónico":"Configuración de Fock",node.label||node.id],
       ...(!isModeNode?[["Modos ocupados",(node.occupation||[]).join(", ")||"Vacío"],["Número de fermiones",fmt(node.particle_number)]]:[]),
-      [isModeNode?"Representante complejo de coherencia":"Amplitud compleja Cₙ",formatComplex(node.amplitude)],
+      [isModeNode?"Representante complejo de coherencia":"Amplitud compleja Cₙ",
+        node.metadata?.amplitude_phase_known===false
+          ?"módulo "+fmt(complexMagnitude(node.amplitude))+" · fase indeterminada"
+          :formatComplex(node.amplitude)],
       ["Módulo de amplitud / altura Z",fmt(complexMagnitude(node.amplitude))],
       [isModeNode?"Ocupación esperada Nᵢ = |Zᵢ|²":"Probabilidad de configuración |Cₙ|²",fmt(node.probability)],
       ["Fase compleja",node.metadata?.amplitude_phase_known===false?"indeterminada por falta de coherencia":fmt(node.amplitude?.phase??node.relative_phase)],
@@ -285,7 +288,9 @@
       const complexLabel=fmt(weight.real)+(weight.imag>=0?" + ":" − ")+fmt(Math.abs(weight.imag))+"i";
       const ampA=complexParts(a?.amplitude),ampB=complexParts(b?.amplitude);
       const deltaA={real:ampB.real-ampA.real,imag:ampB.imag-ampA.imag};
-      return '<div class="coupling-line"><span>'+escapeHtml(c.source+' ↔ '+c.target)+'<br><small>ΔR visual = ('+vector.map(v=>Number(v).toPrecision(3)).join(', ')+')</small><br><small>ΔA exact = '+escapeHtml(formatComplex(deltaA))+'</small><br><small>φ(w) = '+escapeHtml(fmt(phase))+' rad</small></span><strong>'+escapeHtml(complexLabel)+'<br><small>|w| = '+escapeHtml(fmt(c.magnitude??Math.hypot(weight.real,weight.imag)))+'</small></strong></div>';
+      const phaseKnown=a?.metadata?.amplitude_phase_known!==false&&b?.metadata?.amplitude_phase_known!==false;
+      const deltaALabel=phaseKnown?formatComplex(deltaA):"indeterminada · fase de modo no fijada por coherencia";
+      return '<div class="coupling-line"><span>'+escapeHtml(c.source+' ↔ '+c.target)+'<br><small>ΔR visual = ('+vector.map(v=>Number(v).toPrecision(3)).join(', ')+')</small><br><small>ΔA = '+escapeHtml(deltaALabel)+'</small><br><small>φ(w) = '+escapeHtml(fmt(phase))+' rad</small></span><strong>'+escapeHtml(complexLabel)+'<br><small>|w| = '+escapeHtml(fmt(c.magnitude??Math.hypot(weight.real,weight.imag)))+'</small></strong></div>';
     }).join("");
     const hyperMarkup=hyperedges.map(edge=>{
       const semantics=edge.port_semantics||"bidirectional";
