@@ -417,13 +417,20 @@ def _space_from_payload(data: dict[str, Any]):
             active=bool(item.get("active", abs(weight) > 1e-12)),
             metadata=dict(item.get("metadata", {})),
         ))
-    return LaffitaSpace(
+    space = LaffitaSpace(
         nodes=tuple(nodes), couplings=tuple(couplings),
         chains=chains, polygons=polygons,
         name=str(data.get("name", "Espacio de Laffita")),
         metadata=dict(data.get("metadata", {})),
         hyperedges=tuple(hyperedges),
     )
+    for chain in space.chains:
+        if not space.chain_is_supported_by_graph(chain):
+            raise ValueError(f"Declared chain {chain.id!r} is not supported by structural directed edges.")
+    for polygon in space.polygons:
+        if not space.polygon_is_supported_by_graph(polygon):
+            raise ValueError(f"Declared polygon {polygon.id!r} is not supported by structural edges.")
+    return space
 
 
 @router.post("/reconfigure")
