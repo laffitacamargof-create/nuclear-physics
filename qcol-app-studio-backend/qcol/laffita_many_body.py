@@ -245,6 +245,8 @@ def partial_configuration_groups(
 ) -> list[dict[str, Any]]:
     """Group distinct complete modes by an explicitly selected partial label."""
     if mode_labels is None:
+        if partial_keys:
+            raise ValueError("partial_keys requires complete mode_labels.")
         return []
     if len(mode_labels) != n_modes:
         raise ValueError("mode_labels must contain exactly one label per complete mode.")
