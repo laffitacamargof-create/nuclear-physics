@@ -219,15 +219,20 @@ def _space_edges(space: Any) -> tuple[list[dict[str, Any]], list[dict[str, Any]]
 
 def _adjacency(nodes: Sequence[Mapping[str, Any]], edges: Sequence[Mapping[str, Any]]):
     index = {str(node["id"]): i for i, node in enumerate(nodes)}
-    matrix = [[False for _ in nodes] for _ in nodes]
+    # Bit 1 marks a directed arc; bit 2 marks an undirected relation.
+    # Keeping both bits prevents a bidirected pair from collapsing into one
+    # undirected edge during the isomorphism test.
+    matrix = [[0 for _ in nodes] for _ in nodes]
     for edge in edges:
         source, target = str(edge["source"]), str(edge["target"])
         if source not in index or target not in index:
             raise ValueError("A structural edge references an unknown node.")
         i, j = index[source], index[target]
-        matrix[i][j] = True
-        if not edge.get("directed", False):
-            matrix[j][i] = True
+        if edge.get("directed", False):
+            matrix[i][j] |= 1
+        else:
+            matrix[i][j] |= 2
+            matrix[j][i] |= 2
     return matrix
 
 
@@ -279,8 +284,11 @@ def compare_laffita_equivalence(
         target_index = {value: i for i, value in enumerate(target_ids)}
 
         def node_signature(i, adj, hyper, ids):
-            outgoing = sum(adj[i])
-            incoming = sum(adj[j][i] for j in range(len(adj)))
+            directed_out = sum(1 for value in adj[i] if value & 1)
+            directed_in = sum(1 for j in range(len(adj)) if adj[j][i] & 1)
+            undirected_degree = sum(1 for value in adj[i] if value & 2)
+            outgoing = directed_out + undirected_degree
+            incoming = directed_in + undirected_degree
             incidence = []
             roles = []
             for edge in hyper:
@@ -290,7 +298,8 @@ def compare_laffita_equivalence(
                     roles.append("in")
                 if ids[i] in edge.get("outputs", []):
                     roles.append("out")
-            return (outgoing, incoming, tuple(sorted(incidence)), tuple(sorted(roles)))
+            return (outgoing, incoming, directed_out, directed_in, undirected_degree,
+                    tuple(sorted(incidence)), tuple(sorted(roles)))
 
         source_signatures = [node_signature(i, source_adj, source_hyper, source_ids) for i in range(n)]
         target_signatures = [node_signature(i, target_adj, target_hyper, target_ids) for i in range(n)]
