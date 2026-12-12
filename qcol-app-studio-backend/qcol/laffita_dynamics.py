@@ -7,7 +7,7 @@ from scipy.linalg import expm
 
 from .fermionic_geometry import build_fermionic_occupation_lattice
 from .laffita_space import LaffitaCoupling, LaffitaNode, LaffitaSpace
-from .laffita_topology import enumerate_simple_cycles, topology_invariants
+from .laffita_topology import cycle_phase_invariants, enumerate_simple_cycles, topology_invariants
 
 
 def _serialize_statevector(state: Sequence[complex]) -> list[dict[str, float]]:
@@ -42,6 +42,7 @@ def _geometric_summary(space: LaffitaSpace) -> dict[str, Any]:
     residuals = [item["planarity_residual"] for item in polygons if item.get("planarity_residual") is not None]
     return {
         "topology": topology_invariants(space),
+        "cycle_phase_invariants": cycle_phase_invariants(space),
         "polygons": polygons,
         "total_polygon_area": float(sum(areas)),
         "total_polygon_vector_area_norm": float(sum(areas)),
