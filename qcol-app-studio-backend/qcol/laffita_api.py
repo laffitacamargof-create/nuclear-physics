@@ -154,6 +154,7 @@ def evolve(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
         }
         if graph_type == "mode":
             common["mode_labels"] = payload.get("mode_labels")
+            common["structural_edges"] = payload.get("structural_edges", [])
             common["basis_id"] = str(payload.get("basis_id", "independent_fermionic_modes"))
         observable_matrices = payload.get("observable_matrices")
         if observable_matrices:
@@ -492,6 +493,7 @@ def change_basis(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
             observable_matrices=transformed_observables,
             mode_labels=payload.get("new_mode_labels", payload.get("mode_labels")),
             units=payload.get("units"),
+            structural_edges=payload.get("structural_edges", []),
             basis_id=basis_id,
             name="Espacio de Laffita · modos · " + basis_kind,
         )
@@ -835,6 +837,7 @@ def many_body(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
                 mode_momenta=payload.get("mode_momenta"),
                 mode_labels=mode_labels,
                 units=payload.get("units"),
+                structural_edges=payload.get("structural_edges", []),
                 basis_id=str(payload.get("basis_id", "independent_fermionic_modes")),
             )
             serialized = mode_space.to_dict()
