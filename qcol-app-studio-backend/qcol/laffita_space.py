@@ -68,6 +68,8 @@ class LaffitaCoupling:
     weight_imag: float = 0.0
     label: str = "coupling"
     directed: bool = False
+    structural: bool = True
+    active: bool = True
     metadata: Mapping[str, Any] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
@@ -304,7 +306,8 @@ class LaffitaSpace:
                 "source": e.source, "target": e.target,
                 "weight": {"real": e.weight.real, "imag": e.weight.imag},
                 "magnitude": e.magnitude, "phase": e.phase,
-                "directed": e.directed, "label": e.label,
+                "directed": e.directed, "structural": e.structural,
+                "active": e.active, "label": e.label,
                 "displacement": [
                     self.edge_vector(e.source, e.target)[0],
                     self.edge_vector(e.source, e.target)[1],
