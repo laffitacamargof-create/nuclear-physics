@@ -2,7 +2,7 @@ import unittest
 
 from fastapi import HTTPException
 
-from qcol.laffita_api import apply_operators, change_basis, compare_invariants, evolve, geometry, many_body, quantum_geometry, reconfigure, topology
+from qcol.laffita_api import apply_operators, change_basis, compare_invariants, evolve, evolve_open, geometry, many_body, quantum_geometry, reconfigure, topology
 
 
 class LaffitaApiTests(unittest.TestCase):
@@ -256,6 +256,27 @@ class LaffitaApiTests(unittest.TestCase):
         self.assertEqual(result["schema_version"], "laffita-quantum-geometry/1.0")
         self.assertEqual(result["quantum_geometry"]["snapshot_count"], 2)
         self.assertEqual(len(result["hamiltonian_spectral_invariants"]["eigenvalues"]), 2)
+
+    def test_open_system_endpoint_returns_lindblad_density_frames(self):
+        result = evolve_open({
+            "n_modes": 1,
+            "statevector": [0, 1],
+            "hamiltonian": [[0, 0], [0, 0]],
+            "times": [0.0, 1.0],
+            "jump_operators": [{"type": "annihilate", "mode": 0, "rate": 0.5}],
+            "x_observable": "momentum",
+            "y_observable": "energy",
+            "mode_momenta": [0.0],
+        })
+        self.assertEqual(result["schema_version"], "laffita-open-system/1.0")
+        self.assertEqual(result["state_kind"], "mixed")
+        self.assertEqual(len(result["frames"]), 2)
+        self.assertAlmostEqual(
+            result["frames"][1]["physical_invariants"]["particle_number_expectation"],
+            np.exp(-0.5),
+            places=7,
+        )
+        self.assertEqual(len(result["frames"][1]["nodes"]), 1)
 
     def test_many_body_endpoint_returns_correlators_partial_groups_and_collective_overlaps(self):
         result = many_body({
