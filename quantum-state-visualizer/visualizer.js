@@ -278,7 +278,7 @@
         ["Fase relativa de coherencia",node.metadata?.relative_phase===null||node.metadata?.relative_phase===undefined?"no determinada":fmt(node.metadata.relative_phase)+" rad"],
         ["Coherencias Γᵢⱼ",JSON.stringify(node.metadata?.coherence_row||[])]
       ]:[]),
-      ["Vector geométrico Rᵢ",JSON.stringify([Number(node.o1??node.O1??0),Number(node.o2??node.O2??0),complexMagnitude(node.amplitude)])],
+      ["Vector geométrico Rᵢ",JSON.stringify([Number(node.o1??node.O1??0),Number(node.o2??node.O2??0),geometricHeight(node)])],
       ["Observable X",fmt(node.o1??node.O1??node.observables?.[state.axisX])],
       ["Observable Y",fmt(node.o2??node.O2??node.observables?.[state.axisY])],
       ["Momento",fmt(node.momentum)],["Energía diagonal",fmt(node.energy)],
@@ -308,7 +308,11 @@
     }).join("");
     const hyperMarkup=hyperedges.map(edge=>{
       const semantics=edge.port_semantics||"bidirectional";
-      return '<div class="coupling-line"><span>'+escapeHtml(edge.label||edge.id)+'<br><small>V = {'+escapeHtml((edge.vertices||[]).join(", "))+'}</small><br><small>Entradas: {'+escapeHtml((edge.inputs||[]).join(", "))+'} · Salidas: {'+escapeHtml((edge.outputs||[]).join(", "))+'}</small></span><strong>'+escapeHtml(semantics)+'</strong></div>';
+      const relation=edge.metadata?.relationship_type;
+      const relationLabel=relation==="entanglement_candidate"?"Relación de entrelazamiento candidata":edge.metadata?.physical_origin||"Interacción estructural";
+      const criterion=edge.metadata?.criterion||"";
+      const partition=edge.metadata?.partition;
+      return '<div class="coupling-line"><span>'+escapeHtml(edge.label||edge.id)+'<br><small>'+escapeHtml(relationLabel)+'</small><br><small>V = {'+escapeHtml((edge.vertices||[]).join(", "))+'}</small><br><small>Entradas: {'+escapeHtml((edge.inputs||[]).join(", "))+'} · Salidas: {'+escapeHtml((edge.outputs||[]).join(", "))+'}</small>'+(criterion?'<br><small>Criterio: '+escapeHtml(criterion)+'</small>':"")+(partition?'<br><small>Partición: {'+escapeHtml((partition.subsystem_modes||[]).join(", "))+'} | {'+escapeHtml((partition.complement_modes||[]).join(", "))+'}</small>':"")+'</span><strong>'+escapeHtml(semantics)+'</strong></div>';
     }).join("");
     $("couplingList").innerHTML=(edgeMarkup||(!hyperMarkup?'<span class="muted">No se recibieron acoplamientos binarios.</span>':""))+hyperMarkup;
     const cycles=d.geometryCycles||[];
@@ -317,7 +321,7 @@
       if(points.length<3)return "";
       const maxAxis=(axis)=>Math.max(1e-9,...allNodes.map((n,k)=>Math.abs(Number(axisValue(n,k,axis))||0)));
       const rangeX=maxAxis(state.axisX),rangeY=maxAxis(state.axisY);
-      const rangeZ=Math.max(1,...allNodes.map(n=>Math.abs(amplitude(n))));
+      const rangeZ=Math.max(1,...allNodes.map(n=>Math.abs(geometricHeight(n))));
       const coords=points.map(n=>[
         axisValue(n,allNodes.indexOf(n),state.axisX)/rangeX,
         axisValue(n,allNodes.indexOf(n),state.axisY)/rangeY,
