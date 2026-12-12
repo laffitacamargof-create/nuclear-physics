@@ -430,7 +430,7 @@ class LaffitaApiTests(unittest.TestCase):
         })
         self.assertEqual(result["schema_version"], "laffita-many-body/1.0")
         self.assertEqual(result["partial_configuration_groups"][0]["mode_indices"], [0, 1])
-        self.assertTrue(result["collective_overlaps"][0]["genuine_multipartite_entanglement_candidate"])
+        self.assertFalse(result["collective_overlaps"][0]["genuine_multipartite_entanglement_candidate"])
         self.assertFalse(result["semantics"]["fermionic_parity_superselection_enforced"])
         self.assertEqual(result["correlation_hierarchy"]["max_order_computed"], 2)
         self.assertEqual(len(result["nodes"]), 2)

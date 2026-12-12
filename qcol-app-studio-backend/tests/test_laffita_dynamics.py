@@ -151,7 +151,7 @@ class LaffitaDynamicsTests(unittest.TestCase):
         self.assertTrue(all(not edge.active for edge in space.couplings))
         self.assertEqual(len(space.polygons), 1)
         topology = topology_invariants(space)
-        self.assertEqual(topology["cycle_rank"], 1)
+        self.assertEqual(topology["cycle_rank_beta_1"], 1)
         self.assertEqual(topology["active_edge_count"], 0)
         self.assertEqual(topology["inactive_structural_edge_count"], 4)
 
@@ -161,7 +161,7 @@ class LaffitaDynamicsTests(unittest.TestCase):
             mode_momenta=(-1.5, -0.5, 0.5, 1.5),
             structural_edges=structural_ring[:-1],
         )
-        self.assertEqual(topology_invariants(broken_space)["cycle_rank"], 0)
+        self.assertEqual(topology_invariants(broken_space)["cycle_rank_beta_1"], 0)
 
     def test_structural_edges_persist_across_mode_evolution_when_inactive(self):
         from qcol.laffita_dynamics import evolve_laffita_mode_state

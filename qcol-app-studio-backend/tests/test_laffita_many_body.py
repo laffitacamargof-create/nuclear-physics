@@ -86,7 +86,7 @@ class LaffitaManyBodyTests(unittest.TestCase):
         )
         self.assertEqual(
             collective["entanglement_criterion"],
-            "mixed_state_requires_explicit_separability_criterion",
+            "PPT_after_CAR_signed_mode_reordering_and_local_parity_twirl:ppt_separable_2x2",
         )
         self.assertTrue(result["semantics"]["mixed_state_entanglement_requires_separability_criterion"])
         self.assertTrue(result["semantics"]["fermionic_parity_superselection_enforced"])

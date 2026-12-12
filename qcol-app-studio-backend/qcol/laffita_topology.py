@@ -234,6 +234,7 @@ def topology_invariants(space: LaffitaSpace) -> dict[str, int]:
         "underlying_edge_count": len(edges),
         "connected_component_count": len(components),
         "cycle_rank_beta_1": cycle_rank(space),
+        "cycle_rank": cycle_rank(space),  # Backward-compatible alias.
         "euler_characteristic": len(space.nodes) - len(edges),
         "directed_edge_count": sum(1 for edge in space.couplings if edge.structural and edge.directed),
         "undirected_edge_count": sum(1 for edge in space.couplings if edge.structural and not edge.directed),
