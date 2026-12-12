@@ -52,6 +52,7 @@
     "change-basis": "/laffita/change-basis",
     reconfigure: "/laffita/reconfigure",
     topology: "/laffita/topology",
+    geometry: "/laffita/geometry",
     "quantum-geometry": "/laffita/quantum-geometry",
     "many-body": "/laffita/many-body",
     "compare-invariants": "/laffita/invariants/compare"
