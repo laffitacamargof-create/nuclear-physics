@@ -289,6 +289,17 @@ invariancia de Fubini–Study ni teoremas espectrales. Esas afirmaciones siguen
 siendo objetivos de formalización; los tests numéricos no se presentan como
 pruebas matemáticas generales.
 
+## Reglas v1.0 aplicadas al contrato del motor
+
+- El grafo canónico tiene exactamente un vértice por modo fermiónico independiente. El vector de estado completo y el retículo de configuraciones de Fock son datos/capas auxiliares, nunca una sustitución de esos vértices.
+- Para una partícula, (Z_i=|c_i|). Para un estado general, (Z_i=\sqrt{N_i}=\sqrt{\langle n_i\rangle}); por tanto (Z_i^2=N_i). La coordenada es real y no negativa. Las fases relativas viven en las coherencias, no en una fase artificial del nodo.
+- La convención pública del manuscrito es \(\Gamma_{ij}=\langle a_i^\dagger a_j\rangle\). El cálculo interno usa \(D_{ij}=\langle a_j^\dagger a_i\rangle=\Gamma_{ji}\); ambas se serializan con su convención explícita.
+- (O_1,O_2) son observables físicos seleccionados y resueltos por modo. Si no conmutan, la pareja es una inmersión geométrica, no una distribución conjunta de medidas.
+- Las aristas binarias distinguen `structural=true` de `active=true`. Una relación estructural sobrevive con coeficiente nulo; la activación se recalcula desde el Hamiltoniano en cada instante. Se conservan dirección, orientación y peso complejo.
+- Las hiperaristas distinguen igualmente existencia estructural y activación. Los términos normales de interacción se conservan aunque su coeficiente sea cero; `hyperedge_samples` permite actualizar el peso por instante sin borrar la relación.
+- Las hiperaristas de entrelazamiento se generan únicamente cuando una partición de estado puro declarada supera el criterio calculado. Se etiquetan como candidatas con su partición y alcance; no se deducen de la proximidad geométrica ni de una conexión del Hamiltoniano.
+- La proyección VQE y la reconstrucción después de operadores CAR serializan los nodos canónicos como objetos Laffita completos `(O1,O2,A)`; las configuraciones de Fock permanecen en `fock_configuration_nodes` y `fock_occupation_lattice`.
+
 ## Estado de implementación
 
 El motor operativo está implementado en esta rama: nodos con amplitudes complejas, grafos e hipergrafos, cadenas y ciclos, geometría planarity-aware, álgebra de reconfiguración, cambios de base, evolución estática y dependiente del tiempo, operadores fermiónicos, geometría cuántica, comparación de invariantes y endpoints HTTP integrados al puente de Quantum App. El visualizador usa por defecto el grafo canónico de modos, mantiene el retículo de Fock como vista auxiliar y fija Z=|cᵢ| o Z=√Nᵢ según el nivel de representación; probabilidad y fase se muestran aparte. Incluye controles para evolución unitaria y abierta, cambio de base, aplicación CAR, geometría, topología, geometría cuántica, reconfiguración y comparación de invariantes. La regresión CI del commit 7025661d445fa53af8760a6b3b358fb63893c1f8 terminó correctamente: 132 pruebas pasaron y la comprobación de sintaxis JavaScript también pasó. La biblioteca Lean también compiló correctamente en el workflow 48959901836, incluyendo las pruebas de altura de amplitud y probabilidad de Born. La formalización de los teoremas en Lean queda como fase de verificación matemática posterior; no se ha afirmado que los resultados numéricos sean teoremas. No se han modificado los cambios de main.
