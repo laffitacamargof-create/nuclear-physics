@@ -713,6 +713,12 @@ def topology(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
             "schema_version": "laffita-topology/1.0",
             "invariants": topology_invariants(space),
             "cycle_phase_invariants": cycle_phase_invariants(space),
+            "declared_chains": [
+                {"id": item.id, "nodes": list(item.nodes)} for item in space.chains
+            ],
+            "declared_polygons": [
+                {"id": item.id, "vertices": list(item.vertices)} for item in space.polygons
+            ],
             "generated_cycles": [
                 {"id": item.id, "vertices": list(item.vertices)}
                 for item in polygons
