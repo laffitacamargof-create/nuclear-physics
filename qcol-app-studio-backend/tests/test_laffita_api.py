@@ -106,11 +106,18 @@ class LaffitaApiTests(unittest.TestCase):
                 "outputs": ["10"],
                 "weight": {"real": 0, "imag": 0},
             }],
+            "hyperedge_samples": [
+                [{"id": "process", "weight": {"real": 0, "imag": 0}}],
+                [{"id": "process", "weight": {"real": 0.5, "imag": 0}}],
+            ],
         })
         self.assertEqual(result["hyperedges"][0]["port_semantics"], "directed")
         self.assertTrue(result["hyperedges"][0]["structural"])
         self.assertFalse(result["hyperedges"][0]["active"])
         self.assertEqual(result["frames"][1]["hyperedges"][0]["outputs"], ["10"])
+        self.assertFalse(result["frames"][0]["hyperedges"][0]["active"])
+        self.assertTrue(result["frames"][1]["hyperedges"][0]["active"])
+        self.assertTrue(all(frame["hyperedges"][0]["structural"] for frame in result["frames"]))
 
     def test_reconfiguration_endpoint_returns_coordinate_transition(self):
         result = reconfigure({
