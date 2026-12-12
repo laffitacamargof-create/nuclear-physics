@@ -91,6 +91,8 @@ def _hyperedges_from_interaction_terms(
             raise ValueError(f"Interaction term references unavailable mode vertices: {sorted(missing)}.")
         coefficient = _complex_value(item.get("coefficient", 1))
         body_order = max(len(creation), len(annihilation))
+        if body_order < 2:
+            continue
         hyperedges.append({
             "id": str(item.get("id", f"interaction_{index+1}")),
             "vertices": vertices,
@@ -204,10 +206,14 @@ def evolve(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
             hamiltonian_reference = hamiltonian_at(float(times[0]))
 
         first = frames[0]
-        hyperedges = _hyperedges_from_payload(
-            payload.get("hyperedges", []),
-            {str(node["id"]) for node in first["nodes"]},
-        )
+        known_vertices = {str(node["id"]) for node in first["nodes"]}
+        hyperedges = _hyperedges_from_payload(payload.get("hyperedges", []), known_vertices)
+        if payload.get("interaction_terms"):
+            if graph_type != "mode":
+                raise ValueError("Explicit interaction_terms map to mode hyperedges; request graph_type='mode'.")
+            hyperedges.extend(_hyperedges_from_interaction_terms(
+                payload.get("interaction_terms"), n_modes, known_vertices
+            ))
         for frame in frames:
             frame["hyperedges"] = hyperedges
         if len(frames) > 1:
@@ -655,6 +661,14 @@ def many_body(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
             basis_id=str(payload.get("basis_id", "independent_fermionic_modes")),
         )
         serialized = mode_space.to_dict()
+        known_mode_ids = {str(node["id"]) for node in serialized["nodes"]}
+        interaction_hyperedges = _hyperedges_from_payload(
+            payload.get("hyperedges", []), known_mode_ids
+        )
+        interaction_hyperedges.extend(_hyperedges_from_interaction_terms(
+            payload.get("interaction_terms", []), n_modes, known_mode_ids
+        ))
+        serialized["hyperedges"] = interaction_hyperedges
         mode_nodes = []
         for node in serialized["nodes"]:
             metadata = node.get("metadata", {})
@@ -782,6 +796,17 @@ def apply_operators(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
         target_space, diagnostics = build_snapshot(current, hamiltonian, n_modes, **common)
         transition = reconfigure_space(source_space, target_space).to_dict()
         serialized = target_space.to_dict()
+        known_vertices = {str(node["id"]) for node in serialized["nodes"]}
+        interaction_hyperedges = _hyperedges_from_payload(
+            payload.get("hyperedges", []), known_vertices
+        )
+        if payload.get("interaction_terms"):
+            if graph_type != "mode":
+                raise ValueError("Explicit interaction_terms map to mode hyperedges; request graph_type='mode'.")
+            interaction_hyperedges.extend(_hyperedges_from_interaction_terms(
+                payload.get("interaction_terms"), n_modes, known_vertices
+            ))
+        serialized["hyperedges"] = interaction_hyperedges
         response = {
             "schema_version": "laffita-operator-state/1.0",
             "engine": "Espacio de Laffita",
