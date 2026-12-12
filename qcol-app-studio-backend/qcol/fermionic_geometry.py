@@ -389,6 +389,7 @@ def build_fermionic_mode_geometry(
     mode_momenta: tuple[float, ...] | None = None,
     mode_labels: list[Any] | tuple[Any, ...] | None = None,
     units: Mapping[str, str] | None = None,
+    structural_edges: Sequence[Mapping[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Build mode vertices, physical couplings, and geometry for a free fermion field.
 
@@ -528,34 +529,100 @@ def build_fermionic_mode_geometry(
                     for j in range(n_modes) if j != i and abs(D[i, j]) > TOL
                 ],
             })
-        couplings = []
+        # A structural edge may exist even when its instantaneous Hamiltonian
+        # coefficient is zero. Active nonzero one-body couplings are included
+        # automatically; declared structural relations are retained independently.
+        id_to_index = {str(node["id"]): index for index, node in enumerate(nodes)}
+
+        def mode_index(value: Any) -> int:
+            if isinstance(value, (int, np.integer)):
+                index = int(value)
+            else:
+                token = str(value)
+                if token in id_to_index:
+                    index = id_to_index[token]
+                else:
+                    try:
+                        index = int(token.rsplit(":", 1)[-1])
+                    except (TypeError, ValueError) as exc:
+                        raise ValueError(f"Invalid structural mode endpoint {value!r}.") from exc
+            if index < 0 or index >= n_modes:
+                raise ValueError(f"Structural mode endpoint {value!r} is outside the register.")
+            return index
+
+        declared_specs = []
+        declared_keys = set()
+        for raw_edge in structural_edges or ():
+            if not isinstance(raw_edge, Mapping):
+                raise ValueError("Each structural edge must be an object.")
+            source_raw = raw_edge.get("source_index", raw_edge.get("source_mode", raw_edge.get("source")))
+            target_raw = raw_edge.get("target_index", raw_edge.get("target_mode", raw_edge.get("target")))
+            if source_raw is None or target_raw is None:
+                raise ValueError("Each structural edge requires source and target mode indices.")
+            source_index, target_index = mode_index(source_raw), mode_index(target_raw)
+            if source_index == target_index:
+                raise ValueError("Self-relations are not accepted in the binary mode graph.")
+            directed = bool(raw_edge.get("directed", False))
+            key = (source_index, target_index, True) if directed else (min(source_index, target_index), max(source_index, target_index), False)
+            if key in declared_keys:
+                raise ValueError("Structural mode edges must be unique.")
+            declared_keys.add(key)
+            declared_specs.append({
+                "source_index": source_index if directed else min(source_index, target_index),
+                "target_index": target_index if directed else max(source_index, target_index),
+                "directed": directed,
+                "label": str(raw_edge.get("label", "structural mode relation")),
+                "metadata": dict(raw_edge.get("metadata", {})),
+            })
+
+        edge_specs = list(declared_specs)
         for i in range(n_modes):
             for j in range(i + 1, n_modes):
-                coupling = complex(H[i, j])
-                coherence = complex(D[i, j])
-                if abs(coupling) <= TOL:
-                    continue
-                coupling_adjacency[i].add(j)
-                coupling_adjacency[j].add(i)
-                left_point = np.asarray([
-                    nodes[i]["observables"].get("momentum", 0.0),
-                    nodes[i]["observables"].get("energy", 0.0),
-                    nodes[i]["amplitude"]["real"],
-                ], dtype=float)
-                right_point = np.asarray([
-                    nodes[j]["observables"].get("momentum", 0.0),
-                    nodes[j]["observables"].get("energy", 0.0),
-                    nodes[j]["amplitude"]["real"],
-                ], dtype=float)
-                edge_vector = right_point - left_point
-                couplings.append({
-                    "source": nodes[i]["id"], "target": nodes[j]["id"],
-                    "value": {"real": float(coupling.real), "imag": float(coupling.imag)},
-                    "magnitude": float(abs(coupling)),
-                    "coherence": {"real": float(coherence.real), "imag": float(coherence.imag)},
-                    "geometric_vector": [float(value) for value in edge_vector],
-                    "label": f"H({i},{j})",
-                })
+                if abs(H[i, j]) > TOL and (i, j, False) not in declared_keys:
+                    # Do not silently add an undirected edge over an explicitly
+                    # declared directed relation for this same pair.
+                    if not any({item["source_index"], item["target_index"]} == {i, j} for item in declared_specs):
+                        edge_specs.append({
+                            "source_index": i, "target_index": j,
+                            "directed": False,
+                            "label": f"H({i},{j})",
+                            "metadata": {},
+                        })
+
+        couplings = []
+        for spec in edge_specs:
+            i, j = spec["source_index"], spec["target_index"]
+            coupling = complex(H[i, j])
+            coherence = complex(D[i, j])
+            coupling_adjacency[i].add(j)
+            coupling_adjacency[j].add(i)
+            left_point = np.asarray([
+                nodes[i]["observables"].get("momentum", 0.0),
+                nodes[i]["observables"].get("energy", 0.0),
+                nodes[i]["amplitude"]["real"],
+            ], dtype=float)
+            right_point = np.asarray([
+                nodes[j]["observables"].get("momentum", 0.0),
+                nodes[j]["observables"].get("energy", 0.0),
+                nodes[j]["amplitude"]["real"],
+            ], dtype=float)
+            edge_vector = right_point - left_point
+            couplings.append({
+                "source": nodes[i]["id"], "target": nodes[j]["id"],
+                "value": {"real": float(coupling.real), "imag": float(coupling.imag)},
+                "magnitude": float(abs(coupling)),
+                "coherence": {"real": float(coherence.real), "imag": float(coherence.imag)},
+                "geometric_vector": [float(value) for value in edge_vector],
+                "directed": spec["directed"],
+                "structural": True,
+                "active": bool(abs(coupling) > TOL),
+                "label": spec["label"],
+                "metadata": {
+                    "relation_kind": "structural_mode_relation",
+                    "active_coefficient": bool(abs(coupling) > TOL),
+                    **spec["metadata"],
+                },
+            })
         node_by_id = {node["id"]: node for node in nodes}
         cycles = _cycles(coupling_adjacency)
         cycle_metrics = []
