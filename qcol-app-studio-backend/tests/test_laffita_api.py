@@ -359,6 +359,9 @@ class LaffitaApiTests(unittest.TestCase):
         self.assertEqual(len(result["nodes"]), 2)
         self.assertEqual(result["hyperedges"][0]["port_semantics"], "directed")
         self.assertEqual(result["hyperedges"][0]["overlapping_ports"], ["mode:0", "mode:1"])
+        self.assertEqual(len(result["entanglement_hyperedges"]), 1)
+        self.assertEqual(result["entanglement_hyperedges"][0]["metadata"]["relationship_type"], "entanglement_candidate")
+        self.assertEqual(result["entanglement_hyperedges"][0]["metadata"]["partition"]["subsystem_modes"], [0])
         projected = result["partial_configuration_projection"]["nodes"]
         self.assertNotEqual(projected[0]["id"], projected[1]["id"])
         self.assertEqual(projected[0]["projected_position3d"], projected[1]["projected_position3d"])
@@ -394,6 +397,7 @@ class LaffitaApiTests(unittest.TestCase):
         self.assertEqual(result["correlation_hierarchy"]["state_kind"], "mixed")
         self.assertIsNone(result["collective_overlaps"][0]["entangled_across_declared_cut"])
         self.assertIsNone(result["collective_overlaps"][0]["collective_position"])
+        self.assertEqual(result["entanglement_hyperedges"], [])
         self.assertAlmostEqual(result["physical_invariants"]["state_norm"], 1.0)
         self.assertAlmostEqual(result["physical_invariants"]["particle_number_expectation"], 1.0)
 
