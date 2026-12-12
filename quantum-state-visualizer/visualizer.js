@@ -25,6 +25,10 @@
     return {x:w/2+rx*scale*4/depth,y:h*.59-py*scale*4/depth,depth};
   }
   function axisValue(node,index,axis){
+    if(state.data?.current_state_space==="partial:configuration"&&node.partial_position){
+      if(axis===state.data.x_observable)return Number(node.partial_position.x);
+      if(axis===state.data.y_observable)return Number(node.partial_position.y);
+    }
     if(axis==="basis_index")return index;
     if(axis.startsWith("observable:"))return Number(node.observables?.[axis.slice(11)]);
     if(Object.prototype.hasOwnProperty.call(node.observables||{},axis))return Number(node.observables[axis]);
@@ -60,7 +64,18 @@
       select.appendChild(option);
     });
     if(!select.options.length){const option=document.createElement("option");option.value="position";option.textContent="Configuración";select.appendChild(option);}
-    const preferred=payload.default_state_space||"occupation";
+    if(payload.graph_type==="mode"){
+      const option=document.createElement("option");
+      option.value="mode:mode";option.textContent="Modos individuales · posiciones propias";
+      select.appendChild(option);
+    }
+    if(payload.partial_configuration_projection?.nodes?.length){
+      const option=document.createElement("option");
+      option.value="partial:configuration";
+      option.textContent="Coincidencia · configuración parcial";
+      select.appendChild(option);
+    }
+    const preferred=payload.default_state_space||(payload.graph_type==="mode"?"mode:mode":"occupation");
     select.value=preferred;
     if(select.value!==preferred&&modeGeometry.default_representation){
       const modeValue="mode:"+modeGeometry.default_representation;
@@ -73,9 +88,13 @@
     const isMode=id.startsWith("mode:");
     const modeId=isMode?id.slice(5):null;
     const modeGeometry=base.fermionic_mode_geometry||{};
-    const rep=isMode
-      ?(modeGeometry.representations||[]).find(item=>item.id===modeId)
-      :(base.state_representations||[]).find(item=>item.id===id);
+    const rep=id==="partial:configuration"
+      ?base.partial_configuration_projection
+      :id==="mode:mode"&&base.graph_type==="mode"
+        ?{id:"mode",label:"Modos fermiónicos individuales",nodes:base.nodes,couplings:base.couplings,cycles:base.polygons||[]}
+        :isMode
+          ?(modeGeometry.representations||[]).find(item=>item.id===modeId)
+          :(base.state_representations||[]).find(item=>item.id===id);
     if(!rep)return;
     state.data={
       ...base,
@@ -83,6 +102,8 @@
       couplings:structuredClone(rep.couplings||[]),
       basisLabel:(isMode?"Espacio de Laffita · modos · ":"Espacio de Laffita · configuraciones · ")+rep.label,
       current_state_space:id,
+      x_observable:base.x_observable||base.state_observable_spaces?.[0]?.id||state.axisX,
+      y_observable:base.y_observable||state.axisY,
       vertex_semantics:isMode?"independent_fermionic_field_modes":"complete_fermionic_fock_configurations",
       geometryCycles:structuredClone(rep.cycles||[])
     };
@@ -98,7 +119,7 @@
     ctx.clearRect(0,0,w,h);
     const g=ctx.createRadialGradient(w*.5,h*.48,10,w*.5,h*.5,Math.max(w,h)*.7);g.addColorStop(0,"#172b40");g.addColorStop(1,"#09111b");ctx.fillStyle=g;ctx.fillRect(0,0,w,h);
     const data=state.data;if(!data||!data.nodes?.length){drawAxes(w,h);return;}
-    const nodes=data.nodes.map((n,i)=>({...n,_basisIndex:i,_x:axisValue(n,i,state.axisX),_y:axisValue(n,i,state.axisY),_amp:amplitude(n)}));
+    const nodes=data.nodes.map((n,i)=>({...n,_basisIndex:i,_x:axisValue(n,i,state.axisX),_y:axisValue(n,i,state.axisY),_amp:state.data?.current_state_space==="partial:configuration"&&Array.isArray(n.projected_position3d)?Number(n.projected_position3d[2]):amplitude(n)}));
     const maxAbs=(arr,key)=>Math.max(1e-9,...arr.map(n=>Math.abs(Number(n[key])||0)));
     const range={x:maxAbs(nodes,"_x"),y:maxAbs(nodes,"_y"),z:Math.max(1,...nodes.map(n=>Math.abs(n._amp)))};
     const points=new Map(nodes.map(n=>[n.id,{...project(n,w,h,range),node:n}]));
@@ -176,7 +197,7 @@
       ctx.setLineDash(dash||[4,3]);ctx.strokeStyle=color;ctx.lineWidth=2;ctx.stroke();ctx.setLineDash([]);
       ctx.fillStyle=color;ctx.font="10px system-ui";ctx.fillText(label,center.x+14,center.y+4);
     };
-    (data.partial_configuration_groups||[]).forEach(group=>{
+    if(data.current_state_space!=="partial:configuration")(data.partial_configuration_groups||[]).forEach(group=>{
       if(group.coincident_position)drawCollectiveMarker(
         group.coincident_position,"π · "+group.id,group.mode_indices,"rgba(241,189,98,.95)",[3,4]
       );
@@ -230,6 +251,7 @@
     const nodeRows=node?[
       ["Configuración de Fock",node.label||node.id],["Modos ocupados",(node.occupation||[]).join(", ")||"Vacío"],["Número de fermiones",fmt(node.particle_number)],["Amplitud compleja Aₙ",formatComplex(node.amplitude)],["Módulo |Aₙ|",fmt(complexMagnitude(node.amplitude))],["Probabilidad de la base |Aₙ|²",fmt(node.probability)],["Fase arg(Aₙ)",fmt(node.amplitude?.phase??node.relative_phase)],["Coordenada de representación Z",fmt(amplitude(node))],["Momento",fmt(node.momentum)],["Energía diagonal",fmt(node.energy)],
       ...(node.metadata?.mode_index!==undefined?[["Modo fermiónico",node.metadata.mode_index],["Ocupación esperada",fmt(node.metadata.occupation_probability)],["Fase relativa de coherencia",fmt(node.metadata.relative_phase)]]:[]),
+      ...(node.partial_position?[["Posición individual conservada",JSON.stringify(node.individual_position3d)],["Posición proyectada parcial",JSON.stringify(node.partial_position)]]:[]),
       ...((node.partial_configuration_groups||[]).length?[["Coincidencia por configuración parcial",(node.partial_configuration_groups||[]).join(", ")]]:[]),
       ...((node.collective_groups||[]).length?[["Solapamientos colectivos",(node.collective_groups||[]).join(", ")]]:[]),
       ...Object.entries(node.observables||{}).map(([key,value])=>["Observable · "+key,fmt(value)])
@@ -463,7 +485,7 @@
       $("emptyState").hidden=false;draw();refreshSessionList();return;
     }
     state.data=structuredClone(displayPayload);state.baseData=structuredClone(displayPayload);state.selected=displayPayload.nodes[0]?.id??null;state.frame=0;configureStateSpaces(displayPayload);configureAxes(displayPayload);$("stateSelect").value=displayPayload.stateKind==="operator_transformed"?"operator_transformed":displayPayload.stateKind==="basis_transformed"?"basis_transformed":displayPayload.stateKind==="many_body"?"many_body":displayPayload.stateKind==="temporal"?"temporal":displayPayload.stateKind==="stationary"?"stationary":"ground";
-    if((displayPayload.state_representations||[]).length)applyStateSpace(displayPayload.default_state_space||"mode");
+    if((displayPayload.state_representations||[]).length||displayPayload.graph_type==="mode")applyStateSpace(displayPayload.default_state_space||"mode:mode");
     configureOperatorControls(displayPayload);
     configureManyBodyControls(displayPayload);
     $("presetSelect").value=payload.presetId||$("presetSelect").value;
