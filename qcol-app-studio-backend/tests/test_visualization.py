@@ -308,6 +308,10 @@ class FermionicOperatorVisualizationTests(unittest.TestCase):
         )
         geometry = transformed["fermionic_mode_geometry"]
         self.assertEqual(transformed["stateKind"], "operator_transformed")
+        self.assertEqual(transformed["n_modes"], 2)
+        self.assertEqual(len(transformed["statevector"]), 4)
+        self.assertAlmostEqual(transformed["statevector"][0]["real"], 1.0)
+        self.assertEqual(len(transformed["hamiltonian"]), 4)
         self.assertEqual(transformed["fock_occupation_lattice"]["active_particle_sectors"], [0])
         self.assertEqual(len(transformed["nodes"]), 4)
         vacuum = next(node for node in transformed["nodes"] if node["bitstring"] == "00")
