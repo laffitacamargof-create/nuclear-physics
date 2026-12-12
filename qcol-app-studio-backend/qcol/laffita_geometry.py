@@ -1,0 +1,112 @@
+"""Euclidean and candidate amplitude-sensitive metrics for Laffita embeddings."""
+from __future__ import annotations
+
+from typing import Any, Mapping
+
+import numpy as np
+
+from .laffita_space import LaffitaSpace
+
+
+def analyze_laffita_geometry(
+    space: LaffitaSpace,
+    *,
+    metric_scales: Mapping[str, float] | None = None,
+) -> dict[str, Any]:
+    """Return Euclidean embedding invariants and optional candidate complex metric.
+
+    The candidate metric is evaluated on (O1,O2,A) with the full complex A:
+      d² = ell0²[(ΔO1/s1)² + (ΔO2/s2)² + |ΔA/sA|²].
+    It is a declared representation metric, not a universal physical invariant.
+    """
+    nodes = list(space.nodes)
+    points = np.asarray([node.position3d for node in nodes], dtype=float)
+    count = len(nodes)
+    if count:
+        delta = points[:, None, :] - points[None, :, :]
+        distances = np.linalg.norm(delta, axis=2)
+        gram = points @ points.T
+        centroid = np.mean(points, axis=0)
+        centered = points - centroid
+        covariance = centered.T @ centered / count
+        rank = int(np.linalg.matrix_rank(centered, tol=1e-10))
+        inertia = np.trace(covariance) * np.eye(3) - covariance
+    else:
+        distances = np.zeros((0, 0), dtype=float)
+        gram = np.zeros((0, 0), dtype=float)
+        centroid = np.zeros(3, dtype=float)
+        covariance = np.zeros((3, 3), dtype=float)
+        inertia = np.zeros((3, 3), dtype=float)
+        rank = 0
+
+    pairwise_amplitudes = []
+    candidate_distances = None
+    if metric_scales is not None:
+        sx = float(metric_scales["s_o1"])
+        sy = float(metric_scales["s_o2"])
+        sa = float(metric_scales["s_amplitude"])
+        ell = float(metric_scales.get("length_scale", 1.0))
+        if min(sx, sy, sa, ell) <= 0 or not np.all(np.isfinite([sx, sy, sa, ell])):
+            raise ValueError("All candidate metric scales must be finite and positive.")
+        candidate_distances = np.zeros((count, count), dtype=float)
+    for i, left in enumerate(nodes):
+        for j in range(i + 1, count):
+            right = nodes[j]
+            delta_a = right.amplitude - left.amplitude
+            phase_difference = (
+                float(np.angle(right.amplitude * np.conjugate(left.amplitude)))
+                if abs(left.amplitude) > 1e-14 and abs(right.amplitude) > 1e-14
+                else None
+            )
+            plus_probability = float(abs(left.amplitude + right.amplitude) ** 2)
+            minus_probability = float(abs(left.amplitude - right.amplitude) ** 2)
+            pairwise_amplitudes.append({
+                "source": left.id,
+                "target": right.id,
+                "delta_amplitude": {"real": float(delta_a.real), "imag": float(delta_a.imag)},
+                "delta_amplitude_modulus": float(abs(right.amplitude) - abs(left.amplitude)),
+                "delta_probability": float(right.probability - left.probability),
+                "relative_phase_difference": phase_difference,
+                "constructive_interference_probability": plus_probability,
+                "destructive_interference_probability": minus_probability,
+            })
+            if candidate_distances is not None:
+                value = ell * np.sqrt(
+                    ((right.o1 - left.o1) / sx) ** 2
+                    + ((right.o2 - left.o2) / sy) ** 2
+                    + (abs(delta_a) / sa) ** 2
+                )
+                candidate_distances[i, j] = candidate_distances[j, i] = float(value)
+
+    result: dict[str, Any] = {
+        "embedding": "R_i=(O1_i,O2_i,|A_i|), with complex A_i retained separately",
+        "node_ids": [node.id for node in nodes],
+        "euclidean": {
+            "pairwise_distance_matrix": distances.tolist(),
+            "gram_matrix": gram.tolist(),
+            "centroid": centroid.tolist(),
+            "covariance_tensor": covariance.tolist(),
+            "inertia_tensor": inertia.tolist(),
+            "affine_rank": rank,
+            "node_count": count,
+        },
+        "pairwise_amplitude_relations": pairwise_amplitudes,
+        "polygon_geometry": space.to_dict()["polygons"],
+        "interpretation": {
+            "euclidean_embedding_metric": "distances in the displayed (O1,O2,|A|) embedding",
+            "complex_amplitude_metric": "candidate metric on (O1,O2,Re(A),Im(A)); phase convention is basis-dependent",
+            "probability": "P_i=|A_i|^2",
+            "interference": "computed from the full complex amplitudes",
+            "automatic_invariance_claim": False,
+        },
+    }
+    if candidate_distances is not None:
+        result["candidate_complex_amplitude_metric"] = {
+            "distance_matrix": candidate_distances.tolist(),
+            "scales": {
+                "s_o1": sx, "s_o2": sy, "s_amplitude": sa, "length_scale": ell,
+            },
+            "formula": "ell*sqrt((ΔO1/s_o1)^2+(ΔO2/s_o2)^2+|ΔA|^2/s_amplitude^2)",
+            "status": "candidate_representation_metric_not_universal_physical_metric",
+        }
+    return result
