@@ -190,6 +190,13 @@ class TestWavefunctionBasisRepresentations(unittest.TestCase):
         self.assertEqual(mode_geometry["vertex_semantics"], "independent_fermionic_field_modes")
         self.assertEqual(mode_geometry["mode_count"], 2)
         self.assertEqual(len(mode_geometry["representations"][0]["nodes"]), 2)
+        mode_node = mode_geometry["representations"][0]["nodes"][0]
+        self.assertIn("o1", mode_node)
+        self.assertIn("o2", mode_node)
+        self.assertIn("position3d", mode_node)
+        self.assertEqual(mode_node["metadata"]["amplitude_kind"], "sqrt_mode_occupation")
+        self.assertFalse(mode_node["metadata"]["amplitude_phase_known"])
+        self.assertIn("space", mode_geometry["representations"][0])
         self.assertTrue(mode_geometry["free_hamiltonian_verified"])
         occupied = next(node for node in payload["nodes"] if node["bitstring"] == "10")
         empty = next(node for node in payload["nodes"] if node["bitstring"] == "01")
