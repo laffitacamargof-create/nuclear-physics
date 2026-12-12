@@ -406,7 +406,7 @@ def _serialize_laffita_mode_representations(mode_geometry: Mapping[str, Any]) ->
         )
         serialized = space.to_dict()
         edge_lengths = [
-            float(np.linalg.norm(space.rendered_edge_vector(edge.source, edge.target)))
+            float(np.linalg.norm(space.edge_vector(edge.source, edge.target)))
             for edge in space.couplings
         ]
         converted.append({
