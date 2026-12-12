@@ -1158,6 +1158,7 @@ def apply_operators(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
             "mode_momenta": payload.get("mode_momenta"),
             "mode_labels": payload.get("mode_labels"),
             "units": payload.get("units"),
+            "coordinate_spaces": diagnostics.get("coordinate_spaces", {}),
             "vertex_semantics": (
                 "independent_fermionic_field_modes" if graph_type == "mode"
                 else "complete_fermionic_fock_configurations"
@@ -1201,6 +1202,7 @@ def apply_operators(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
             response["default_state_space"] = "mode:mode"
             response["fermionic_mode_geometry"] = {
                 "default_representation": "mode",
+                "coordinate_spaces": diagnostics.get("coordinate_spaces", {}),
                 "representations": [{
                     "id": "mode", "label": "Modos fermiónicos independientes",
                     "nodes": serialized["nodes"], "couplings": serialized["couplings"],
