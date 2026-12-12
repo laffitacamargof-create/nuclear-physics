@@ -409,31 +409,36 @@
     const button=$("runManyBodyButton");
     if(!button)return;
     const statevector=payload?.statevector||payload?.frames?.[state.frame]?.statevector;
+    const densityMatrix=payload?.density_matrix||payload?.frames?.[state.frame]?.density_matrix;
+    const hasState=Array.isArray(statevector)||Array.isArray(densityMatrix);
     const count=Number(payload?.n_modes??payload?.mode_count??payload?.fermionic_mode_geometry?.mode_count);
-    button.disabled=!(Array.isArray(statevector)&&Number.isFinite(count)&&count>0);
+    button.disabled=!(hasState&&Number.isFinite(count)&&count>0);
     const labels=$("manyBodyModeLabels");
     if(labels&&payload?.mode_labels&&!labels.value.trim())labels.value=JSON.stringify(payload.mode_labels,null,2);
     $("manyBodyStatus").textContent=button.disabled
-      ?"El backend debe entregar el vector de estado complejo y el número de modos."
-      :"Estado disponible · "+count+" modos · se calcularán correlaciones y particiones fermiónicas.";
+      ?"El backend debe entregar un vector puro o una matriz de densidad válida y el número de modos."
+      :"Estado "+(Array.isArray(statevector)?"puro":"mixto")+" disponible · "+count+" modos · se calcularán correlaciones fermiónicas.";
   }
   function runManyBodyAnalysis(){
     const data=state.data;
     if(!data)return;
     try{
       const statevector=data.statevector||data.frames?.[state.frame]?.statevector;
+      const densityMatrix=data.density_matrix||data.frames?.[state.frame]?.density_matrix;
       const nModes=Number(data.n_modes??data.mode_count??data.fermionic_mode_geometry?.mode_count);
-      if(!Array.isArray(statevector)||!Number.isFinite(nModes)||nModes<1)throw new Error("No hay vector de estado completo disponible.");
+      if((!Array.isArray(statevector)&&!Array.isArray(densityMatrix))||!Number.isFinite(nModes)||nModes<1)throw new Error("No hay vector puro ni matriz de densidad disponible.");
       const labelsText=$("manyBodyModeLabels").value.trim();
       const modeLabels=labelsText?JSON.parse(labelsText):data.mode_labels;
       const collectiveText=$("manyBodyCollectiveSets").value.trim()||"[]";
       const collectiveSets=JSON.parse(collectiveText);
       if(!Array.isArray(collectiveSets))throw new Error("Los conjuntos colectivos deben ser un arreglo JSON.");
       const partialKeys=$("manyBodyPartialKeys").value.split(",").map(value=>value.trim()).filter(Boolean);
-      if(state.axisX==="basis_index"||state.axisY==="basis_index")throw new Error("Selecciona dos observables físicos de la base de modos; el índice de base no es un observable.");
+      if(Array.isArray(statevector)&&(state.axisX==="basis_index"||state.axisY==="basis_index"))throw new Error("Selecciona dos observables físicos de la base de modos; el índice de base no es un observable.");
       const payload={
-        n_modes:nModes,statevector,
+        n_modes:nModes,
+        ...(Array.isArray(statevector)?{statevector}:{density_matrix:densityMatrix}),
         hamiltonian:data.hamiltonian,
+        ...(data.graph_type==="mode"?{mode_nodes:data.nodes,space:data.space,couplings:data.couplings,polygons:data.polygons}:{}),
         x_observable:state.axisX,y_observable:state.axisY,
         mode_momenta:data.mode_momenta,
         mode_labels:modeLabels,
