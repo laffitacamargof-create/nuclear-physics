@@ -546,7 +546,6 @@ def change_basis(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
                 ]
                 for key, spec in transformed_observables.items()
             },
-            "space": serialized_mode_space,
             "fermionic_mode_geometry": ({
                 "default_representation": "mode",
                 "mode_count": n_modes,
