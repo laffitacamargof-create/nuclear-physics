@@ -252,6 +252,49 @@ class FermionicModeGeometryTests(unittest.TestCase):
         self.assertTrue(geometry["free_hamiltonian_verified"])
         self.assertEqual(len(geometry["representations"][0]["couplings"]), 1)
 
+    def test_structural_mode_relation_survives_when_its_hamiltonian_coefficient_is_zero(self):
+        n = 2
+        psi = np.zeros(1 << n, dtype=complex)
+        psi[fock_index((0,), n)] = 1.0
+        geometry = build_fermionic_mode_geometry(
+            psi,
+            np.zeros((1 << n, 1 << n), dtype=complex),
+            n,
+            structural_edges=[{
+                "source_mode": 0,
+                "target_mode": 1,
+                "directed": True,
+                "label": "transfer structurally permitted",
+            }],
+        )
+        rep = geometry["representations"][0]
+        self.assertEqual(len(rep["couplings"]), 1)
+        edge = rep["couplings"][0]
+        self.assertEqual((edge["source"], edge["target"]), ("mode:0", "mode:1"))
+        self.assertTrue(edge["directed"])
+        self.assertTrue(edge["structural"])
+        self.assertFalse(edge["active"])
+        self.assertEqual(edge["magnitude"], 0.0)
+        self.assertEqual(rep["geometric_invariants"]["edge_count"], 1)
+
+    def test_structural_relation_becomes_active_when_hamiltonian_coupling_is_nonzero(self):
+        n = 2
+        psi = np.zeros(1 << n, dtype=complex)
+        psi[fock_index((0,), n)] = 1.0
+        full = np.zeros((1 << n, 1 << n), dtype=complex)
+        full[2, 1] = 0.25 + 0.1j
+        full[1, 2] = 0.25 - 0.1j
+        geometry = build_fermionic_mode_geometry(
+            psi, full, n,
+            structural_edges=[{"source_mode": 1, "target_mode": 0, "directed": True}],
+        )
+        edge = geometry["representations"][0]["couplings"][0]
+        self.assertEqual((edge["source"], edge["target"]), ("mode:1", "mode:0"))
+        self.assertTrue(edge["directed"])
+        self.assertTrue(edge["structural"])
+        self.assertTrue(edge["active"])
+        self.assertAlmostEqual(edge["magnitude"], abs(0.25 + 0.1j))
+
     def test_triangle_coupling_graph_produces_a_polygon_cycle(self):
         n = 3
         h = np.asarray([
