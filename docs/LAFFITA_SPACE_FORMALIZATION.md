@@ -187,6 +187,24 @@ salidas desde los de creación y coeficientes complejos. Si los mismos modos
 aparecen en ambos conjuntos, se conservan como puertos solapados. Los términos
 de un cuerpo permanecen en la capa de conexiones binarias.
 
+## Dinámica de sistemas abiertos
+
+El endpoint `POST /laffita/evolve-open` implementa la ecuación maestra de
+Lindblad para una matriz de densidad fermiónica:
+`dρ/dt=−i[H,ρ]/ℏ+Σμ γμ(LμρLμ†−{Lμ†Lμ,ρ}/2)`.
+Admite Hamiltoniano constante o muestras hermíticas interpoladas linealmente,
+y operadores de salto como matrices densas o como operadores CAR de creación,
+aniquilación, transferencia y procesos compuestos. Las tasas deben ser
+no negativas. Cada frame conserva la matriz de densidad, correlaciones,
+ocupaciones, paridad, pureza, energía y, cuando se seleccionan dos observables
+físicos, el grafo independiente de modos y su reconfiguración temporal.
+
+La capa abierta no asigna amplitudes puras a una matriz mixta: la tercera
+coordenada de cada modo se obtiene de \\(Z_i=\\sqrt{N_i}\\), y las
+coherencias se conservan por separado. El entrelazamiento colectivo de estados
+mixtos queda sin clasificar hasta que se proporcione un criterio de separabilidad
+apropiado.
+
 ## Capa de muchos cuerpos y solapamientos colectivos
 
 El mismo endpoint acepta tanto un vector puro `statevector` como una matriz
