@@ -100,6 +100,8 @@ class LaffitaDynamicsTests(unittest.TestCase):
             mode_momenta=(-1.0, 1.0),
         )
         self.assertEqual(len(space.nodes), 2)
+        serialized_nodes = space.to_dict()["nodes"]
+        self.assertTrue(all("o1" in node and "o2" in node for node in serialized_nodes))
         for node in space.nodes:
             self.assertAlmostEqual(node.position3d[2], 1 / np.sqrt(2))
             self.assertAlmostEqual(node.probability, 0.5)
