@@ -48,6 +48,8 @@ def _hyperedges_from_payload(items: Any, known_ids: set[str]):
             weight_real=weight.real,
             weight_imag=weight.imag,
             label=str(item.get("label", "hyperconnection")),
+            structural=bool(item.get("structural", True)),
+            active=bool(item.get("active", abs(weight) > 1e-12)),
             metadata=dict(item.get("metadata", {})),
         )
         if not set(edge.vertices).issubset(known_ids):
@@ -61,6 +63,8 @@ def _hyperedges_from_payload(items: Any, known_ids: set[str]):
             "overlapping_ports": list(edge.overlapping_ports),
             "weight": {"real": edge.weight.real, "imag": edge.weight.imag},
             "label": edge.label,
+            "structural": edge.structural,
+            "active": edge.active,
             "metadata": dict(edge.metadata),
         })
     return hyperedges
@@ -107,6 +111,8 @@ def _hyperedges_from_interaction_terms(
                                         & set(f"mode:{mode}" for mode in annihilation)),
             "weight": {"real": float(coefficient.real), "imag": float(coefficient.imag)},
             "label": str(item.get("label", f"{body_order}-body fermionic interaction")),
+            "structural": True,
+            "active": bool(abs(coefficient) > 1e-12),
             "metadata": {
                 "physical_origin": "explicit_normal_ordered_fermionic_interaction_term",
                 "creation_modes": list(creation),
@@ -366,6 +372,8 @@ def _space_from_payload(data: dict[str, Any]):
             weight_real=weight.real,
             weight_imag=weight.imag,
             label=str(item.get("label", "hyperconnection")),
+            structural=bool(item.get("structural", True)),
+            active=bool(item.get("active", abs(weight) > 1e-12)),
             metadata=dict(item.get("metadata", {})),
         ))
     return LaffitaSpace(
