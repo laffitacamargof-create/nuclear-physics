@@ -258,6 +258,24 @@ class LaffitaApiTests(unittest.TestCase):
         self.assertEqual(annihilated["statevector"][0], {"real": 1.0, "imag": 0.0})
         self.assertAlmostEqual(annihilated["physical_invariants"]["particle_number_expectation"], 0.0)
 
+    def test_operator_endpoint_defaults_to_mode_graph_and_occupation_amplitude(self):
+        result = apply_operators({
+            "n_modes": 1,
+            "statevector": [0, 1],
+            "hamiltonian": [[0, 0], [0, 0]],
+            "operations": [{"type": "annihilate", "mode": 0}],
+            "x_observable": "momentum",
+            "y_observable": "energy",
+            "mode_momenta": [0.0],
+        })
+        self.assertEqual(result["graph_type"], "mode")
+        self.assertEqual(result["default_state_space"], "mode:mode")
+        self.assertEqual(result["vertex_semantics"], "independent_fermionic_field_modes")
+        self.assertEqual(len(result["nodes"]), 1)
+        self.assertAlmostEqual(result["nodes"][0]["amplitude"]["real"], 0.0)
+        self.assertAlmostEqual(result["nodes"][0]["amplitude"]["imag"], 0.0)
+        self.assertEqual(result["amplitude_semantics"], "sqrt_mode_occupation_with_coherences_stored_separately")
+
     def test_apply_transfer_operator_updates_mode_graph(self):
         result = apply_operators({
             "n_modes": 2,
