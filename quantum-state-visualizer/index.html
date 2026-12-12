@@ -51,6 +51,7 @@
           <option value="ground">Estado fundamental (VQE)</option>
           <option value="operator_transformed" disabled>Estado transformado por operadores</option>
           <option value="basis_transformed" disabled>Cambio de base</option>
+          <option value="many_body" disabled>Análisis de muchos cuerpos</option>
           <option value="stationary" disabled>Estados estacionarios (requiere espectro)</option>
           <option value="temporal" disabled>Evolución temporal (requiere frames)</option>
         </select>
@@ -128,6 +129,22 @@
             <button id="resetOperatorButton" type="button" disabled>Restaurar estado VQE</button>
           </div>
           <div id="operatorStatus" class="muted">Selecciona una ejecución para habilitar los operadores.</div>
+        </section>
+        <section class="panel many-body-panel">
+          <div class="panel-heading compact"><div><h2>Análisis de muchos cuerpos</h2><p>Correlaciones CAR, configuraciones parciales y solapamientos colectivos</p></div></div>
+          <label>Etiquetas de modos completos · JSON
+            <textarea id="manyBodyModeLabels" rows="3" placeholder='[{"n":2,"l":1,"ml":0,"ms":"+1/2"},{"n":2,"l":1,"ml":0,"ms":"-1/2"}]'></textarea>
+          </label>
+          <label>Claves de configuración parcial · separadas por coma
+            <input id="manyBodyPartialKeys" type="text" placeholder="n, l, ml">
+          </label>
+          <label>Conjuntos colectivos · JSON
+            <textarea id="manyBodyCollectiveSets" rows="3" placeholder='[{"id":"grupo-1","modes":[0,1]},{"id":"grupo-2","modes":[0,2]}]'>[]</textarea>
+          </label>
+          <div class="operator-actions">
+            <button id="runManyBodyButton" type="button" disabled>Calcular estructura de muchos cuerpos</button>
+          </div>
+          <div id="manyBodyStatus" class="muted">Se habilita al recibir un estado fermiónico con amplitudes completas.</div>
         </section>
         <section class="panel">
           <div class="panel-heading compact"><div><h2>Geometría del retículo</h2><p>Polígonos construidos por ciclos reales del Hamiltoniano</p></div></div>
