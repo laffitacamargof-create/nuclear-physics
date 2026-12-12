@@ -15,6 +15,11 @@ This Lake project is the proof layer for the mathematical engine.
   - The four port cases are classified.
   - A shared input/output vertex is exhibited, so disjointness is not an axiom.
   - Reversing a binary arrow is proved to preserve its underlying incidence set.
+- `Laffita.PartialAndCollective`
+  - Equality of partial configuration labels is proved to be an equivalence relation.
+  - Equal partial labels induce equal positions under the declared partial geometric map.
+  - Collective subsets may overlap and one mode may belong to multiple groups.
+  - Individual and collective positions are stored as separate components.
 
 ## Build
 
