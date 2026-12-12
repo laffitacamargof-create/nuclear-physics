@@ -448,6 +448,44 @@ def analyze_many_body_laffita(
             and set(result["mode_indices"]) & set(other["mode_indices"])
         ]
 
+    # Relational entanglement is recorded only when a declared pure-state
+    # bipartition has actually been evaluated and passes the chosen criterion.
+    # It is not inferred from geometric coincidence or from a Hamiltonian edge.
+    entanglement_hyperedges = []
+    for group in collective_results:
+        if group["entangled_across_declared_cut"] is not True:
+            continue
+        metrics = group["entanglement"]
+        entanglement_hyperedges.append({
+            "id": "entanglement:" + group["id"],
+            "vertices": list(group["members"]),
+            "inputs": [],
+            "outputs": [],
+            "port_semantics": "bidirectional",
+            "weight": {"real": float(group["collective_intensity"]), "imag": 0.0},
+            "label": "Candidato de entrelazamiento · " + group["label"],
+            "metadata": {
+                "relationship_type": "entanglement_candidate",
+                "state_kind": "pure",
+                "partition": {
+                    "subsystem_modes": metrics.get("subsystem_modes", []),
+                    "complement_modes": metrics.get("complement_modes", []),
+                },
+                "criterion": group["entanglement_criterion"],
+                "entangled_across_declared_cut": True,
+                "genuine_multipartite_entanglement_candidate": group[
+                    "genuine_multipartite_entanglement_candidate"
+                ],
+                "normalized_cut_entanglement_intensity": group["collective_intensity"],
+                "entropy_bits": metrics.get("entropy_bits"),
+                "fermionic_parity_superselection_enforced": False,
+                "interpretation": (
+                    "state-dependent relation from the declared pure-state mode cut; "
+                    "parity-superselection accessibility is not imposed"
+                ),
+            },
+        })
+
     global_state: dict[str, Any]
     if pure:
         global_state = {
@@ -478,6 +516,7 @@ def analyze_many_body_laffita(
         "global_state": global_state,
         "partial_configuration_groups": partial_positions,
         "collective_overlaps": collective_results,
+        "entanglement_hyperedges": entanglement_hyperedges,
         "node_collective_memberships": {
             str(mode): groups for mode, groups in memberships.items()
         },
@@ -489,6 +528,7 @@ def analyze_many_body_laffita(
             "collective_overlap_is_not_a_physical_space_coincidence": True,
             "correlation_is_not_entanglement": True,
             "hyperedges_are_not_entanglement_certificates": True,
+            "entanglement_hyperedges_are_criterion_backed_candidates": True,
             "fermionic_parity_superselection_enforced": False,
             "entanglement_diagnostic_scope": "mode-bipartition entropy with fermionic reordering; parity superselection/accessibility constraints are not imposed",
             "mixed_state_entanglement_requires_separability_criterion": not pure,
