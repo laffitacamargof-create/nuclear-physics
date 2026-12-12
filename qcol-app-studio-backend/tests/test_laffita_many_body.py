@@ -64,6 +64,7 @@ class LaffitaManyBodyTests(unittest.TestCase):
         )
         collective = result["collective_overlaps"][0]
         self.assertIsNone(collective["entangled_across_declared_cut"])
+        self.assertIsNone(collective["chi_S"])
         self.assertIsNone(collective["collective_position"])
         self.assertEqual(
             collective["entanglement_criterion"],
@@ -104,6 +105,7 @@ class LaffitaManyBodyTests(unittest.TestCase):
         self.assertEqual(result["node_collective_memberships"]["0"], ["ab", "ac", "all"])
         self.assertTrue(result["collective_overlaps"][0]["overlapping_collective_sets"] == ["ac", "all"])
         self.assertTrue(result["collective_overlaps"][2]["genuine_multipartite_entanglement_candidate"])
+        self.assertEqual(result["collective_overlaps"][2]["chi_S"], 1)
         self.assertAlmostEqual(result["collective_overlaps"][2]["collective_intensity"], 1.0)
 
     def test_partial_coincidence_does_not_merge_mode_identity(self):
