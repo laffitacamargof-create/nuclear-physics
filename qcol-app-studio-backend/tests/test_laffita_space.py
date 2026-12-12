@@ -90,6 +90,7 @@ class TestLaffitaSpace(unittest.TestCase):
         space = self.triangle()
         polygon = space.polygons[0]
         self.assertAlmostEqual(space.polygon_area(polygon), 0.5)
+        self.assertAlmostEqual(space.polygon_triangulated_surface_area(polygon), 0.5)
         self.assertAlmostEqual(space.polygon_perimeter(polygon), 2 + 2 ** 0.5)
 
     def test_nonplanar_polygon_reports_vector_area_not_planar_area(self):
@@ -108,6 +109,8 @@ class TestLaffitaSpace(unittest.TestCase):
         self.assertFalse(space.polygon_is_planar(polygon))
         serialized = space.to_dict()["polygons"][0]
         self.assertEqual(serialized["area_kind"], "oriented_vector_area_norm_for_nonplanar_cycle")
+        self.assertEqual(serialized["triangulation_rule"], "fan_from_first_vertex")
+        self.assertGreater(serialized["triangulated_surface_area"], serialized["area"])
         self.assertGreater(serialized["planarity_residual"], 0.0)
 
     def test_polygon_rejected_when_boundary_not_coupled(self):
