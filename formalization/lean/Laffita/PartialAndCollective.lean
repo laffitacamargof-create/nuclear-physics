@@ -33,6 +33,36 @@ theorem partial_configuration_geometric_coincidence
     geometry (partial left) = geometry (partial right) := by
   exact congrArg geometry h
 
+/-- The complete modes lying over one partial configuration. -/
+def partialFiber {M C : Type} [Fintype M] [DecidableEq C]
+    (partial : M → C) (configuration : C) : Finset M :=
+  Finset.univ.filter fun mode => partial mode = configuration
+
+/-- Expected occupation assigned to a partial configuration. -/
+def partialOccupation {M C : Type} [Fintype M] [DecidableEq C]
+    (partial : M → C) (occupations : M → ℝ) (configuration : C) : ℝ :=
+  ∑ mode ∈ partialFiber partial configuration, occupations mode
+
+theorem partialOccupation_nonnegative {M C : Type} [Fintype M] [DecidableEq C]
+    (partial : M → C) (occupations : M → ℝ) (configuration : C)
+    (h : ∀ mode ∈ partialFiber partial configuration, 0 ≤ occupations mode) :
+    0 ≤ partialOccupation partial occupations configuration := by
+  unfold partialOccupation
+  apply Finset.sum_nonneg
+  intro mode hmem
+  exact h mode hmem
+
+/-- The generalized partial-configuration height sqrt(N_kappa). -/
+def partialOccupationHeight {M C : Type} [Fintype M] [DecidableEq C]
+    (partial : M → C) (occupations : M → ℝ) (configuration : C) : ℝ :=
+  Real.sqrt (partialOccupation partial occupations configuration)
+
+theorem partialOccupationHeight_nonnegative {M C : Type} [Fintype M] [DecidableEq C]
+    (partial : M → C) (occupations : M → ℝ) (configuration : C)
+    (h : ∀ mode ∈ partialFiber partial configuration, 0 ≤ occupations mode) :
+    0 ≤ partialOccupationHeight partial occupations configuration := by
+  exact Real.sqrt_nonneg _
+
 /-- A family of collective subsets; members are not required to be disjoint. -/
 abbrev CollectiveFamily (V : Type) := Finset (Finset V)
 
