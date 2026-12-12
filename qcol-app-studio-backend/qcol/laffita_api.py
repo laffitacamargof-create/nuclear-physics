@@ -617,6 +617,19 @@ def many_body(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
             "schema_version": "laffita-many-body-engine/1.0",
             "engine": "Espacio de Laffita",
             "graph_type": "mode",
+            "n_modes": n_modes,
+            "mode_count": n_modes,
+            "stateKind": "many_body",
+            "statevector": [
+                {"real": float(value.real), "imag": float(value.imag)}
+                for value in state
+            ],
+            "hamiltonian": [
+                [{"real": float(value.real), "imag": float(value.imag)} for value in row]
+                for row in hamiltonian
+            ],
+            "mode_momenta": payload.get("mode_momenta"),
+            "mode_labels": mode_labels,
             "vertex_semantics": "independent_fermionic_field_modes",
             "amplitude_semantics": "complex_basis_amplitudes_retained; mode_embedding_uses_sqrt_occupation_and_relative_coherence",
             "space": serialized,
