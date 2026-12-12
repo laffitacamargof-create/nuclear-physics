@@ -3,7 +3,7 @@ import numpy as np
 
 from fastapi import HTTPException
 
-from qcol.laffita_api import apply_operators, change_basis, compare_invariants, evolve, evolve_open, geometry, many_body, quantum_geometry, reconfigure, topology
+from qcol.laffita_api import apply_operators, change_basis, compare_equivalence, compare_invariants, evolve, evolve_open, geometry, many_body, quantum_geometry, reconfigure, topology
 
 
 class LaffitaApiTests(unittest.TestCase):
@@ -140,6 +140,37 @@ class LaffitaApiTests(unittest.TestCase):
             ]
         })
         self.assertEqual(result["physical"]["state_norm"]["status"], "invariant")
+
+    def test_equivalence_endpoint_separates_topology_geometry_and_physics(self):
+        source = {
+            "nodes": [
+                {"id": "a", "o1": 0, "o2": 0, "amplitude": {"real": 0.5, "imag": 0}},
+                {"id": "b", "o1": 1, "o2": 0, "amplitude": {"real": 0.5, "imag": 0}},
+                {"id": "c", "o1": 2, "o2": 0, "amplitude": {"real": 0.5, "imag": 0}},
+            ],
+            "couplings": [{"source": "a", "target": "b"}, {"source": "b", "target": "c"}],
+        }
+        target = {
+            "nodes": [
+                {"id": "x", "o1": 10, "o2": 5, "amplitude": {"real": 0.5, "imag": 0}},
+                {"id": "y", "o1": 10, "o2": 6, "amplitude": {"real": 0.5, "imag": 0}},
+                {"id": "z", "o1": 10, "o2": 7, "amplitude": {"real": 0.5, "imag": 0}},
+            ],
+            "couplings": [{"source": "x", "target": "y"}, {"source": "y", "target": "z"}],
+        }
+        physical = {
+            "state_norm": 1.0,
+            "particle_number_expectation": 1.0,
+            "energy_expectation": -0.5,
+        }
+        result = compare_equivalence({
+            "source": source, "target": target,
+            "source_physical": physical, "target_physical": physical,
+        })
+        self.assertEqual(result["topological_equivalence"]["status"], "equivalent")
+        self.assertEqual(result["geometric_equivalence"]["status"], "equivalent")
+        self.assertEqual(result["physical_equivalence"]["status"], "equivalent")
+        self.assertEqual(result["complete_equivalence"], "equivalent")
 
     def test_change_basis_endpoint_returns_transformed_laffita_space(self):
         result = change_basis({
