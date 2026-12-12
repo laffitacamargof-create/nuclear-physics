@@ -128,6 +128,9 @@ class LaffitaApiTests(unittest.TestCase):
         self.assertTrue(result["basis_covariance"]["fock_hamiltonian_spectrum_preserved"])
         self.assertAlmostEqual(result["physical_invariants"]["state_norm"], 1.0)
         self.assertEqual(len(result["space"]["nodes"]), 2)
+        self.assertIsNotNone(result["mode_graph"])
+        self.assertEqual(result["fermionic_mode_geometry"]["mode_count"], 1)
+        self.assertEqual(len(result["mode_graph"]["nodes"]), 1)
 
     def test_nontrivial_basis_change_preserves_quantum_invariants(self):
         H = [[0, 0, 0, 0], [0, 1, 0, 0], [0, 0, 2, 0], [0, 0, 0, 3]]
