@@ -413,6 +413,14 @@
     const hasState=Array.isArray(statevector)||Array.isArray(densityMatrix);
     const count=Number(payload?.n_modes??payload?.mode_count??payload?.fermionic_mode_geometry?.mode_count);
     button.disabled=!(hasState&&Number.isFinite(count)&&count>0);
+    const openButton=$("runOpenSystemButton");
+    if(openButton){
+      const hasHamiltonian=Array.isArray(payload?.hamiltonian);
+      openButton.disabled=!(hasState&&hasHamiltonian&&Number.isFinite(count)&&count>0);
+      $("openSystemStatus").textContent=openButton.disabled
+        ?"Se necesita estado, Hamiltoniano y número de modos."
+        :"Motor Lindblad disponible · "+count+" modos · el estado se propagará como matriz de densidad.";
+    }
     const labels=$("manyBodyModeLabels");
     if(labels&&payload?.mode_labels&&!labels.value.trim())labels.value=JSON.stringify(payload.mode_labels,null,2);
     $("manyBodyStatus").textContent=button.disabled
@@ -451,6 +459,42 @@
       window.parent.postMessage({type:"QSV_LAFFITA_REQUEST",operation:"many-body",payload},state.allowedOrigin);
     }catch(error){
       $("manyBodyStatus").textContent="No se pudo iniciar: "+error.message;
+      configureManyBodyControls(data);
+    }
+  }
+  function runOpenSystemEvolution(){
+    const data=state.data;
+    if(!data)return;
+    try{
+      const statevector=data.statevector||data.frames?.[state.frame]?.statevector;
+      const densityMatrix=data.density_matrix||data.frames?.[state.frame]?.density_matrix;
+      const nModes=Number(data.n_modes??data.mode_count??data.fermionic_mode_geometry?.mode_count);
+      if((!Array.isArray(statevector)&&!Array.isArray(densityMatrix))||!Array.isArray(data.hamiltonian)||!Number.isFinite(nModes)||nModes<1){
+        throw new Error("No hay estado y Hamiltoniano completos.");
+      }
+      if(state.axisX==="basis_index"||state.axisY==="basis_index")throw new Error("Selecciona dos observables físicos de los modos para construir la geometría evolutiva.");
+      const times=JSON.parse($("openSystemTimes").value);
+      const jumps=JSON.parse($("openSystemJumps").value||"[]");
+      const samplesText=$("openSystemHamiltonianSamples").value.trim();
+      const hamiltonianSamples=samplesText?JSON.parse(samplesText):undefined;
+      if(!Array.isArray(times)||!times.length||!Array.isArray(jumps))throw new Error("Tiempos y operadores de salto deben ser arreglos JSON.");
+      const payload={
+        n_modes:nModes,
+        ...(Array.isArray(statevector)?{statevector}:{density_matrix:densityMatrix}),
+        hamiltonian:data.hamiltonian,
+        times,jump_operators:jumps,
+        ...(hamiltonianSamples?{hamiltonian_samples:hamiltonianSamples}:{}),
+        x_observable:state.axisX,y_observable:state.axisY,
+        mode_momenta:data.mode_momenta,
+        mode_labels:data.mode_labels,
+        observable_matrices:data.observable_matrices,
+        units:data.units
+      };
+      $("runOpenSystemButton").disabled=true;
+      $("openSystemStatus").textContent="Integrando la ecuación maestra de Lindblad…";
+      window.parent.postMessage({type:"QSV_LAFFITA_REQUEST",operation:"evolve-open",payload},state.allowedOrigin);
+    }catch(error){
+      $("openSystemStatus").textContent="No se pudo iniciar: "+error.message;
       configureManyBodyControls(data);
     }
   }
@@ -560,6 +604,7 @@
   canvas.addEventListener("wheel",e=>{e.preventDefault();state.zoom=Math.max(.55,Math.min(2.4,state.zoom*(e.deltaY>0?.92:1.08)));draw();},{passive:false});
   canvas.addEventListener("click",e=>{if(!state.data?.nodes?.length)return;const r=canvas.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top,w=canvas.clientWidth,h=canvas.clientHeight;const nodes=state.data.nodes.map((n,i)=>({...n,_basisIndex:i,_x:axisValue(n,i,state.axisX),_y:axisValue(n,i,state.axisY),_amp:amplitude(n)}));const maxAbs=k=>Math.max(1e-9,...nodes.map(n=>Math.abs(Number(n[k])||0)));const range={x:maxAbs("_x"),y:maxAbs("_y"),z:Math.max(1,...nodes.map(n=>Math.abs(n._amp)))};let best=null,dist=20;nodes.forEach(n=>{const p=project(n,w,h,range),d=Math.hypot(p.x-x,p.y-y);if(d<dist){dist=d;best=n.id;}});if(best){state.selected=best;renderDetails();draw();}});
   $("runManyBodyButton").addEventListener("click",runManyBodyAnalysis);
+  $("runOpenSystemButton").addEventListener("click",runOpenSystemEvolution);
   $("operatorTypeSelect").addEventListener("change",()=>configureOperatorControls(state.data||{}));
   $("applyOperatorButton").addEventListener("click",()=>{
     const type=$("operatorTypeSelect").value,i=Number($("operatorModeI").value),j=Number($("operatorModeJ").value);
@@ -575,9 +620,16 @@
     if(e.data?.type==="QCOL_STATE_DATA"){try{setData(e.data.payload);}catch(err){setStatus("Error de datos: "+err.message);}}
     if(e.data?.type==="QSV_LAFFITA_RESULT"){
       $("runManyBodyButton").disabled=false;
-      $("manyBodyStatus").textContent=e.data.ok
-        ?"Análisis completado · geometría colectiva y correlaciones cargadas."
-        :"Error del motor: "+(e.data.error||"fallo no especificado");
+      $("runOpenSystemButton").disabled=false;
+      if(e.data.operation==="evolve-open"){
+        $("openSystemStatus").textContent=e.data.ok
+          ?"Evolución abierta completada · matrices de densidad y geometría temporal cargadas."
+          :"Error del motor Lindblad: "+(e.data.error||"fallo no especificado");
+      }else{
+        $("manyBodyStatus").textContent=e.data.ok
+          ?"Análisis completado · geometría colectiva y correlaciones cargadas."
+          :"Error del motor: "+(e.data.error||"fallo no especificado");
+      }
     }
     if(e.data?.type==="QSV_OPERATOR_RESULT"){
       if(e.data.error){$("operatorStatus").textContent="Error: "+e.data.error;$("applyOperatorButton").disabled=false;return;}
