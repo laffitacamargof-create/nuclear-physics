@@ -396,10 +396,31 @@ def build_fermionic_mode_geometry(
     occupation probability. Relative phase/coherence is retained in D[i,j].
     X/Y coordinates are mode-resolved contributions to one-body observables.
     """
-    psi = np.asarray(statevector, dtype=np.complex128).reshape(-1)
+    raw_state = np.asarray(statevector, dtype=np.complex128)
     hamiltonian = np.asarray(hamiltonian, dtype=np.complex128)
     dimension = 1 << n_modes
-    if psi.size != dimension or hamiltonian.shape != (dimension, dimension):
+    if raw_state.ndim == 1:
+        psi = raw_state.reshape(-1)
+        if psi.size != dimension:
+            raise ValueError("Statevector dimension does not match the fermion-mode register.")
+        global_density = np.outer(psi, np.conjugate(psi))
+        state_norm = float(np.vdot(psi, psi).real)
+        if abs(state_norm - 1.0) > 1e-7:
+            raise ValueError("The fermionic statevector must be normalized.")
+        state_kind = "pure"
+    elif raw_state.ndim == 2:
+        global_density = raw_state
+        if global_density.shape != (dimension, dimension):
+            raise ValueError("Density matrix dimension does not match the fermion-mode register.")
+        state_norm = float(np.trace(global_density).real)
+        if not np.allclose(global_density, global_density.conj().T, atol=1e-9):
+            raise ValueError("The fermionic density matrix must be Hermitian.")
+        if abs(state_norm - 1.0) > 1e-7 or np.min(np.linalg.eigvalsh(global_density)) < -1e-8:
+            raise ValueError("The fermionic density matrix must be positive with unit trace.")
+        state_kind = "mixed"
+    else:
+        raise ValueError("Provide a statevector or a square density matrix.")
+    if hamiltonian.shape != (dimension, dimension):
         raise ValueError("Fermionic register and Hamiltonian dimensions do not agree.")
     if not np.allclose(hamiltonian, hamiltonian.conj().T, atol=1e-9):
         raise ValueError("The mapped Hamiltonian must be Hermitian.")
@@ -407,7 +428,7 @@ def build_fermionic_mode_geometry(
     one_indices = [_index({i}, n_modes) for i in range(n_modes)]
     vacuum_energy = complex(hamiltonian[0, 0])
     one_body = hamiltonian[np.ix_(one_indices, one_indices)] - vacuum_energy * np.eye(n_modes)
-    density = one_body_density_matrix(psi, n_modes)
+    density = one_body_density_matrix(global_density, n_modes)
     free_verified = _is_free_quadratic(hamiltonian, one_body)
     specs = dict(observable_matrices or {})
     if isinstance(mode_labels, str):
@@ -596,13 +617,11 @@ def build_fermionic_mode_geometry(
         for key, spec in operators.items()
         if key != "energy" or free_verified
     ]
-    state_norm = float(np.vdot(psi, psi).real)
     particle_number = float(np.trace(density).real)
     density_spectrum = [float(value) for value in np.linalg.eigvalsh(density)]
-    energy_expectation = None
+    energy_expectation = float(np.trace(global_density @ hamiltonian).real)
     one_body_spectrum = None
     if free_verified:
-        energy_expectation = float((hamiltonian[0, 0] + np.trace(one_body @ density)).real)
         one_body_spectrum = [float(value) for value in np.linalg.eigvalsh(one_body)]
 
     available_ids = [item["id"] for item in available]
@@ -621,6 +640,7 @@ def build_fermionic_mode_geometry(
         "particle_number_expectation": particle_number,
         "physical_invariants": {
             "state_norm": state_norm,
+            "state_kind": state_kind,
             "particle_number_expectation": particle_number,
             "natural_occupation_spectrum": density_spectrum,
             "energy_expectation": energy_expectation,
