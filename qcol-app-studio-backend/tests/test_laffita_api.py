@@ -338,7 +338,9 @@ class LaffitaApiTests(unittest.TestCase):
         self.assertEqual(result["hyperedges"][0]["overlapping_ports"], ["mode:0", "mode:1"])
         projected = result["partial_configuration_projection"]["nodes"]
         self.assertNotEqual(projected[0]["id"], projected[1]["id"])
-        self.assertEqual(projected[0]["position3d"], projected[1]["position3d"])
+        self.assertEqual(projected[0]["projected_position3d"], projected[1]["projected_position3d"])
+        self.assertEqual(projected[0]["position3d"], projected[0]["individual_position3d"])
+        self.assertNotEqual(projected[0]["position3d"], projected[1]["position3d"])
         self.assertNotEqual(projected[0]["individual_position3d"], projected[1]["individual_position3d"])
         self.assertTrue(result["partial_configuration_projection"]["preserves_individual_positions"])
 
