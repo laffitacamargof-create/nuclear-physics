@@ -399,6 +399,7 @@ def evolve_laffita_mode_state(
             "vertex_semantics": "independent_fermionic_field_modes",
             "physical_invariants": diagnostics["physical_invariants"],
             "geometric_invariants": diagnostics["geometric_invariants"],
+            "coordinate_spaces": diagnostics["coordinate_spaces"],
         })
     from .laffita_quantum_geometry import natural_occupation_spectrum, fubini_study_distance
     for index, snapshot in enumerate(snapshots):
