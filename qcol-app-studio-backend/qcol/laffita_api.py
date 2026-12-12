@@ -414,7 +414,10 @@ def change_basis(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
             transform_fock_state_basis,
             transform_one_body_operator_basis,
         )
-        from .laffita_dynamics import build_laffita_fermionic_snapshot
+        from .laffita_dynamics import (
+            build_laffita_fermionic_snapshot,
+            build_laffita_mode_snapshot,
+        )
 
         n_modes = int(payload["n_modes"])
         basis_kind = str(payload.get("basis_kind", "custom"))
