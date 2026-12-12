@@ -231,6 +231,7 @@ def evolve_laffita_lindblad(
                 "polygons": payload["polygons"],
                 "hyperedges": payload["hyperedges"],
                 "geometric_invariants": diagnostics["geometric_invariants"],
+                "coordinate_spaces": diagnostics.get("coordinate_spaces", {}),
                 "physical_invariants": {
                     **physical,
                     **diagnostics["physical_invariants"],
