@@ -71,6 +71,7 @@ class LaffitaManyBodyTests(unittest.TestCase):
             "mixed_state_requires_explicit_separability_criterion",
         )
         self.assertTrue(result["semantics"]["mixed_state_entanglement_requires_separability_criterion"])
+        self.assertFalse(result["semantics"]["fermionic_parity_superselection_enforced"])
         self.assertEqual(result["global_state"]["state_kind"], "mixed")
 
     def test_partial_configuration_groups_keep_complete_modes_distinct(self):
