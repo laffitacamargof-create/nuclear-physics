@@ -1054,6 +1054,7 @@ def many_body(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
             entanglement_tolerance=float(payload.get("entanglement_tolerance", 1e-10)),
             collective_scale=float(payload.get("collective_scale", 1.0)),
             correlation_max_order=None if maximum_order is None else int(maximum_order),
+            parity_superselection=bool(payload.get("parity_superselection", True)),
         )
         interaction_hyperedges.extend(analysis.get("entanglement_hyperedges", []))
         # The returned hypergraph contains two explicitly typed layers:
