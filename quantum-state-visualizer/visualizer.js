@@ -32,6 +32,9 @@
     if(axis==="basis_index")return index;
     if(axis.startsWith("observable:"))return Number(node.observables?.[axis.slice(11)]);
     if(Object.prototype.hasOwnProperty.call(node.observables||{},axis))return Number(node.observables[axis]);
+    const metadata=node.metadata||{};
+    if(axis===metadata.x_observable)return Number(node.o1??node.R_components?.O1??node.R?.[0]);
+    if(axis===metadata.y_observable)return Number(node.o2??node.R_components?.O2??node.R?.[1]);
     return Number(node[axis]);
   }
   function configureAxes(payload,preserveSelection=false){
