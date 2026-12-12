@@ -265,10 +265,31 @@ def analyze_many_body_laffita(
             raise ValueError("Each collective set needs distinct mode indices.")
         if any(mode < 0 or mode >= n_modes for mode in members):
             raise ValueError("A collective set references a mode outside the register.")
-        metrics = _partition_metrics(psi, n_modes, members)
-        intensity = metrics["normalized_cut_entanglement_intensity"]
-        entangled = bool(metrics["cut_defined"] and intensity > entanglement_tolerance)
         group_id = str(item.get("id", f"collective_{index+1}"))
+        if set(members) == set(range(n_modes)) and n_modes >= 2:
+            partitions = []
+            anchor = min(members)
+            remaining = [mode for mode in members if mode != anchor]
+            for size in range(0, len(remaining) + 1):
+                for tail in combinations(remaining, size):
+                    left = tuple(sorted((anchor, *tail)))
+                    if len(left) == n_modes:
+                        continue
+                    partitions.append(_partition_metrics(psi, n_modes, left))
+            metrics = min(
+                partitions,
+                key=lambda part: part["normalized_cut_entanglement_intensity"],
+            )
+            intensity = metrics["normalized_cut_entanglement_intensity"]
+            criterion = "minimum_normalized_linear_entropy_over_all_bipartitions"
+            entangled = bool(intensity > entanglement_tolerance)
+            genuine_multipartite_candidate = entangled
+        else:
+            metrics = _partition_metrics(psi, n_modes, members)
+            intensity = metrics["normalized_cut_entanglement_intensity"]
+            entangled = bool(metrics["cut_defined"] and intensity > entanglement_tolerance)
+            criterion = "pure_state_mode_cut_linear_entropy"
+            genuine_multipartite_candidate = False
         coords = [node_by_index[mode] for mode in members if mode in node_by_index]
         if len(coords) == len(members):
             x = float(item["x"]) if "x" in item else float(np.mean([float(node["o1"]) for node in coords]))
@@ -284,7 +305,8 @@ def analyze_many_body_laffita(
             "label": str(item.get("label", group_id)),
             "mode_indices": list(members),
             "members": [f"mode:{mode}" for mode in members],
-            "entanglement_criterion": "pure_state_mode_cut_linear_entropy",
+            "entanglement_criterion": criterion,
+            "genuine_multipartite_entanglement_candidate": genuine_multipartite_candidate,
             "entangled_across_declared_cut": entangled,
             "collective_intensity": intensity,
             "collective_position": {"x": x, "y": y, "z": z},
@@ -336,6 +358,6 @@ def analyze_many_body_laffita(
             "collective_overlap_is_not_a_physical_space_coincidence": True,
             "correlation_is_not_entanglement": True,
             "hyperedges_are_not_entanglement_certificates": True,
-            "collective_cut": "S versus complement of S in the global pure fermionic state",
+            "collective_cut": "S versus complement for proper subsets; minimum over bipartitions for the full pure mode set",
         },
     }
