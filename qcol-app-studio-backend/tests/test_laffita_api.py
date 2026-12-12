@@ -169,8 +169,8 @@ class LaffitaApiTests(unittest.TestCase):
         })
         self.assertEqual(result["topological_equivalence"]["status"], "equivalent")
         self.assertEqual(result["geometric_equivalence"]["status"], "equivalent")
-        self.assertEqual(result["physical_equivalence"]["status"], "equivalent")
-        self.assertEqual(result["complete_equivalence"], "equivalent")
+        self.assertEqual(result["physical_equivalence"]["status"], "equivalent_on_supplied_signature")
+        self.assertEqual(result["complete_equivalence"], "equivalent_on_supplied_signature")
 
     def test_change_basis_endpoint_returns_transformed_laffita_space(self):
         result = change_basis({
