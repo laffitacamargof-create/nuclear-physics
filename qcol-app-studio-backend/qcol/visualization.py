@@ -463,6 +463,25 @@ def build_visualization_payload(record: Any) -> Dict[str, Any]:
         "model_id": str(getattr(artifact, "model_id", "")),
         "mapping_id": "jordan_wigner.v1",
         "n_qubits": n_qubits,
+        "n_modes": n_qubits,
+        "mode_count": n_qubits,
+        "statevector": [_complex_json(value) for value in statevector_openfermion_order],
+        "hamiltonian": [
+            [_complex_json(value) for value in row] for row in hamiltonian
+        ],
+        "mode_labels": mapping_metadata.get("mode_labels"),
+        "mode_momenta": mode_momenta,
+        "observable_matrices": {
+            key: {
+                "label": spec.get("label", key),
+                "unit": spec.get("unit", "unspecified"),
+                "matrix": [
+                    [_complex_json(value) for value in row] for row in spec["matrix"]
+                ],
+            }
+            for key, spec in observable_matrices.items()
+        },
+        "units": getattr(artifact, "units", {}) or {},
         "qubit_order": "mode_0_is_most_significant_bit",
         "basis_id": f"jw_fixed_particle_number_{particle_number}",
         "sector": {"particle_number": particle_number, "basis_dimension": len(matrix_indices)},
