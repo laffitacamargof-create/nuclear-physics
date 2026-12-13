@@ -137,15 +137,25 @@
     const data=state.data;if(!data||!data.nodes?.length){drawAxes(w,h);return;}
     const entanglementGroups=(data.collective_overlaps||[]).filter(group=>group.entangled_across_declared_cut===true&&group.collective_position&&[group.collective_position.x,group.collective_position.y,group.collective_position.z].every(value=>Number.isFinite(Number(value))));
     const entangledMembers=new Map();
-    entanglementGroups.forEach((group,index)=>(group.mode_indices||[]).forEach(mode=>{const node=data.nodes.find(item=>Number(item.metadata?.mode_index)===Number(mode));if(node)entangledMembers.set(node.id,{group,index});}));
+    entanglementGroups.forEach((group,index)=>(group.mode_indices||[]).forEach(mode=>{
+      const node=data.nodes.find(item=>Number(item.metadata?.mode_index)===Number(mode));
+      if(!node)return;
+      const memberships=entangledMembers.get(node.id)||[];
+      memberships.push({group,index});
+      entangledMembers.set(node.id,memberships);
+    }));
     const nodes=data.nodes.map((n,i)=>({...n,_basisIndex:i,_x:axisValue(n,i,state.axisX),_y:axisValue(n,i,state.axisY),_amp:geometricHeight(n)}));
     const maxAbs=(arr,key)=>Math.max(1e-9,...arr.map(n=>Math.abs(Number(n[key])||0)));
     const range={x:maxAbs(nodes,"_x"),y:maxAbs(nodes,"_y"),z:Math.max(1,...nodes.map(n=>Math.abs(n._amp)),...entanglementGroups.map(g=>Math.abs(Number(g.collective_position.z)||0)))};
     const individualPoints=new Map(nodes.map(n=>[n.id,{...project(n,w,h,range),node:n}]));
     const points=new Map(nodes.map(n=>{
-      const relation=entangledMembers.get(n.id),position=relation?.group.collective_position;
+      const memberships=entangledMembers.get(n.id)||[];
+      // A mode in exactly one confirmed cut can occupy that group's collective
+      // position. Multiple overlapping cuts have distinct collective positions;
+      // keep the individual mode anchored and show every membership as a ring.
+      const position=memberships.length===1?memberships[0].group.collective_position:null;
       const visualNode=position?{...n,_x:Number(position.x),_y:Number(position.y),_amp:Number(position.z)}:n;
-      return [n.id,{...project(visualNode,w,h,range),node:n,visualNode,entanglement:relation||null}];
+      return [n.id,{...project(visualNode,w,h,range),node:n,visualNode,entanglement:memberships}];
     }));
     state.renderPoints=points;
     drawAxes(w,h);
@@ -226,24 +236,25 @@
     const coincidenceKey=node=>[node._x,node._y,node._amp].map(value=>Number(value).toPrecision(9)).join("|");
     const coincidenceCounts=new Map();nodes.forEach(node=>{const key=coincidenceKey(node);coincidenceCounts.set(key,(coincidenceCounts.get(key)||0)+1);});
     const nodeColor=(node)=>{
-      const member=entangledMembers.get(node.id);if(member)return paletteColor("entangled:"+member.group.id);
+      const memberships=entangledMembers.get(node.id)||[];
+      if(memberships.length)return paletteColor("entangled-memberships:"+memberships.map(item=>item.group.id).sort().join("|"));
       const key=coincidenceKey(node);
       return paletteColor((coincidenceCounts.get(key)||0)>1?"coincident:"+key:"node:"+node.id);
     };
     [...points.values()].sort((a,b)=>a.depth-b.depth).forEach(p=>{
-      const selected=state.selected===p.node.id,r=selected?9:6+Math.min(5,p.node._amp*5),color=nodeColor(p.node),blink=p.entanglement?((Math.floor(performance.now()/420)%2)===0):false;
+      const selected=state.selected===p.node.id,r=selected?9:6+Math.min(5,p.node._amp*5),color=nodeColor(p.node),memberships=p.entanglement||[],blink=memberships.length>0&&((Math.floor(performance.now()/420)%2)===0);
       ctx.save();ctx.globalAlpha=blink?0.22:1;
       ctx.beginPath();ctx.arc(p.x,p.y,r,0,Math.PI*2);ctx.fillStyle=selected?"#fff":color;ctx.shadowColor=color;ctx.shadowBlur=selected?22:12;ctx.fill();ctx.shadowBlur=0;
       ctx.strokeStyle=selected?"#fff":color;ctx.lineWidth=selected?2.5:1.8;ctx.stroke();
-      if(p.entanglement){ctx.beginPath();ctx.arc(p.x,p.y,r+5,0,Math.PI*2);ctx.strokeStyle=color;ctx.lineWidth=2;ctx.setLineDash([3,3]);ctx.stroke();ctx.setLineDash([]);}
+      memberships.forEach((membership,index)=>{ctx.beginPath();ctx.arc(p.x,p.y,r+5+index*4,0,Math.PI*2);ctx.strokeStyle=paletteColor("entangled:"+membership.group.id);ctx.lineWidth=1.8;ctx.setLineDash([3,3]);ctx.stroke();ctx.setLineDash([]);});
       ctx.restore();
       const visualCoincidents=[...points.values()].filter(other=>Math.hypot(other.x-p.x,other.y-p.y)<1.5);
       const labelIndex=visualCoincidents.findIndex(other=>other.node.id===p.node.id),labelCount=visualCoincidents.length;
       const labelAngle=(labelIndex/Math.max(1,labelCount))*Math.PI*2-Math.PI/2;
       const labelRadius=labelCount>1?24+Math.ceil(labelCount/8)*8:12;
       const labelX=p.x+Math.cos(labelAngle)*labelRadius,labelY=p.y+Math.sin(labelAngle)*labelRadius;
-      if(labelCount>1||data.stateKind==="vacuum"){ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(labelX,labelY);ctx.strokeStyle=p.entanglement?nodeColor(p.node):"rgba(210,225,242,.38)";ctx.lineWidth=1;ctx.stroke();}
-      if(data.stateKind==="vacuum"||labelCount>1||nodes.length<=32||p.node.probability>1e-10||selected){ctx.fillStyle=p.entanglement?nodeColor(p.node):"#e8eef6";ctx.font="11px system-ui";ctx.textAlign="center";ctx.fillText(p.node.label||p.node.id,labelX,labelY-4);ctx.textAlign="start";}
+      if(labelCount>1||data.stateKind==="vacuum"){ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(labelX,labelY);ctx.strokeStyle=memberships.length?nodeColor(p.node):"rgba(210,225,242,.38)";ctx.lineWidth=1;ctx.stroke();}
+      if(data.stateKind==="vacuum"||labelCount>1||nodes.length<=32||p.node.probability>1e-10||selected){ctx.fillStyle=memberships.length?nodeColor(p.node):"#e8eef6";ctx.font="11px system-ui";ctx.textAlign="center";ctx.fillText(p.node.label||p.node.id,labelX,labelY-4);ctx.textAlign="start";}
     });
     const modePoints=new Map(nodes.map(n=>[Number(n.metadata?.mode_index),individualPoints.get(n.id)]).filter(([index,point])=>Number.isFinite(index)&&point));
     const drawCollectiveMarker=(position,label,members,color,dash)=>{
