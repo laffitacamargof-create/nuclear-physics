@@ -23,6 +23,7 @@
 
   function transfer(pack) {
     if (!pack || typeof pack !== "object") throw new Error("El paquete de ejecución Python no es válido.");
+    lastPack = pack;
     const runId = String(pack.run_id || pack.snapshot?.run_id || "");
     if (!runId || pack.snapshot?.run_id !== runId) throw new Error("run_id ausente o inconsistente; se cancela la transferencia.");
     if (!frame?.contentWindow) throw new Error("Configura el iframe del visualizador antes de transferir resultados.");
@@ -63,11 +64,10 @@
   async function requestLaffita(operation, payload) {
     const path = laffitaRoutes[String(operation)];
     if (!path) throw new Error("Operación del motor Laffita no permitida.");
-    if (typeof window.pyq !== "function") throw new Error("El transporte Python del conector no está disponible.");
-    if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
-      throw new Error("El payload del motor Laffita debe ser un objeto.");
-    }
-    const result = await window.pyq("POST", path, payload, null);
+    if (!payload || typeof payload !== "object" || Array.isArray(payload)) throw new Error("El payload del motor Laffita debe ser un objeto.");
+    let result;
+    if (typeof window.pyq === "function") result = await window.pyq("POST", path, payload, null);
+    else { const response=await fetch(path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});const body=await response.json().catch(()=>({}));if(!response.ok)throw new Error(body?.detail?.message||body?.detail||`${response.status} ${response.statusText}`);result=body; }
     if (result && typeof result === "object" && Array.isArray(result.nodes) && frame?.contentWindow) {
       frame.contentWindow.postMessage({ type: "QCOL_STATE_DATA", payload: result },
         targetOrigin || new URL(frame.src, location.href).origin);
@@ -97,6 +97,7 @@
 
   window.addEventListener("message", async event => {
     const message = event.data;
+    if(event.source===frame?.contentWindow&&message?.type==="QSV_READY"){if(lastPack){try{transfer(lastPack);}catch(_){}}return;}
     if (event.source !== frame?.contentWindow) return;
     if (targetOrigin && event.origin !== targetOrigin) return;
     if (message?.type === "QSV_LAFFITA_REQUEST") {
@@ -115,13 +116,9 @@
     const runId = String(message.run_id || "");
     if (!runId || !Array.isArray(message.operations)) return;
     try {
-      if (typeof window.pyq !== "function") throw new Error("El transporte Python del conector no está disponible.");
-      const result = await window.pyq(
-        "POST",
-        "/runs/" + encodeURIComponent(runId) + "/visualization/operator",
-        { operations: message.operations },
-        null
-      );
+      const path="/runs/"+encodeURIComponent(runId)+"/visualization/operator";let result;
+      if(typeof window.pyq==="function")result=await window.pyq("POST",path,{operations:message.operations},null);
+      else{const response=await fetch(path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({operations:message.operations})});const body=await response.json().catch(()=>({}));if(!response.ok)throw new Error(body?.detail?.message||body?.detail||`${response.status} ${response.statusText}`);result=body;}
       frame.contentWindow.postMessage({ type: "QSV_OPERATOR_RESULT", payload: result }, targetOrigin || event.origin);
     } catch (error) {
       frame.contentWindow.postMessage({

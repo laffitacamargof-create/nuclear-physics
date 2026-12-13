@@ -207,7 +207,10 @@
       const selected=state.selected===p.node.id,r=selected?9:6+Math.min(5,p.node._amp*5);
       ctx.beginPath();ctx.arc(p.x,p.y,r,0,Math.PI*2);ctx.fillStyle=selected?"#fff":"#f1bd62";ctx.shadowColor="#f1bd62";ctx.shadowBlur=selected?18:9;ctx.fill();ctx.shadowBlur=0;
       ctx.strokeStyle=selected?"#59a9ff":"#fff2";ctx.lineWidth=selected?2:1;ctx.stroke();
-      if(nodes.length<=32||p.node.probability>1e-10||selected){ctx.fillStyle="#e8eef6";ctx.font="11px system-ui";ctx.fillText(p.node.label||p.node.id,p.x+10,p.y-10);}
+      if(data.stateKind==="vacuum"){
+        const angle=(nodes.indexOf(p.node)/Math.max(1,nodes.length))*Math.PI*2-Math.PI/2,labelX=p.x+Math.cos(angle)*52,labelY=p.y+Math.sin(angle)*38;
+        ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(labelX,labelY);ctx.strokeStyle="rgba(210,225,242,.38)";ctx.lineWidth=1;ctx.stroke();ctx.fillStyle="#e8eef6";ctx.font="11px system-ui";ctx.textAlign="center";ctx.fillText(p.node.label||p.node.id,labelX,labelY-4);ctx.textAlign="start";
+      }else if(nodes.length<=32||p.node.probability>1e-10||selected){ctx.fillStyle="#e8eef6";ctx.font="11px system-ui";ctx.fillText(p.node.label||p.node.id,p.x+10,p.y-10);}
     });
     const modePoints=new Map(nodes.map(n=>[Number(n.metadata?.mode_index),points.get(n.id)]).filter(([index,point])=>Number.isFinite(index)&&point));
     const drawCollectiveMarker=(position,label,members,color,dash)=>{
@@ -278,7 +281,7 @@
     $("modelName").textContent=d.modelLabel||"General spin-orbital";
     $("statevectorEnergy").textContent=Number.isFinite(d.statevector_energy)?Number(d.statevector_energy).toPrecision(7):"—";
     $("sectorProbability").textContent=Number.isFinite(d.sector_probability)?(100*Number(d.sector_probability)).toFixed(5)+" %":"—";
-    $("stateLabel").textContent=d.stateKind==="operator_transformed"?"Transformado por operadores":d.stateKind==="basis_transformed"?"Cambio de base":d.stateKind==="ground"?"Fundamental (VQE)":d.stateKind==="stationary"?"Estacionario":d.stateKind==="many_body"?"Análisis de muchos cuerpos":"Temporal";
+    $("stateLabel").textContent=d.stateKind==="vacuum"?"Vacío de Fock · sin fermiones":d.stateKind==="operator_transformed"?"Transformado por operadores":d.stateKind==="basis_transformed"?"Cambio de base":d.stateKind==="ground"?"Fundamental (VQE)":d.stateKind==="stationary"?"Estacionario":d.stateKind==="many_body"?"Análisis de muchos cuerpos":d.stateKind==="temporal"?"Evolución física":"Estado recibido";
     $("basisCaption").textContent=d.basisLabel||"Base declarada por el modelo";
     if($("visualTitle"))$("visualTitle").textContent=d.vertex_semantics==="independent_fermionic_field_modes"?"Representación Fermiónica de Laffita · grafo de modos":"Representación Fermiónica de Laffita · grafo de configuraciones";
     const node=(d.nodes||[]).find(n=>n.id===state.selected);
@@ -405,7 +408,7 @@ const hyperMarkup=hyperedges.map(edge=>{
     const levels=state.baseData?.stationaryStates||[];
     $("levelsList").innerHTML=levels.length?levels.map((level,i)=>'<button class="level-button" type="button" data-level="'+i+'" aria-pressed="'+(d.stateKind==="stationary"&&d.stationaryId===level.id)+'"><span>'+(escapeHtml(level.label||level.id||("Estado propio "+(i+1))))+'</span><strong>'+escapeHtml(fmt(level.energy??level.eigenenergy))+'</strong></button>').join(""):'<span class="muted">El backend aún no ha enviado el espectro.</span>';
     $("emptyState").hidden=Boolean(d.nodes?.length);
-    $("timeControls").hidden=!(d.frames?.length);
+    const playbackCount=(d.frames?.length||d.optimization_history?.length||0);$("timeControls").hidden=playbackCount<1;$("timeSlider").max=String(Math.max(0,playbackCount-1));$("timeSlider").value=String(Math.min(state.frame,Math.max(0,playbackCount-1)));
     const s=$("stateSelect");s.querySelector('[value="stationary"]').disabled=!(d.stationaryStates?.length);s.querySelector('[value="temporal"]').disabled=!(d.frames?.length);s.querySelector('[value="operator_transformed"]').disabled=d.stateKind!=="operator_transformed";s.querySelector('[value="basis_transformed"]').disabled=d.stateKind!=="basis_transformed";s.querySelector('[value="many_body"]').disabled=d.stateKind!=="many_body";
   }
   function fmt(v){return v===null||v===undefined||!Number.isFinite(Number(v))?"No definido":Number(v).toPrecision(5);}
@@ -802,6 +805,11 @@ const hyperMarkup=hyperedges.map(edge=>{
     setStatus("Sesión "+state.sessionId+" · "+displayPayload.nodes.length+" "+vertexLabel+" · "+(Number.isFinite(qubits)?qubits+" modos":"modos no declarados"),true);
     draw();refreshSessionList();
   }
+  function setVacuumState(){
+    const modes=Array.from({length:6},(_,i)=>({id:"mode:"+i,label:String(i+1),amplitude:{real:0,imag:0},probability:0,o1:0,o2:0,observables:{vacuum_x:0,vacuum_y:0},metadata:{mode_index:i,vertex_semantics:"independent_fermionic_field_mode",occupation_probability:0,amplitude_phase_known:false}}));
+    const p={schema_version:"qsv-vacuum/1.0",run_id:"vacuum-reference",available:true,stateKind:"vacuum",graph_type:"mode",vertex_semantics:"independent_fermionic_field_modes",n_modes:6,mode_count:6,nodes:modes,couplings:[],hyperedges:[],polygons:[],geometryCycles:[],basisLabel:"Vacío de Fock · seis modos independientes superpuestos en el origen",default_state_space:"mode:mode",state_representations:[],state_observable_spaces:[{id:"vacuum_x",label:"X · sin observable físico declarado",unit:"",available:true},{id:"vacuum_y",label:"Y · sin observable físico declarado",unit:"",available:true}],fermionic_mode_geometry:{mode_count:6,default_representation:"mode",representations:[{id:"mode",label:"Modos independientes · vacío de Fock",nodes:modes,couplings:[],cycles:[]}],physical_invariants:{particle_number_expectation:0}},physical_invariants:{state_norm:1,particle_number_expectation:0,energy_expectation:null}};
+    applyPayload(p,false);state.selected=modes[0].id;$("emptyState").hidden=true;$("emptyState").querySelector("strong").textContent="Vacío de Fock · sin fermiones";$("emptyState").querySelector("span").textContent="Seis modos independientes coinciden en el origen; cada identificador se conserva por separado.";$("timeControls").hidden=true;$("dataNotice").textContent="Estado inicial: vacío de Fock, N=0. Seis vértices distintos superpuestos en el origen. X/Y sin observable físico declarado; Z=√Nᵢ=0.";$("visualTitle").textContent="Representación Fermiónica de Laffita · vacío de Fock";$("basisCaption").textContent="Seis modos independientes · sin fermiones ni perturbaciones";$("axisXLegend").textContent="X · sin observable (origen)";$("axisYLegend").textContent="Y · sin observable (origen)";$("axisZLegend").textContent="Z · √Nᵢ = 0";setStatus("Vacío de Fock · motor RFL inicializado",true);renderDetails();draw();
+  }
   function setData(payload){applyPayload(payload,true);}
   function listSessions(){
     let ids=[];try{ids=JSON.parse(localStorage.getItem(STORE_PREFIX+"index")||"[]");}catch{return [];}
@@ -826,10 +834,12 @@ const hyperMarkup=hyperedges.map(edge=>{
   function getSessionHistory(id){
     return JSON.parse(localStorage.getItem(STORE_PREFIX+"run:"+id)||"[]");
   }
-  function applyFrame(index){const frames=state.baseData?.frames||[];if(!frames.length)return;state.frame=Math.max(0,Math.min(frames.length-1,index));const f=frames[state.frame];state.data={...state.baseData,...f,nodes:f.nodes||state.baseData.nodes,geometryCycles:f.polygons||f.geometryCycles||state.baseData.geometryCycles||[],stateKind:"temporal"};$("timeSlider").max=String(frames.length-1);$("timeSlider").value=String(state.frame);$("timeOutput").textContent="t = "+fmt(f.time);configureManyBodyControls(state.data);configureFullEngineControls(state.data);renderDetails();draw();}
-  function stop(){state.playing=false;clearInterval(state.timer);$("playButton").textContent="Reproducir";}
-  $("playButton").addEventListener("click",()=>{if(state.playing){stop();return;}if(!state.data?.frames?.length)return;state.playing=true;$("playButton").textContent="Pausar";state.timer=setInterval(()=>{const next=(state.frame+1)%state.data.frames.length;applyFrame(next);},450);});
-  $("timeSlider").addEventListener("input",e=>{stop();applyFrame(Number(e.target.value));});
+  function playbackSource(){const physical=state.baseData?.frames;if(Array.isArray(physical)&&physical.length)return {kind:"physical",items:physical};const opt=state.baseData?.optimization_history;if(Array.isArray(opt)&&opt.length)return {kind:"optimization",items:opt};return {kind:null,items:[]};}
+  function applyFrame(index){const source=playbackSource();if(!source.items.length)return;state.frame=Math.max(0,Math.min(source.items.length-1,index));const frame=source.items[state.frame];$("timeSlider").max=String(source.items.length-1);$("timeSlider").value=String(state.frame);if(source.kind==="physical"){state.data={...state.baseData,...frame,nodes:frame.nodes||state.baseData.nodes,geometryCycles:frame.polygons||frame.geometryCycles||state.baseData.geometryCycles||[],stateKind:"temporal"};$("timeOutput").textContent="Tiempo físico = "+fmt(frame.time);configureManyBodyControls(state.data);configureFullEngineControls(state.data);renderDetails();draw();}else{state.data=structuredClone(state.baseData);if(Number.isFinite(Number(frame.energy)))state.data.energy=Number(frame.energy);$("totalEnergy").textContent=Number.isFinite(Number(frame.energy))?Number(frame.energy).toPrecision(7):"—";$("timeOutput").textContent="Iteración VQE "+fmt(frame.iteration??state.frame+1)+" · no es tiempo físico";draw();}}
+  function stop(){state.playing=false;clearInterval(state.timer);state.timer=null;$("playButton").textContent="Reproducir";}
+  function stepPlayback(delta){const source=playbackSource();if(!source.items.length)return;stop();applyFrame(Math.max(0,Math.min(source.items.length-1,state.frame+delta)));}
+  $("playButton").addEventListener("click",()=>{if(state.playing){stop();return;}const source=playbackSource();if(!source.items.length)return;if(state.frame>=source.items.length-1&&!$("repeatPlayback").checked)applyFrame(0);state.playing=true;$("playButton").textContent="Pausar";state.timer=setInterval(()=>{const s=playbackSource();if(state.frame>=s.items.length-1){if($("repeatPlayback").checked)applyFrame(0);else stop();}else applyFrame(state.frame+1);},550);});
+  $("timeSlider").addEventListener("input",e=>{stop();applyFrame(Number(e.target.value));});$("firstFrameButton").addEventListener("click",()=>{stop();applyFrame(0);});$("previousFrameButton").addEventListener("click",()=>stepPlayback(-1));$("nextFrameButton").addEventListener("click",()=>stepPlayback(1));$("lastFrameButton").addEventListener("click",()=>{const s=playbackSource();stop();applyFrame(s.items.length-1);});$("resetFrameButton").addEventListener("click",()=>{stop();state.frame=0;const s=playbackSource();if(s.kind==="optimization"){state.data=structuredClone(state.baseData);renderDetails();draw();$("timeOutput").textContent="Iteración VQE 1 · no es tiempo físico";}else if(s.items.length)applyFrame(0);});
   $("refreshSessionsButton").addEventListener("click",refreshSessionList);
   $("sessionSelect").addEventListener("change",()=>{$("loadSessionButton").disabled=!$("sessionSelect").value;});
   $("loadSessionButton").addEventListener("click",()=>{const id=$("sessionSelect").value;if(!id)return;try{const entry=loadSession(id);setStatus("Ejecución recuperada · "+id+" · revisión "+entry.revision,true);}catch(err){setStatus("No se pudo cargar: "+err.message);}});
@@ -861,7 +871,7 @@ const hyperMarkup=hyperedges.map(edge=>{
   canvas.addEventListener("pointermove",e=>{if(!state.drag)return;const dx=e.clientX-state.drag.x,dy=e.clientY-state.drag.y;state.yaw+=dx*.008;state.pitch=Math.max(-1.2,Math.min(1.2,state.pitch+dy*.008));state.drag={x:e.clientX,y:e.clientY};draw();});
   canvas.addEventListener("pointerup",()=>state.drag=null);canvas.addEventListener("pointercancel",()=>state.drag=null);
   canvas.addEventListener("wheel",e=>{e.preventDefault();state.zoom=Math.max(.55,Math.min(2.4,state.zoom*(e.deltaY>0?.92:1.08)));draw();},{passive:false});
-  canvas.addEventListener("click",e=>{if(!state.data?.nodes?.length)return;const r=canvas.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top,w=canvas.clientWidth,h=canvas.clientHeight;const nodes=state.data.nodes.map((n,i)=>({...n,_basisIndex:i,_x:axisValue(n,i,state.axisX),_y:axisValue(n,i,state.axisY),_amp:amplitude(n)}));const maxAbs=k=>Math.max(1e-9,...nodes.map(n=>Math.abs(Number(n[k])||0)));const range={x:maxAbs("_x"),y:maxAbs("_y"),z:Math.max(1,...nodes.map(n=>Math.abs(n._amp)))};let best=null,dist=20;nodes.forEach(n=>{const p=project(n,w,h,range),d=Math.hypot(p.x-x,p.y-y);if(d<dist){dist=d;best=n.id;}});if(best){state.selected=best;renderDetails();draw();}});
+  canvas.addEventListener("click",e=>{if(!state.data?.nodes?.length)return;const r=canvas.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top,w=canvas.clientWidth,h=canvas.clientHeight;const nodes=state.data.nodes.map((n,i)=>({...n,_basisIndex:i,_x:axisValue(n,i,state.axisX),_y:axisValue(n,i,state.axisY),_amp:amplitude(n)}));if(state.data.stateKind==="vacuum"){const i=nodes.findIndex(n=>n.id===state.selected);state.selected=nodes[(i+1)%nodes.length].id;renderDetails();draw();return;}const maxAbs=k=>Math.max(1e-9,...nodes.map(n=>Math.abs(Number(n[k])||0)));const range={x:maxAbs("_x"),y:maxAbs("_y"),z:Math.max(1,...nodes.map(n=>Math.abs(n._amp)))};let best=null,dist=20;nodes.forEach(n=>{const p=project(n,w,h,range),d=Math.hypot(p.x-x,p.y-y);if(d<dist){dist=d;best=n.id;}});if(best){state.selected=best;renderDetails();draw();}});
   $("basisKindSelect").addEventListener("change",()=>configureFullEngineControls(state.data||{}));
   $("closedGraphType").addEventListener("change",()=>configureFullEngineControls(state.data||{}));
   $("runClosedSystemButton").addEventListener("click",runClosedSystemEvolution);
@@ -924,5 +934,5 @@ const hyperMarkup=hyperedges.map(edge=>{
   window.parent!==window&&window.parent.postMessage({type:"QSV_READY"},state.allowedOrigin);
   const printReportButton=$("printReportButton");
   if(printReportButton)printReportButton.addEventListener("click",()=>{draw();window.print();});
-  refreshSessionList();$("presetSelect").dispatchEvent(new Event("change"));resize();window.addEventListener("resize",resize);
+  refreshSessionList();$("presetSelect").dispatchEvent(new Event("change"));resize();setVacuumState();window.addEventListener("resize",resize);
 })();

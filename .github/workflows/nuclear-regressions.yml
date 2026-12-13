@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [main, "fix/nuclear-app-runtime-and-validation", "feature/quantum-state-visual-engine-8q", "feature/laffita-independent-space-core", "work/laffita-visual-engine-completion"]
+    branches: [main, "fix/nuclear-app-runtime-and-validation", "feature/quantum-state-visual-engine-8q", "feature/laffita-independent-space-core", "work/laffita-visual-engine-completion", "quantum-nuclear-physics-2.0-*"]
 
 jobs:
   regression:
