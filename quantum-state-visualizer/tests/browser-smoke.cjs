@@ -15,6 +15,8 @@ const { chromium } = require("playwright");
       waitUntil: "networkidle"
     });
     await page.waitForFunction(() => Boolean(window.QuantumStateVisualizer));
+    assert.match(await page.locator("#connectionStatus").innerText(), /Vacío de Fock/);
+    assert.match(await page.locator("#basisCaption").innerText(), /Seis modos independientes/);
 
     const paletteOptions = await page.locator("#nodePaletteSelect option").count();
     assert.equal(paletteOptions, 5, "all five node palettes must be available");
@@ -119,8 +121,28 @@ const { chromium } = require("playwright");
       }
     }, payload);
     assert.match(tooManyNodes, /256/);
+    await page.setViewportSize({ width: 390, height: 844 });
+    const mobileLayout = await page.evaluate(() => ({
+      width: window.innerWidth,
+      documentWidth: document.documentElement.scrollWidth,
+      canvasWidth: document.querySelector("#stateCanvas").clientWidth
+    }));
+    assert.ok(mobileLayout.documentWidth <= mobileLayout.width + 1, "mobile layout must not overflow horizontally");
+    assert.ok(mobileLayout.canvasWidth > 0, "mobile canvas must remain visible");
+
+    await page.emulateMedia({ media: "print" });
+    const printLayout = await page.evaluate(() => ({
+      printMedia: matchMedia("print").matches,
+      toolbarDisplay: getComputedStyle(document.querySelector(".toolbar")).display,
+      canvasHeight: getComputedStyle(document.querySelector(".canvas-wrap")).height
+    }));
+    assert.equal(printLayout.printMedia, true);
+    assert.equal(printLayout.toolbarDisplay, "none", "PDF print layout must hide input controls");
+    assert.match(printLayout.canvasHeight, /mm$/, "PDF canvas must use print-sized dimensions");
+    await page.emulateMedia({ media: "screen" });
+
     assert.deepEqual(pageErrors, [], "browser must not emit uncaught JavaScript or console errors");
-    process.stdout.write("Browser smoke passed: 8-mode graph, overlapping cuts, palette switching, axis persistence, invalid 9-qubit and 257-node rejection.\n");
+    process.stdout.write("Browser smoke passed: vacuum, 8-mode graph, overlapping cuts, palette switching, axis persistence, 9-qubit/257-node rejection, mobile layout and PDF print CSS.\n");
   } finally {
     await browser.close();
   }
