@@ -278,6 +278,39 @@ class LaffitaManyBodyTests(unittest.TestCase):
             memberships = result["node_collective_memberships"]
             self.assertEqual(memberships["3"], ["all-modes", "left-half", "overlap-a", "overlap-b", "overlap-c"])
 
+    def test_eight_seed_mixed_six_mode_soak_keeps_density_outputs_finite(self):
+        rng = np.random.default_rng(2026121308)
+        n_modes = 6
+        dimension = 1 << n_modes
+        cuts = [
+            {"id": "mixed-left", "modes": [0, 1]},
+            {"id": "mixed-middle", "modes": [1, 2, 3]},
+            {"id": "mixed-right", "modes": [3, 4, 5]},
+        ]
+        for sample in range(8):
+            with self.subTest(sample=sample):
+                factor = rng.normal(size=(dimension, 8)) + 1j * rng.normal(size=(dimension, 8))
+                rho = factor @ factor.conj().T
+                rho /= np.trace(rho)
+                result = analyze_many_body_laffita(
+                    rho, n_modes, collective_sets=cuts,
+                    correlation_max_order=2, parity_superselection=False,
+                )
+                self.assertAlmostEqual(result["global_state"]["trace"], 1.0, places=8)
+                self.assertGreater(result["global_state"]["purity"], 0.0)
+                self.assertLessEqual(result["global_state"]["purity"], 1.0 + 1e-8)
+                gamma = np.asarray([
+                    [complex(item["real"], item["imag"]) for item in row]
+                    for row in result["one_body_correlation_matrix"]
+                ])
+                np.testing.assert_allclose(gamma, gamma.conj().T, atol=1e-9)
+                self.assertTrue(np.all(np.isfinite(gamma)))
+                self.assertEqual(len(result["collective_overlaps"]), len(cuts))
+                for group in result["collective_overlaps"]:
+                    self.assertIn(group["entangled_across_declared_cut"], (True, False, None))
+                    if group["collective_intensity"] is not None:
+                        self.assertGreaterEqual(float(group["collective_intensity"]), 0.0)
+
     def test_seeded_seven_mode_soak_and_reduced_state_physicality(self):
         rng = np.random.default_rng(2026121307)
         n_modes = 7
