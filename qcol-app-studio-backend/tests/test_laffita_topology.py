@@ -106,6 +106,23 @@ class LaffitaTopologyTests(unittest.TestCase):
         self.assertEqual(len(generated.polygons), 3)
         self.assertEqual(len(self.space.polygons), 0)
 
+    def test_dense_directed_graph_cycle_enumeration_obeys_hard_cap(self):
+        from itertools import combinations
+        nodes = tuple(LaffitaNode(str(index), float(index), 0.0, 0.5) for index in range(9))
+        edges = tuple(
+            LaffitaCoupling(str(source), str(target), directed=True)
+            for source, target in combinations(range(9), 2)
+        )
+        dense = LaffitaSpace(nodes=nodes, couplings=edges)
+        cycles = enumerate_simple_cycles(dense, max_cycles=40)
+        self.assertEqual(len(cycles), 40)
+        self.assertTrue(all(len(cycle.vertices) >= 3 for cycle in cycles))
+        self.assertEqual(len(connected_components(dense)), 1)
+
+    def test_cycle_enumerator_rejects_nonpositive_cap(self):
+        with self.assertRaises(ValueError):
+            enumerate_simple_cycles(self.space, max_cycles=0)
+
     def test_validates_user_paths(self):
         chain = build_chains_from_paths(self.space, [("a", "b", "c")])[0]
         self.assertEqual(chain.nodes, ("a", "b", "c"))
