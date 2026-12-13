@@ -281,6 +281,39 @@ class LaffitaManyBodyTests(unittest.TestCase):
             memberships = result["node_collective_memberships"]
             self.assertEqual(memberships["3"], ["all-modes", "left-half", "overlap-a", "overlap-b", "overlap-c"])
 
+    def test_repeated_eight_mode_analysis_is_deterministic_and_does_not_mutate_input(self):
+        rng = np.random.default_rng(2026121310)
+        n_modes = 8
+        state = rng.normal(size=1 << n_modes) + 1j * rng.normal(size=1 << n_modes)
+        state /= np.linalg.norm(state)
+        original = state.copy()
+        collective_sets = [
+            {"id": "all", "modes": list(range(n_modes))},
+            {"id": "left", "modes": [0, 1, 2, 3]},
+            {"id": "overlap", "modes": [2, 3, 4, 5]},
+        ]
+        results = [
+            analyze_many_body_laffita(
+                state, n_modes, collective_sets=collective_sets,
+                correlation_max_order=2, parity_superselection=False,
+            )
+            for _ in range(3)
+        ]
+        np.testing.assert_array_equal(state, original)
+        for result in results[1:]:
+            self.assertEqual(
+                result["one_body_correlation_matrix"],
+                results[0]["one_body_correlation_matrix"],
+            )
+            self.assertEqual(
+                [group["collective_intensity"] for group in result["collective_overlaps"]],
+                [group["collective_intensity"] for group in results[0]["collective_overlaps"]],
+            )
+            self.assertEqual(
+                result["node_collective_memberships"],
+                results[0]["node_collective_memberships"],
+            )
+
     def test_eight_seed_mixed_six_mode_soak_keeps_density_outputs_finite(self):
         rng = np.random.default_rng(2026121308)
         n_modes = 6
