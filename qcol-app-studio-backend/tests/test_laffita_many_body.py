@@ -278,6 +278,38 @@ class LaffitaManyBodyTests(unittest.TestCase):
             memberships = result["node_collective_memberships"]
             self.assertEqual(memberships["3"], ["all-modes", "left-half", "overlap-a", "overlap-b", "overlap-c"])
 
+    def test_seeded_seven_mode_soak_and_reduced_state_physicality(self):
+        rng = np.random.default_rng(2026121307)
+        n_modes = 7
+        dimension = 1 << n_modes
+        cuts = [
+            {"id": "cut-012", "modes": [0, 1, 2]},
+            {"id": "cut-234", "modes": [2, 3, 4]},
+            {"id": "cut-456", "modes": [4, 5, 6]},
+            {"id": "cut-0123456", "modes": list(range(n_modes))},
+        ]
+        for sample in range(12):
+            with self.subTest(sample=sample):
+                state = rng.normal(size=dimension) + 1j * rng.normal(size=dimension)
+                state /= np.linalg.norm(state)
+                result = analyze_many_body_laffita(
+                    state, n_modes, collective_sets=cuts,
+                    correlation_max_order=2, parity_superselection=False,
+                )
+                gamma = np.asarray([
+                    [complex(item["real"], item["imag"]) for item in row]
+                    for row in result["one_body_correlation_matrix"]
+                ])
+                np.testing.assert_allclose(gamma, gamma.conj().T, atol=1e-9)
+                occupations = np.linalg.eigvalsh(gamma)
+                self.assertGreaterEqual(float(occupations.min()), -1e-8)
+                self.assertLessEqual(float(occupations.max()), 1 + 1e-8)
+                reduced = fermionic_reduced_density_matrix(state, n_modes, [0, 2, 4, 6])
+                self.assertAlmostEqual(float(np.trace(reduced).real), 1.0, places=8)
+                self.assertGreaterEqual(float(np.linalg.eigvalsh(reduced).min()), -1e-8)
+                self.assertEqual(len(result["collective_overlaps"]), len(cuts))
+                self.assertEqual(result["global_state"]["state_kind"], "pure")
+
     def test_random_mixed_six_mode_density_matrix_is_physical_after_analysis(self):
         rng = np.random.default_rng(8162026)
         n_modes = 6
