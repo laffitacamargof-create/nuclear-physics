@@ -483,6 +483,29 @@ class LaffitaApiTests(unittest.TestCase):
         self.assertAlmostEqual(result["physical_invariants"]["state_norm"], 1.0)
         self.assertAlmostEqual(result["physical_invariants"]["particle_number_expectation"], 1.0)
 
+
+    def test_mixed_npt_entanglement_receives_collective_visual_position(self):
+        # Werner-like mixture: 0.8 |psi+><psi+| + 0.2 I/4 is NPT entangled.
+        result = many_body({
+            "n_modes": 2,
+            "density_matrix": [
+                [0.05, 0, 0, 0],
+                [0, 0.45, 0.40, 0],
+                [0, 0.40, 0.45, 0],
+                [0, 0, 0, 0.05],
+            ],
+            "x_observable": "momentum",
+            "y_observable": "energy",
+            "mode_momenta": [-1, 1],
+            "collective_sets": [{"id": "mixed-pair", "modes": [0]}],
+            "parity_superselection": False,
+        })
+        group = result["collective_overlaps"][0]
+        self.assertTrue(group["entangled_across_declared_cut"])
+        self.assertIsNotNone(group["collective_position"])
+        self.assertGreater(group["collective_position"]["z"], 0.0)
+        self.assertEqual(group["collective_coordinate_rule"]["z"], "collective_scale*sqrt(normalized_negativity)")
+
     def test_invalid_input_returns_422(self):
         with self.assertRaises(HTTPException) as raised:
             evolve({"n_modes": 1})

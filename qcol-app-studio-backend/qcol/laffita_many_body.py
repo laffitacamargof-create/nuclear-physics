@@ -582,11 +582,11 @@ def analyze_many_body_laffita(
             xy_rule = "coordinates_not_supplied"
         z = (
             collective_scale * float(np.sqrt(intensity))
-            if pure and entangled and intensity is not None else None
+            if entangled is True and intensity is not None else None
         )
         collective_position = (
             {"x": x, "y": y, "z": z}
-            if pure and entangled and x is not None and y is not None else None
+            if entangled is True and x is not None and y is not None and z is not None else None
         )
         result = {
             "id": group_id,
@@ -602,8 +602,8 @@ def analyze_many_body_laffita(
             "collective_position": collective_position,
             "collective_coordinate_rule": {
                 "xy": xy_rule,
-                "z": "collective_scale*sqrt(normalized_linear_entropy)" if pure else None,
-                "scale": collective_scale if pure else None,
+                "z": ("collective_scale*sqrt(normalized_linear_entropy)" if pure else "collective_scale*sqrt(normalized_negativity)" if entangled is True else None),
+                "scale": collective_scale if entangled is True else None,
             },
             "overlap_semantics": (
                 "representational_shared_collective_position; individual node identities and positions are retained"
