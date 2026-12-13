@@ -137,7 +137,7 @@ const { chromium } = require("playwright");
     }));
     assert.equal(printLayout.printMedia, true);
     assert.equal(printLayout.toolbarDisplay, "none", "PDF print layout must hide input controls");
-    assert.match(printLayout.canvasHeight, /mm$/, "PDF canvas must use print-sized dimensions");
+    assert.ok(Math.abs(Number.parseFloat(printLayout.canvasHeight) - (145 * 96 / 25.4)) < 2, "PDF canvas must resolve to the declared 145 mm print height");
     await page.emulateMedia({ media: "screen" });
 
     assert.deepEqual(pageErrors, [], "browser must not emit uncaught JavaScript or console errors");
