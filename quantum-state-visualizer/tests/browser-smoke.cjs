@@ -120,6 +120,43 @@ const { chromium } = require("playwright");
       }
     }, payload);
     assert.match(tooManyNodes, /256/);
+
+    const maximumPayload = await page.evaluate(data => ({
+      ...data,
+      run_id: "browser-stress-maximum-fock",
+      graph_type: "fock",
+      vertex_semantics: "complete_fermionic_fock_configurations",
+      nodes: Array.from({ length: 256 }, (_, index) => ({
+        id: "fock:" + index,
+        label: "|" + index.toString(2).padStart(8, "0") + ">",
+        o1: index % 16,
+        o2: Math.floor(index / 16),
+        amplitude: { real: 1 / 16, imag: 0 },
+        probability: 1 / 256,
+        occupation: Array.from({ length: 8 }, (_, mode) => mode).filter(mode => (index >> mode) & 1),
+        particle_number: index.toString(2).replace(/0/g, "").length
+      })),
+      couplings: Array.from({ length: 512 }, (_, index) => ({
+        source: "fock:" + (index % 256),
+        target: "fock:" + ((index % 256 + (index < 256 ? 1 : 16)) % 256),
+        value: { real: 0.01, imag: 0 },
+        active: true
+      })),
+      collective_overlaps: [],
+      fermionic_mode_geometry: undefined,
+      state_representations: []
+    }), payload);
+    await page.evaluate(data => window.QuantumStateVisualizer.setData(data), maximumPayload);
+    await page.waitForFunction(() => document.querySelector("#connectionStatus").textContent.includes("256 configuraciones de Fock"));
+    const maximumCanvas = await page.locator("#stateCanvas").evaluate(canvas => ({
+      width: canvas.width,
+      height: canvas.height,
+      nodeDetails: document.querySelector("#nodeDetails").textContent
+    }));
+    assert.ok(maximumCanvas.width > 0 && maximumCanvas.height > 0);
+    assert.match(maximumCanvas.nodeDetails, /Configuración de Fock/, "maximum-size Fock graph must render node details");
+    await page.evaluate(data => window.QuantumStateVisualizer.setData(data), payload);
+
     await page.setViewportSize({ width: 390, height: 844 });
     const mobileLayout = await page.evaluate(() => ({
       width: window.innerWidth,
