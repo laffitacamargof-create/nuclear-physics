@@ -136,9 +136,9 @@ const { chromium } = require("playwright");
         occupation: Array.from({ length: 8 }, (_, mode) => mode).filter(mode => (index >> mode) & 1),
         particle_number: index.toString(2).replace(/0/g, "").length
       })),
-      couplings: Array.from({ length: 512 }, (_, index) => ({
+      couplings: Array.from({ length: 1024 }, (_, index) => ({
         source: "fock:" + (index % 256),
-        target: "fock:" + ((index % 256 + (index < 256 ? 1 : 16)) % 256),
+        target: "fock:" + ((index % 256 + (index < 256 ? 1 : index < 512 ? 16 : index < 768 ? 32 : 64)) % 256),
         value: { real: 0.01, imag: 0 },
         active: true
       })),
@@ -156,6 +156,19 @@ const { chromium } = require("playwright");
     assert.ok(maximumCanvas.width > 0 && maximumCanvas.height > 0);
     assert.match(maximumCanvas.nodeDetails, /Configuración de Fock/, "maximum-size Fock graph must render node details");
     await page.evaluate(data => window.QuantumStateVisualizer.setData(data), payload);
+    for (let revision = 0; revision < 12; revision++) {
+      await page.evaluate(({ data, revision }) => {
+        window.QuantumStateVisualizer.setData({
+          ...data,
+          energy: -1.25 - revision * 0.001,
+          nodes: data.nodes.map((node, index) => ({
+            ...node,
+            amplitude: { modulus: 0.35 + index * 0.02 + revision * 0.0001 }
+          }))
+        });
+      }, { data: payload, revision });
+    }
+    assert.deepEqual(pageErrors, [], "repeated result refreshes must not leak browser errors");
 
     await page.setViewportSize({ width: 390, height: 844 });
     const mobileLayout = await page.evaluate(() => ({
@@ -178,7 +191,7 @@ const { chromium } = require("playwright");
     await page.emulateMedia({ media: "screen" });
 
     assert.deepEqual(pageErrors, [], "browser must not emit uncaught JavaScript or console errors");
-    process.stdout.write("Browser smoke passed: vacuum, 8-mode graph, overlapping cuts, palette switching, axis persistence, 9-qubit/257-node rejection, mobile layout and PDF print CSS.\n");
+    process.stdout.write("Browser smoke passed: vacuum, 8-mode graph, overlapping cuts, palette switching, axis persistence, 9-qubit/257-node rejection, 256-node/1024-edge Fock load, repeated result refreshes, mobile layout and PDF print CSS.\n");
   } finally {
     await browser.close();
   }
