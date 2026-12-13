@@ -507,6 +507,32 @@ class LaffitaApiTests(unittest.TestCase):
         self.assertGreater(group["collective_position"]["z"], 0.0)
         self.assertEqual(group["collective_coordinate_rule"]["z"], "collective_scale*sqrt(normalized_negativity)")
 
+    def test_overlapping_confirmed_entanglement_groups_preserve_both_memberships(self):
+        result = many_body({
+            "n_modes": 3,
+            "statevector": [1 / 2**0.5, 0, 0, 0, 0, 0, 0, 1 / 2**0.5],
+            "hamiltonian": [[0 for _ in range(8)] for _ in range(8)],
+            "x_observable": "momentum",
+            "y_observable": "energy",
+            "mode_momenta": [-1, 0, 1],
+            "collective_sets": [
+                {"id": "left-pair", "modes": [0, 1]},
+                {"id": "right-pair", "modes": [1, 2]},
+            ],
+            "parity_superselection": False,
+        })
+        groups = {group["id"]: group for group in result["collective_overlaps"]}
+        self.assertTrue(groups["left-pair"]["entangled_across_declared_cut"])
+        self.assertTrue(groups["right-pair"]["entangled_across_declared_cut"])
+        self.assertEqual(groups["left-pair"]["overlapping_collective_sets"], ["right-pair"])
+        self.assertEqual(groups["right-pair"]["overlapping_collective_sets"], ["left-pair"])
+        self.assertEqual(groups["left-pair"]["candidate_set_intersections"], ["right-pair"])
+        self.assertEqual(groups["right-pair"]["candidate_set_intersections"], ["left-pair"])
+        self.assertEqual(
+            [group["id"] for group in result["collective_overlaps"] if 1 in group["mode_indices"]],
+            ["left-pair", "right-pair"],
+        )
+
     def test_invalid_input_returns_422(self):
         with self.assertRaises(HTTPException) as raised:
             evolve({"n_modes": 1})
