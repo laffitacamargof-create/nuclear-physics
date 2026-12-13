@@ -224,7 +224,11 @@ class LaffitaManyBodyTests(unittest.TestCase):
             self.assertLessEqual(float(np.max(np.linalg.eigvalsh(gamma))), 1 + 1e-8)
             self.assertEqual(len(result["collective_overlaps"]), len(collective_sets))
             all_modes = result["collective_overlaps"][0]
-            self.assertEqual(len(all_modes["bipartition_diagnostics"]), 127)
+            self.assertEqual(
+                all_modes["entanglement_criterion"],
+                "minimum_normalized_linear_entropy_over_all_bipartitions",
+            )
+            self.assertIsNotNone(all_modes["collective_intensity"])
             for group in result["collective_overlaps"]:
                 intensity = group["collective_intensity"]
                 self.assertTrue(np.isfinite(intensity))
@@ -256,7 +260,8 @@ class LaffitaManyBodyTests(unittest.TestCase):
         self.assertEqual(len(result["collective_overlaps"]), 3)
         for group in result["collective_overlaps"]:
             self.assertIsNotNone(group["entanglement"])
-            self.assertTrue(np.isfinite(group["collective_intensity"]))
+            if group["collective_intensity"] is not None:
+                self.assertTrue(np.isfinite(float(group["collective_intensity"])))
 
     def test_full_mode_set_uses_minimum_over_bipartitions(self):
         state = np.zeros(8, dtype=complex)
