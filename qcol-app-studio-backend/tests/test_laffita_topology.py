@@ -108,17 +108,17 @@ class LaffitaTopologyTests(unittest.TestCase):
 
     def test_dense_directed_graph_cycle_enumeration_obeys_hard_cap(self):
         from itertools import combinations
-        nodes = tuple(LaffitaNode(str(index), float(index), 0.0, 0.5) for index in range(9))
+        nodes = tuple(LaffitaNode(str(index), float(index), 0.0, 0.5) for index in range(10))
         edges = tuple(
             LaffitaCoupling(str(source), str(target), directed=True)
-            for source, target in combinations(range(9), 2)
+            for source, target in combinations(range(10), 2)
         ) + tuple(
             LaffitaCoupling(str(target), str(source), directed=True)
             for source, target in combinations(range(9), 2)
         )
         dense = LaffitaSpace(nodes=nodes, couplings=edges)
-        cycles = enumerate_simple_cycles(dense, max_cycles=40)
-        self.assertEqual(len(cycles), 40)
+        cycles = enumerate_simple_cycles(dense, max_cycles=100)
+        self.assertEqual(len(cycles), 100)
         self.assertTrue(all(len(cycle.vertices) >= 3 for cycle in cycles))
         self.assertEqual(len(connected_components(dense)), 1)
 
