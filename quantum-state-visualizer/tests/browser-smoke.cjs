@@ -16,6 +16,16 @@ const { chromium } = require("playwright");
     });
     await page.waitForFunction(() => Boolean(window.QuantumStateVisualizer));
     assert.match(await page.locator("#connectionStatus").innerText(), /Vacío de Fock/);
+    const vacuumCanvas = page.locator("#stateCanvas");
+    const vacuumBounds = await vacuumCanvas.boundingBox();
+    const vacuumSelections = [];
+    for (let index = 0; index < 6; index++) {
+      await vacuumCanvas.click({
+        position: { x: vacuumBounds.width / 2, y: vacuumBounds.height * 0.59 }
+      });
+      vacuumSelections.push(await page.locator("#nodeDetails").innerText());
+    }
+    assert.equal(new Set(vacuumSelections).size, 6, "overlapping vacuum modes must remain individually selectable");
 
     const paletteOptions = await page.locator("#nodePaletteSelect option").count();
     assert.equal(paletteOptions, 5, "all five node palettes must be available");
@@ -191,7 +201,7 @@ const { chromium } = require("playwright");
     await page.emulateMedia({ media: "screen" });
 
     assert.deepEqual(pageErrors, [], "browser must not emit uncaught JavaScript or console errors");
-    process.stdout.write("Browser smoke passed: vacuum, 8-mode graph, overlapping cuts, palette switching, axis persistence, 9-qubit/257-node rejection, 256-node/1024-edge Fock load, repeated result refreshes, mobile layout and PDF print CSS.\n");
+    process.stdout.write("Browser smoke passed: vacuum identity cycling, 8-mode graph, overlapping cuts, palette switching, axis persistence, 9-qubit/257-node rejection, 256-node/1024-edge Fock load, repeated result refreshes, mobile layout and PDF print CSS.\n");
   } finally {
     await browser.close();
   }
