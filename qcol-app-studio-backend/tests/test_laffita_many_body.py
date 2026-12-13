@@ -248,7 +248,7 @@ class LaffitaManyBodyTests(unittest.TestCase):
             {"id": "overlap-b", "modes": [2, 3, 4, 5]},
             {"id": "overlap-c", "modes": [3, 4, 5, 6, 7]},
         ]
-        for sample in range(2):
+        for sample in range(6):
             state = rng.normal(size=dimension) + 1j * rng.normal(size=dimension)
             state /= np.linalg.norm(state)
             result = analyze_many_body_laffita(
@@ -260,6 +260,9 @@ class LaffitaManyBodyTests(unittest.TestCase):
                 for row in result["one_body_correlation_matrix"]
             ])
             np.testing.assert_allclose(gamma, gamma.conj().T, atol=1e-9)
+            reduced = fermionic_reduced_density_matrix(state, n_modes, [0, 2, 4, 6])
+            self.assertAlmostEqual(float(np.trace(reduced).real), 1.0, places=8)
+            self.assertGreaterEqual(float(np.linalg.eigvalsh(reduced).min()), -1e-8)
             self.assertTrue(np.all(np.isfinite(gamma)))
             self.assertGreaterEqual(float(np.min(np.linalg.eigvalsh(gamma))), -1e-8)
             self.assertLessEqual(float(np.max(np.linalg.eigvalsh(gamma))), 1 + 1e-8)
