@@ -488,6 +488,7 @@ class LaffitaApiTests(unittest.TestCase):
         # Werner-like mixture: 0.8 |psi+><psi+| + 0.2 I/4 is NPT entangled.
         result = many_body({
             "n_modes": 2,
+            "hamiltonian": [[0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]],
             "density_matrix": [
                 [0.05, 0, 0, 0],
                 [0, 0.45, 0.40, 0],
