@@ -195,6 +195,69 @@ class LaffitaManyBodyTests(unittest.TestCase):
         self.assertAlmostEqual(group["entanglement"]["accessible_entanglement_entropy_bits"], 1.0)
         self.assertGreater(group["collective_intensity"], 0.0)
 
+    def test_eight_mode_randomized_stress_preserves_density_and_cut_invariants(self):
+        rng = np.random.default_rng(20261213)
+        n_modes = 8
+        dimension = 1 << n_modes
+        collective_sets = [
+            {"id": "all-modes", "modes": list(range(n_modes))},
+            {"id": "left-half", "modes": list(range(4))},
+            {"id": "right-half", "modes": list(range(4, 8))},
+            {"id": "overlap-a", "modes": [0, 1, 2, 3]},
+            {"id": "overlap-b", "modes": [2, 3, 4, 5]},
+            {"id": "overlap-c", "modes": [3, 4, 5, 6, 7]},
+        ]
+        for sample in range(2):
+            state = rng.normal(size=dimension) + 1j * rng.normal(size=dimension)
+            state /= np.linalg.norm(state)
+            result = analyze_many_body_laffita(
+                state, n_modes, collective_sets=collective_sets,
+                correlation_max_order=2, parity_superselection=False,
+            )
+            gamma = np.asarray([
+                [complex(item["real"], item["imag"]) for item in row]
+                for row in result["one_body_correlation_matrix"]
+            ])
+            np.testing.assert_allclose(gamma, gamma.conj().T, atol=1e-9)
+            self.assertTrue(np.all(np.isfinite(gamma)))
+            self.assertGreaterEqual(float(np.min(np.linalg.eigvalsh(gamma))), -1e-8)
+            self.assertLessEqual(float(np.max(np.linalg.eigvalsh(gamma))), 1 + 1e-8)
+            self.assertEqual(len(result["collective_overlaps"]), len(collective_sets))
+            all_modes = result["collective_overlaps"][0]
+            self.assertEqual(len(all_modes["bipartition_diagnostics"]), 127)
+            for group in result["collective_overlaps"]:
+                intensity = group["collective_intensity"]
+                self.assertTrue(np.isfinite(intensity))
+                self.assertGreaterEqual(intensity, 0.0)
+                self.assertLessEqual(intensity, 1.0 + 1e-8)
+            memberships = result["node_collective_memberships"]
+            self.assertEqual(memberships["3"], ["all-modes", "left-half", "overlap-a", "overlap-b", "overlap-c"])
+
+    def test_random_mixed_six_mode_density_matrix_is_physical_after_analysis(self):
+        rng = np.random.default_rng(8162026)
+        n_modes = 6
+        dimension = 1 << n_modes
+        factor = rng.normal(size=(dimension, 12)) + 1j * rng.normal(size=(dimension, 12))
+        rho = factor @ factor.conj().T
+        rho /= np.trace(rho)
+        result = analyze_many_body_laffita(
+            rho, n_modes,
+            collective_sets=[
+                {"id": "mixed-a", "modes": [0, 1, 2]},
+                {"id": "mixed-b", "modes": [2, 3, 4]},
+                {"id": "mixed-all", "modes": list(range(n_modes))},
+            ],
+            correlation_max_order=2,
+            parity_superselection=False,
+        )
+        self.assertEqual(result["global_state"]["state_kind"], "mixed")
+        self.assertAlmostEqual(result["global_state"]["trace"], 1.0, places=8)
+        self.assertTrue(np.isfinite(result["global_state"]["purity"]))
+        self.assertEqual(len(result["collective_overlaps"]), 3)
+        for group in result["collective_overlaps"]:
+            self.assertIsNotNone(group["entanglement"])
+            self.assertTrue(np.isfinite(group["collective_intensity"]))
+
     def test_full_mode_set_uses_minimum_over_bipartitions(self):
         state = np.zeros(8, dtype=complex)
         state[0] = 1 / np.sqrt(2)
