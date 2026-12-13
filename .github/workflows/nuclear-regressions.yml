@@ -29,3 +29,27 @@ jobs:
         env:
           PYTHONPATH: qcol-app-studio-backend:.
         run: python -m unittest discover -s qcol-app-studio-backend/tests -v
+
+  visualizer-browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install Playwright
+        run: npm install --no-save --package-lock=false playwright
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Start static visualizer server
+        run: |
+          python3 -m http.server 8765 --bind 127.0.0.1 > /tmp/qsv-http.log 2>&1 &
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:8765/quantum-state-visualizer/index.html >/dev/null; then exit 0; fi
+            sleep 1
+          done
+          cat /tmp/qsv-http.log
+          exit 1
+      - name: Run real-browser visualizer stress checks
+        run: node quantum-state-visualizer/tests/browser-smoke.cjs
