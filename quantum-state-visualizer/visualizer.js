@@ -124,15 +124,23 @@
     $("visualTitle").textContent=id==="partial:configuration"?"Representación Fermiónica de Laffita · configuraciones parciales":isMode?"Representación Fermiónica de Laffita · grafo de modos":"Representación Fermiónica de Laffita · grafo de configuraciones";
     renderDetails();draw();
   }
+  function paletteColor(key){let hash=2166136261;for(let i=0;i<key.length;i++){hash^=key.charCodeAt(i);hash=Math.imul(hash,16777619);}const hue=(hash>>>0)%360;return `hsl(${hue} 78% 66%)`;}
   function draw(){
     const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;
     ctx.clearRect(0,0,w,h);
     const g=ctx.createRadialGradient(w*.5,h*.48,10,w*.5,h*.5,Math.max(w,h)*.7);g.addColorStop(0,"#172b40");g.addColorStop(1,"#09111b");ctx.fillStyle=g;ctx.fillRect(0,0,w,h);
     const data=state.data;if(!data||!data.nodes?.length){drawAxes(w,h);return;}
+    const entanglementGroups=(data.collective_overlaps||[]).filter(group=>group.entangled_across_declared_cut===true&&group.collective_position&&[group.collective_position.x,group.collective_position.y,group.collective_position.z].every(value=>Number.isFinite(Number(value))));
+    const entangledMembers=new Map();
+    entanglementGroups.forEach((group,index)=>(group.mode_indices||[]).forEach(mode=>{const node=data.nodes.find(item=>Number(item.metadata?.mode_index)===Number(mode));if(node)entangledMembers.set(node.id,{group,index});}));
     const nodes=data.nodes.map((n,i)=>({...n,_basisIndex:i,_x:axisValue(n,i,state.axisX),_y:axisValue(n,i,state.axisY),_amp:geometricHeight(n)}));
     const maxAbs=(arr,key)=>Math.max(1e-9,...arr.map(n=>Math.abs(Number(n[key])||0)));
-    const range={x:maxAbs(nodes,"_x"),y:maxAbs(nodes,"_y"),z:Math.max(1,...nodes.map(n=>Math.abs(n._amp)))};
-    const points=new Map(nodes.map(n=>[n.id,{...project(n,w,h,range),node:n}]));
+    const range={x:maxAbs(nodes,"_x"),y:maxAbs(nodes,"_y"),z:Math.max(1,...nodes.map(n=>Math.abs(n._amp)),...entanglementGroups.map(g=>Math.abs(Number(g.collective_position.z)||0)))};
+    const points=new Map(nodes.map(n=>{
+      const relation=entangledMembers.get(n.id),position=relation?.group.collective_position;
+      const visualNode=position?{...n,_x:Number(position.x),_y:Number(position.y),_amp:Number(position.z)}:n;
+      return [n.id,{...project(visualNode,w,h,range),node:n,visualNode,entanglement:relation||null}];
+    }));
     drawAxes(w,h);
     let declaredPolygons=[];
     try{declaredPolygons=JSON.parse($("laffitaPolygons").value.trim()||"[]");}catch(_error){}
@@ -163,11 +171,9 @@
       const edgeColor=c.active===false?"rgba(150,164,180,.55)":(cv.real<0?"rgba(255,123,123,.8)":"rgba(80,214,160,.8)");
       ctx.strokeStyle=edgeColor;ctx.lineWidth=width;ctx.setLineDash(c.active===false?[5,4]:[]);ctx.stroke();ctx.setLineDash([]);
       if(c.directed){
-        const angle=Math.atan2(b.y-a.y,b.x-a.x),size=7;
-        ctx.beginPath();ctx.moveTo(b.x,b.y);
-        ctx.lineTo(b.x-size*Math.cos(angle-.48),b.y-size*Math.sin(angle-.48));
-        ctx.lineTo(b.x-size*Math.cos(angle+.48),b.y-size*Math.sin(angle+.48));
-        ctx.closePath();ctx.fillStyle=edgeColor;ctx.fill();
+        const angle=Math.atan2(b.y-a.y,b.x-a.x),size=9;
+        ctx.beginPath();ctx.moveTo(b.x,b.y);ctx.lineTo(b.x-size*Math.cos(angle-.48),b.y-size*Math.sin(angle-.48));ctx.lineTo(b.x-size*Math.cos(angle+.48),b.y-size*Math.sin(angle+.48));ctx.closePath();ctx.fillStyle=edgeColor;ctx.fill();
+        const vx=b.x-a.x,vy=b.y-a.y;const mx=(a.x+b.x)/2,my=(a.y+b.y)/2;ctx.beginPath();ctx.moveTo(mx,my);ctx.lineTo(mx+vx*.12,my+vy*.12);ctx.strokeStyle=edgeColor;ctx.lineWidth=2;ctx.stroke();
       }
       const mx=(a.x+b.x)/2,my=(a.y+b.y)/2;ctx.fillStyle="#b5c5d8";ctx.font="10px system-ui";ctx.fillText(c.label||String(strength.toPrecision(3)),mx+5,my-5);
     });
@@ -203,14 +209,23 @@
       ctx.fillStyle="#c6a8ff";ctx.font="10px system-ui";
       ctx.fillText(edge.label||edge.id,center.x+5,center.y-5);
     });
+    const nodeColor=(node)=>{
+      const member=entangledMembers.get(node.id);if(member)return paletteColor("entangled:"+member.group.id);
+      const key=[node._x,node._y,node._amp].map(value=>Number(value).toPrecision(10)).join("|");
+      const coincident=nodes.filter(other=>Math.abs(other._x-node._x)<1e-9&&Math.abs(other._y-node._y)<1e-9&&Math.abs(other._amp-node._amp)<1e-9);
+      return paletteColor(coincident.length>1?"coincident:"+key:"node:"+node.id);
+    };
     [...points.values()].sort((a,b)=>a.depth-b.depth).forEach(p=>{
-      const selected=state.selected===p.node.id,r=selected?9:6+Math.min(5,p.node._amp*5);
-      ctx.beginPath();ctx.arc(p.x,p.y,r,0,Math.PI*2);ctx.fillStyle=selected?"#fff":"#f1bd62";ctx.shadowColor="#f1bd62";ctx.shadowBlur=selected?18:9;ctx.fill();ctx.shadowBlur=0;
-      ctx.strokeStyle=selected?"#59a9ff":"#fff2";ctx.lineWidth=selected?2:1;ctx.stroke();
+      const selected=state.selected===p.node.id,r=selected?9:6+Math.min(5,p.node._amp*5),color=nodeColor(p.node),blink=p.entanglement?((Math.floor(performance.now()/420)%2)===0):false;
+      ctx.save();ctx.globalAlpha=blink?0.22:1;
+      ctx.beginPath();ctx.arc(p.x,p.y,r,0,Math.PI*2);ctx.fillStyle=selected?"#fff":color;ctx.shadowColor=color;ctx.shadowBlur=selected?22:12;ctx.fill();ctx.shadowBlur=0;
+      ctx.strokeStyle=selected?"#fff":color;ctx.lineWidth=selected?2.5:1.8;ctx.stroke();
+      if(p.entanglement){ctx.beginPath();ctx.arc(p.x,p.y,r+5,0,Math.PI*2);ctx.strokeStyle=color;ctx.lineWidth=2;ctx.setLineDash([3,3]);ctx.stroke();ctx.setLineDash([]);}
+      ctx.restore();
       if(data.stateKind==="vacuum"){
         const angle=(nodes.indexOf(p.node)/Math.max(1,nodes.length))*Math.PI*2-Math.PI/2,labelX=p.x+Math.cos(angle)*52,labelY=p.y+Math.sin(angle)*38;
         ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(labelX,labelY);ctx.strokeStyle="rgba(210,225,242,.38)";ctx.lineWidth=1;ctx.stroke();ctx.fillStyle="#e8eef6";ctx.font="11px system-ui";ctx.textAlign="center";ctx.fillText(p.node.label||p.node.id,labelX,labelY-4);ctx.textAlign="start";
-      }else if(nodes.length<=32||p.node.probability>1e-10||selected){ctx.fillStyle="#e8eef6";ctx.font="11px system-ui";ctx.fillText(p.node.label||p.node.id,p.x+10,p.y-10);}
+      }else if(nodes.length<=32||p.node.probability>1e-10||selected){ctx.fillStyle=p.entanglement?nodeColor(p.node):"#e8eef6";ctx.font="11px system-ui";ctx.fillText(p.node.label||p.node.id,p.x+10,p.y-10);}
     });
     const modePoints=new Map(nodes.map(n=>[Number(n.metadata?.mode_index),points.get(n.id)]).filter(([index,point])=>Number.isFinite(index)&&point));
     const drawCollectiveMarker=(position,label,members,color,dash)=>{
@@ -232,12 +247,10 @@
       );
     });
     (data.collective_overlaps||[]).forEach(group=>{
-      drawCollectiveMarker(
-        group.collective_position,"Σ · "+group.label,group.mode_indices,
-        group.entangled_across_declared_cut?"rgba(183,142,255,.98)":"rgba(150,165,180,.85)",
-        group.entangled_across_declared_cut?[6,3]:[2,5]
-      );
+      const isEntangled=group.entangled_across_declared_cut===true;
+      drawCollectiveMarker(group.collective_position,(isEntangled?"Ψ · ":"Σ · ")+group.label,group.mode_indices,isEntangled?paletteColor("entangled:"+group.id):"rgba(150,165,180,.85)",isEntangled?[6,3]:[2,5]);
     });
+    if(entanglementGroups.length&&!state.blinkLoop){state.blinkLoop=true;const pulse=()=>{if(!state.data?.collective_overlaps?.some(group=>group.entangled_across_declared_cut===true)){state.blinkLoop=false;return;}draw();requestAnimationFrame(pulse);};requestAnimationFrame(pulse);}
     const zBasis=$("stateSpaceSelect").selectedOptions[0]?.textContent||state.data.current_state_space||state.data.default_state_space||"posición";
     const xLabel=$("axisXSelect").selectedOptions[0]?.textContent||state.axisX;
     const yLabel=$("axisYSelect").selectedOptions[0]?.textContent||state.axisY;
