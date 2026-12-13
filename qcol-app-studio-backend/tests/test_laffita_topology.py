@@ -112,6 +112,9 @@ class LaffitaTopologyTests(unittest.TestCase):
         edges = tuple(
             LaffitaCoupling(str(source), str(target), directed=True)
             for source, target in combinations(range(9), 2)
+        ) + tuple(
+            LaffitaCoupling(str(target), str(source), directed=True)
+            for source, target in combinations(range(9), 2)
         )
         dense = LaffitaSpace(nodes=nodes, couplings=edges)
         cycles = enumerate_simple_cycles(dense, max_cycles=40)
