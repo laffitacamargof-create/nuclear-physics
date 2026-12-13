@@ -137,6 +137,7 @@
       const visualNode=position?{...n,_x:Number(position.x),_y:Number(position.y),_amp:Number(position.z)}:n;
       return [n.id,{...project(visualNode,w,h,range),node:n,visualNode,entanglement:relation||null}];
     }));
+    state.renderPoints=points;
     drawAxes(w,h);
     let declaredPolygons=[];
     try{declaredPolygons=JSON.parse($("laffitaPolygons").value.trim()||"[]");}catch(_error){}
@@ -212,11 +213,12 @@
       ctx.fillStyle="#c6a8ff";ctx.font="10px system-ui";
       ctx.fillText(edge.label||edge.id,center.x+5,center.y-5);
     });
+    const coincidenceKey=node=>[node._x,node._y,node._amp].map(value=>Number(value).toPrecision(9)).join("|");
+    const coincidenceCounts=new Map();nodes.forEach(node=>{const key=coincidenceKey(node);coincidenceCounts.set(key,(coincidenceCounts.get(key)||0)+1);});
     const nodeColor=(node)=>{
       const member=entangledMembers.get(node.id);if(member)return paletteColor("entangled:"+member.group.id);
-      const key=[node._x,node._y,node._amp].map(value=>Number(value).toPrecision(10)).join("|");
-      const coincident=nodes.filter(other=>Math.abs(other._x-node._x)<1e-9&&Math.abs(other._y-node._y)<1e-9&&Math.abs(other._amp-node._amp)<1e-9);
-      return paletteColor(coincident.length>1?"coincident:"+key:"node:"+node.id);
+      const key=coincidenceKey(node);
+      return paletteColor((coincidenceCounts.get(key)||0)>1?"coincident:"+key:"node:"+node.id);
     };
     [...points.values()].sort((a,b)=>a.depth-b.depth).forEach(p=>{
       const selected=state.selected===p.node.id,r=selected?9:6+Math.min(5,p.node._amp*5),color=nodeColor(p.node),blink=p.entanglement?((Math.floor(performance.now()/420)%2)===0):false;
@@ -887,7 +889,7 @@ const hyperMarkup=hyperedges.map(edge=>{
   canvas.addEventListener("pointermove",e=>{if(!state.drag)return;const dx=e.clientX-state.drag.x,dy=e.clientY-state.drag.y;state.yaw+=dx*.008;state.pitch=Math.max(-1.2,Math.min(1.2,state.pitch+dy*.008));state.drag={x:e.clientX,y:e.clientY};draw();});
   canvas.addEventListener("pointerup",()=>state.drag=null);canvas.addEventListener("pointercancel",()=>state.drag=null);
   canvas.addEventListener("wheel",e=>{e.preventDefault();state.zoom=Math.max(.55,Math.min(2.4,state.zoom*(e.deltaY>0?.92:1.08)));draw();},{passive:false});
-  canvas.addEventListener("click",e=>{if(!state.data?.nodes?.length)return;const r=canvas.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top,w=canvas.clientWidth,h=canvas.clientHeight;const nodes=state.data.nodes.map((n,i)=>({...n,_basisIndex:i,_x:axisValue(n,i,state.axisX),_y:axisValue(n,i,state.axisY),_amp:amplitude(n)}));if(state.data.stateKind==="vacuum"){const i=nodes.findIndex(n=>n.id===state.selected);state.selected=nodes[(i+1)%nodes.length].id;renderDetails();draw();return;}const maxAbs=k=>Math.max(1e-9,...nodes.map(n=>Math.abs(Number(n[k])||0)));const range={x:maxAbs("_x"),y:maxAbs("_y"),z:Math.max(1,...nodes.map(n=>Math.abs(n._amp)))};let best=null,dist=20;nodes.forEach(n=>{const p=project(n,w,h,range),d=Math.hypot(p.x-x,p.y-y);if(d<dist){dist=d;best=n.id;}});if(best){state.selected=best;renderDetails();draw();}});
+  canvas.addEventListener("click",e=>{if(!state.renderPoints?.size)return;const r=canvas.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;let nearest=null,distance=22;for(const point of state.renderPoints.values()){const d=Math.hypot(point.x-x,point.y-y);if(d<distance){distance=d;nearest=point;}}if(!nearest)return;const stack=[...state.renderPoints.values()].filter(point=>Math.hypot(point.x-nearest.x,point.y-nearest.y)<2).map(point=>point.node.id);const current=stack.indexOf(state.selected);state.selected=stack[(current+1)%stack.length];renderDetails();draw();});
   $("basisKindSelect").addEventListener("change",()=>configureFullEngineControls(state.data||{}));
   $("closedGraphType").addEventListener("change",()=>configureFullEngineControls(state.data||{}));
   $("runClosedSystemButton").addEventListener("click",runClosedSystemEvolution);
