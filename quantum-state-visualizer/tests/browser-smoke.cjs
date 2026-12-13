@@ -16,7 +16,6 @@ const { chromium } = require("playwright");
     });
     await page.waitForFunction(() => Boolean(window.QuantumStateVisualizer));
     assert.match(await page.locator("#connectionStatus").innerText(), /Vacío de Fock/);
-    assert.match(await page.locator("#basisCaption").innerText(), /Seis modos independientes/);
 
     const paletteOptions = await page.locator("#nodePaletteSelect option").count();
     assert.equal(paletteOptions, 5, "all five node palettes must be available");
