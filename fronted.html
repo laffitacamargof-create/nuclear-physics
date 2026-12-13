@@ -413,6 +413,38 @@ function modelById(id) {
 // FUNCIONES DE API
 // ============================================================
 
+function connectRunStream(runId) {
+    if (!runId || typeof EventSource === "undefined") return;
+    if (state.eventSource) state.eventSource.close();
+    const source = new EventSource(apiUrl("/runs/" + encodeURIComponent(runId) + "/stream"));
+    state.eventSource = source;
+    let refreshPending = false;
+    const refresh = async () => {
+        if (refreshPending || state.runId !== runId) return;
+        refreshPending = true;
+        try {
+            const snapshot = await apiJson("/runs/" + encodeURIComponent(runId));
+            if (state.runId !== runId) return;
+            state.snapshot = snapshot;
+            renderSnapshot();
+            if (["completed", "cancelled", "failed"].includes(snapshot.status)) {
+                source.close();
+                if (state.eventSource === source) state.eventSource = null;
+            }
+        } catch (error) {
+            console.warn("Could not refresh streamed run snapshot:", error);
+        } finally { refreshPending = false; }
+    };
+    ["run_created","run_status","artifact_ready","pipeline_event","journey_state","cancelled","failed","completed","advisor_ready"].forEach(type => source.addEventListener(type, refresh));
+    source.onmessage = refresh;
+    source.onerror = () => {
+        if (state.runId !== runId) { source.close(); return; }
+        // EventSource reconnects automatically; a snapshot refresh keeps the UI current.
+        refresh();
+    };
+    refresh();
+}
+
 async function apiJson(url, options = {}) {
     try {
         const fullUrl = apiUrl(url);
@@ -548,6 +580,7 @@ async function submitRun(event) {
         
         state.runId = created.run_id;
         state.snapshot = created;
+        connectRunStream(state.runId);
         $("cancelButton").disabled = false;
         storageSet("qcol_last_run_id", state.runId);
         renderSnapshot();
@@ -676,12 +709,15 @@ async function loadRun() {
         state.snapshot = snapshot;
         storageSet("qcol_last_run_id", runId);
         renderSnapshot();
+        if (!["completed", "cancelled", "failed"].includes(snapshot.status)) connectRunStream(runId);
     } catch (error) {
         console.error("Error loading run:", error);
     }
 }
 
 function resetDashboard() {
+    if (state.eventSource) state.eventSource.close();
+    state.eventSource = null;
     state.runId = null;
     state.snapshot = null;
     storageRemove("qcol_last_run_id");
@@ -761,6 +797,7 @@ async function bootstrap() {
                 state.runId = previous;
                 state.snapshot = snapshot;
                 renderSnapshot();
+                if (!["completed", "cancelled", "failed"].includes(snapshot.status)) connectRunStream(previous);
             } catch (_) {
                 storageRemove("qcol_last_run_id");
             }
