@@ -366,7 +366,7 @@
       const relationState=c.structural===false?"relación no estructural":c.active===false?"relación estructural · coeficiente inactivo":"relación estructural · acoplamiento activo";
       return '<div class="coupling-line"><span>'+escapeHtml(c.source+' ↔ '+c.target)+'<br><small>'+escapeHtml(relationState)+(c.directed?" · dirigida":" · no dirigida")+'</small><br><small>ΔR visual = ('+vector.map(v=>Number(v).toPrecision(3)).join(', ')+')</small><br><small>ΔA = '+escapeHtml(deltaALabel)+'</small><br><small>φ(w) = '+escapeHtml(fmt(phase))+' rad</small></span><strong>'+escapeHtml(complexLabel)+'<br><small>|w| = '+escapeHtml(fmt(c.magnitude??Math.hypot(weight.real,weight.imag)))+'</small></strong></div>';
     }).join("");
-        const chains=data.chains||[];
+        const chains=d.chains||[];
     const chainMarkup=chains.map(chain=>'<div class="coupling-line"><span>'+escapeHtml(chain.id||"cadena")+'<br><small>Ruta ordenada: '+escapeHtml((chain.nodes||chain.vertices||[]).join(" → "))+'</small></span><strong>cadena</strong></div>').join("");
 const hyperMarkup=hyperedges.map(edge=>{
       const semantics=edge.port_semantics||"bidirectional";
