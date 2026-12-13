@@ -3,7 +3,7 @@
   const $ = (id) => document.getElementById(id);
   const canvas = $("stateCanvas"), ctx = canvas.getContext("2d");
   const parentOrigin=new URLSearchParams(location.search).get("parentOrigin");
-  const state = { data:null, baseData:null, selected:null, sessionId:null, yaw:-0.65, pitch:0.42, zoom:1, axisX:"momentum", axisY:"energy", drag:null, frame:0, playing:false, timer:null, allowedOrigin:parentOrigin||location.origin };
+  const state = { data:null, baseData:null, selected:null, sessionId:null, yaw:-0.65, pitch:0.42, zoom:1, axisX:"momentum", axisY:"energy", palette:"spectrum", drag:null, frame:0, playing:false, timer:null, allowedOrigin:parentOrigin||location.origin };
   const catalog = {
     jw_ground_state: {
       label:"Fermiones · General spin-orbital · Jordan–Wigner",
@@ -119,7 +119,17 @@
     $("visualTitle").textContent=id==="partial:configuration"?"Representación Fermiónica de Laffita · configuraciones parciales":isMode?"Representación Fermiónica de Laffita · grafo de modos":"Representación Fermiónica de Laffita · grafo de configuraciones";
     renderDetails();draw();
   }
-  function paletteColor(key){let hash=2166136261;for(let i=0;i<key.length;i++){hash^=key.charCodeAt(i);hash=Math.imul(hash,16777619);}const hue=(hash>>>0)%360;return `hsl(${hue} 78% 66%)`;}
+  function paletteColor(key){
+    let hash=2166136261;
+    for(let i=0;i<key.length;i++){hash^=key.charCodeAt(i);hash=Math.imul(hash,16777619);}
+    const unit=(hash>>>0)/4294967295;
+    let hue=unit*360,saturation=78,lightness=66;
+    if(state.palette==="pastel"){saturation=62;lightness=77;}
+    else if(state.palette==="contrast"){saturation=96;lightness=59;hue=Math.round(hue/30)*30;}
+    else if(state.palette==="warm"){hue=8+unit*62;saturation=82;lightness=64;}
+    else if(state.palette==="cool"){hue=165+unit*135;saturation=78;lightness=64;}
+    return `hsl(${Math.round(hue)} ${saturation}% ${lightness}%)`;
+  }
   function draw(){
     const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;
     ctx.clearRect(0,0,w,h);
@@ -863,6 +873,7 @@ const hyperMarkup=hyperedges.map(edge=>{
   $("loadSessionButton").addEventListener("click",()=>{const id=$("sessionSelect").value;if(!id)return;try{const entry=loadSession(id);setStatus("Ejecución recuperada · "+id+" · revisión "+entry.revision,true);}catch(err){setStatus("No se pudo cargar: "+err.message);}});
   
   $("stateSpaceSelect").addEventListener("change",e=>applyStateSpace(e.target.value));
+  $("nodePaletteSelect").addEventListener("change",e=>{const next=e.target.value;if(["spectrum","pastel","contrast","warm","cool"].includes(next)){state.palette=next;draw();}});
   $("axisXSelect").addEventListener("change",e=>{state.axisX=e.target.value;$("axisXLegend").textContent="X · "+e.target.selectedOptions[0].textContent;configureManyBodyControls(state.data||{});configureFullEngineControls(state.data||{});draw();});
   $("axisYSelect").addEventListener("change",e=>{state.axisY=e.target.value;$("axisYLegend").textContent="Y · "+e.target.selectedOptions[0].textContent;configureManyBodyControls(state.data||{});configureFullEngineControls(state.data||{});draw();});
   $("levelsList").addEventListener("click",e=>{

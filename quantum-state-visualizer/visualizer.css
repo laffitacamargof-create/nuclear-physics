@@ -65,3 +65,7 @@
 .rfl-legend .swatch{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;box-shadow:0 0 9px currentColor}
 .rfl-legend .pulse{display:inline-block;width:9px;height:9px;border:2px solid #bd8cff;border-radius:50%;margin-right:5px;animation:rfl-pulse 840ms ease-in-out infinite}
 @keyframes rfl-pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.25;transform:scale(1.55)}}
+
+
+/* Selector de paleta de nodos */
+.palette-control{display:flex;align-items:center;gap:8px;margin-top:8px;max-width:320px}.palette-control select{min-width:150px;padding:6px 9px;font-size:11px}@media(max-width:600px){.palette-control{max-width:none}.palette-control select{flex:1}}
