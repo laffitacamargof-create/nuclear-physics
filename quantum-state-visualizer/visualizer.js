@@ -930,8 +930,12 @@ const hyperMarkup=hyperedges.map(edge=>{
           ?"Evolución abierta completada · matrices de densidad y geometría temporal cargadas."
           :"Error del motor Lindblad: "+(e.data.error||"fallo no especificado");
       }else if(e.data.operation==="many-body"){
+        if(e.data.ok&&e.data.result&&Array.isArray(e.data.result.nodes)){
+          try{setData(e.data.result);}catch(error){$("manyBodyStatus").textContent="El diagnóstico terminó, pero no se pudo actualizar el grafo: "+error.message;return;}
+        }
+        const confirmed=(e.data.result?.collective_overlaps||[]).filter(group=>group.entangled_across_declared_cut===true).length;
         $("manyBodyStatus").textContent=e.data.ok
-          ?"Análisis completado · correlaciones, configuraciones parciales y solapamientos cargados."
+          ?"Análisis actualizado · "+confirmed+" grupo(s) con entrelazamiento confirmado; solo estos nodos pulsan y comparten color."
           :"Error del motor: "+(e.data.error||"fallo no especificado");
       }else if(["evolve","change-basis"].includes(e.data.operation)){
         $("closedSystemStatus").textContent=e.data.ok
