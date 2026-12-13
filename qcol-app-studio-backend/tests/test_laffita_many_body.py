@@ -195,6 +195,47 @@ class LaffitaManyBodyTests(unittest.TestCase):
         self.assertAlmostEqual(group["entanglement"]["accessible_entanglement_entropy_bits"], 1.0)
         self.assertGreater(group["collective_intensity"], 0.0)
 
+    def test_invalid_global_state_inputs_are_rejected_before_analysis(self):
+        with self.assertRaisesRegex(ValueError, "normalized"):
+            analyze_many_body_laffita(np.zeros(4, dtype=complex), 2)
+        nonfinite = np.array([1, 0, 0, 0], dtype=complex)
+        nonfinite[1] = np.nan
+        with self.assertRaisesRegex(ValueError, "finite"):
+            analyze_many_body_laffita(nonfinite, 2)
+        nonhermitian = np.eye(4, dtype=complex) / 4
+        nonhermitian[0, 1] = 0.1j
+        with self.assertRaisesRegex(ValueError, "Hermitian"):
+            analyze_many_body_laffita(nonhermitian, 2)
+        nonpositive = np.diag([1.1, -0.1, 0, 0]).astype(complex)
+        with self.assertRaisesRegex(ValueError, "positive semidefinite"):
+            analyze_many_body_laffita(nonpositive, 2)
+
+    def test_collective_set_validation_rejects_duplicate_ids_and_invalid_modes(self):
+        state = np.array([1, 0, 0, 0], dtype=complex)
+        with self.assertRaisesRegex(ValueError, "unique"):
+            analyze_many_body_laffita(
+                state, 2,
+                collective_sets=[
+                    {"id": "same", "modes": [0]},
+                    {"id": "same", "modes": [1]},
+                ],
+            )
+        with self.assertRaisesRegex(ValueError, "distinct"):
+            analyze_many_body_laffita(
+                state, 2, collective_sets=[{"id": "duplicate-mode", "modes": [0, 0]}]
+            )
+        with self.assertRaisesRegex(ValueError, "outside"):
+            analyze_many_body_laffita(
+                state, 2, collective_sets=[{"id": "outside-register", "modes": [2]}]
+            )
+
+    def test_collective_scale_must_be_finite_and_positive(self):
+        state = np.array([1, 0, 0, 0], dtype=complex)
+        for invalid_scale in (0, -1, np.inf, np.nan):
+            with self.subTest(scale=invalid_scale):
+                with self.assertRaisesRegex(ValueError, "finite and positive"):
+                    analyze_many_body_laffita(state, 2, collective_scale=invalid_scale)
+
     def test_eight_mode_randomized_stress_preserves_density_and_cut_invariants(self):
         rng = np.random.default_rng(20261213)
         n_modes = 8
