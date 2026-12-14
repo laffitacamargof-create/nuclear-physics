@@ -209,6 +209,38 @@ const { chromium } = require("playwright");
     }, vqe.run_id);
     await page.waitForTimeout(200);
     assert.equal(operatorRequests.length, 3, "a forged operator message from the parent window must be ignored");
+    const mainPage = await browser.newPage({ viewport: { width: 1365, height: 900 } });
+    const mainPageErrors = [];
+    mainPage.on("pageerror", error => mainPageErrors.push(error.message));
+    await mainPage.goto("http://127.0.0.1:3000/index.html?api=http://127.0.0.1:8000", { waitUntil: "domcontentloaded" });
+    await mainPage.waitForFunction(() => Boolean(window.QuantumAppVisualBridge && document.getElementById("quantumStateVisualizerFrame")));
+    await mainPage.waitForFunction(() => {
+      const frame = document.getElementById("quantumStateVisualizerFrame");
+      return Boolean(frame?.contentDocument?.querySelector("#connectionStatus"));
+    });
+    const mainDashboardTransfer = await mainPage.evaluate(async runId => {
+      const snapshot = await apiJson("/runs/" + encodeURIComponent(runId));
+      state.runId = runId;
+      state.snapshot = snapshot;
+      renderSnapshot();
+      return { run_id: snapshot.run_id, status: snapshot.status, projection: snapshot.visualization?.available };
+    }, vqe.run_id);
+    assert.equal(mainDashboardTransfer.status, "completed");
+    assert.equal(mainDashboardTransfer.projection, true);
+    await mainPage.waitForFunction(() => document.getElementById("rflBridgeStatus").textContent.includes("physical projection available"));
+    const mainDashboardEngineCall = await mainPage.evaluate(async () => window.QuantumAppVisualBridge.requestLaffita("evolve", {
+      n_modes: 2,
+      graph_type: "mode",
+      initial_state: [0, Math.SQRT1_2, Math.SQRT1_2, 0],
+      hamiltonian: [[0,0,0,0],[0,0,0,0],[0,0,0,0],[0,0,0,0]],
+      times: [0, 0.1],
+      x_observable: "momentum",
+      y_observable: "energy",
+      mode_momenta: [-1, 1]
+    }));
+    assert.match(mainDashboardEngineCall.run_id, /^[0-9a-f]{24}$/);
+    assert.deepEqual(mainPageErrors, [], "main Quantum App page must not emit uncaught browser errors");
+    await mainPage.close();
     assert.deepEqual(errors, [], "bridge and iframe must not emit uncaught browser errors");
     process.stdout.write("RFL integration passed: live API, concurrent requests, real JW VQE, cached projection, iframe transfer, CAR operator round-trip and handled operator rejection.\\n");
   } finally {
