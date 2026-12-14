@@ -47,6 +47,22 @@
     return { run_id: runId, available: projection.available === true, transferred: true };
   }
 
+  async function postJson(path, payload) {
+    const response = await fetch(path, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+    let body;
+    try { body = await response.json(); }
+    catch (_) {
+      if (!response.ok) throw new Error(response.status + " " + response.statusText);
+      throw new Error("El backend devolvió una respuesta JSON inválida.");
+    }
+    if (!response.ok) throw new Error(body?.detail?.message || body?.detail || (response.status + " " + response.statusText));
+    if (!body || typeof body !== "object" || Array.isArray(body)) throw new Error("El backend devolvió un objeto JSON inválido.");
+    return body;
+  }
   const laffitaRoutes = {
     evolve: "/laffita/evolve",
     "evolve-open": "/laffita/evolve-open",
@@ -67,8 +83,9 @@
     if (!payload || typeof payload !== "object" || Array.isArray(payload)) throw new Error("El payload del motor Laffita debe ser un objeto.");
     let result;
     if (typeof window.pyq === "function") result = await window.pyq("POST", path, payload, null);
-    else { const response=await fetch(path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});const body=await response.json().catch(()=>({}));if(!response.ok)throw new Error(body?.detail?.message||body?.detail||`${response.status} ${response.statusText}`);result=body; }
-    if (result && typeof result === "object" && Array.isArray(result.nodes) && frame?.contentWindow) {
+    else result = await postJson(path, payload);
+    if (!result || typeof result !== "object" || Array.isArray(result)) throw new Error("El backend devolvió un objeto JSON inválido.");
+    if (Array.isArray(result.nodes) && frame?.contentWindow) {
       frame.contentWindow.postMessage({ type: "QCOL_STATE_DATA", payload: result },
         targetOrigin || new URL(frame.src, location.href).origin);
     }
@@ -118,7 +135,8 @@
     try {
       const path="/runs/"+encodeURIComponent(runId)+"/visualization/operator";let result;
       if(typeof window.pyq==="function")result=await window.pyq("POST",path,{operations:message.operations},null);
-      else{const response=await fetch(path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({operations:message.operations})});const body=await response.json().catch(()=>({}));if(!response.ok)throw new Error(body?.detail?.message||body?.detail||`${response.status} ${response.statusText}`);result=body;}
+      else result=await postJson(path,{operations:message.operations});
+      if (!result || typeof result !== "object" || Array.isArray(result)) throw new Error("El backend devolvió un objeto JSON inválido.");
       frame.contentWindow.postMessage({ type: "QSV_OPERATOR_RESULT", payload: result }, targetOrigin || event.origin);
     } catch (error) {
       frame.contentWindow.postMessage({
