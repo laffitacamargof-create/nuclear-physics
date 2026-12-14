@@ -148,6 +148,11 @@ input:focus, select:focus, textarea:focus { border-color: var(--blue); box-shado
 .ledger-row span { color: var(--muted); font-size: 8px; display: block; overflow-wrap: anywhere; }
 .empty-state { color: var(--muted); font-size: 10px; font-style: italic; padding: 9px 0; }
 .footer { max-width: 1800px; margin: 0 auto; border-top: 1px solid var(--line); padding: 13px 18px 25px; color: var(--muted); font-size: 10px; display: flex; justify-content: space-between; gap: 10px; }
+.laffita-panel { margin-top: 12px; }
+.laffita-frame-wrap { width:100%; overflow:hidden; border:1px solid var(--line); border-radius:11px; background:#09111b; }
+.laffita-frame { display:block; width:100%; height:900px; border:0; background:#09111b; }
+.laffita-bridge-status { margin-left:auto; color:var(--muted); font-size:10px; }
+@media (max-width:880px) { .laffita-frame { height:1180px; } }
 @media (max-width: 1300px) {
   .primary-grid { grid-template-columns: 320px 1fr; }
   .return-panel { grid-column: 1 / -1; }
@@ -300,6 +305,11 @@ input:focus, select:focus, textarea:focus { border-color: var(--blue); box-shado
 </details>
 </div>
 
+<section class="panel laffita-panel" id="laffitaVisualizerPanel">
+<div class="panel-heading compact"><div class="step-number teal">3</div><div><h2>Representación Fermiónica de Laffita · visualizador 3D</h2><p>Grafo canónico de modos independientes. El vacío de Fock se muestra desde la apertura; los resultados VQE se transfieren desde el backend al motor RFL.</p></div><span class="laffita-bridge-status" id="laffitaBridgeStatus">Motor visual cargando…</span></div>
+<div class="laffita-frame-wrap"><iframe id="quantumStateVisualizerFrame" class="laffita-frame" title="Visualizador tridimensional de la Representación Fermiónica de Laffita" src="./quantum-state-visualizer/index.html?parentOrigin=" loading="eager" allow="clipboard-write"></iframe></div>
+</section>
+
 <div class="secondary-grid">
 <section class="panel evidence-panel"><div class="panel-heading compact"><div class="step-number amber">4</div><div><h2>Evidence &amp; diagnostics</h2><p>Summaries for every evaluation; full best/final artifacts in the evidence archive.</p></div><a aria-disabled="true" class="button secondary disabled" href="#" id="evidenceDownload">Download evidence ZIP</a></div><div class="history-chart empty-state" id="energyHistory">Energy evaluations will appear here.</div><div class="evidence-meta" id="evidenceMeta"></div></section>
 <section class="panel feedback-panel" id="advisorPanel"><div class="panel-heading compact"><div class="step-number blue">5</div><div><h2>Return arrow / deterministic design feedback</h2><p>Post-run rules read sanitized compatibility, evidence, resources, and telemetry. Cards are grounded facts, verified limitations, or allow-listed hypotheses.</p></div><span class="truth-badge derived" id="advisorBadge">DETERMINISTIC · WAITING</span></div><div class="advisor-status" id="advisorStatus"><span class="feedback-icon">↩</span><div><strong>Waiting for a completed run</strong><p>QCOL remains fully functional when the Advisor is disabled. The Advisor never changes ProblemArtifact, RunResult, Evidence, or verification.</p></div></div><div class="advisor-card-grid" id="advisorCards"></div><pre class="advisor-candidate hidden" id="advisorCandidatePlan"></pre><div class="advisor-safety">Every patch requires explicit approval, resolver validation, the same <code>run_pipeline(request)</code>, new Evidence, and verification as final authority. Phase B explains and proposes; Phase C runs only after explicit approval and never replaces the baseline silently.</div></section>
@@ -309,6 +319,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--blue); box-shado
 </main>
 <footer class="footer"><span>QCOL model registry · callable resolver · one scientific core</span><span><a href="/docs" rel="noopener" target="_blank">API docs</a></span></footer>
 
+<script src="./quantum-state-visualizer/visualizer-bridge.js"></script>
 <script>
 // ============================================================
 // CONEXIÓN CON EL BACKEND - AUTO DETECTA
@@ -326,6 +337,7 @@ function getApiBase() {
 }
 
 const API_BASE = getApiBase();
+window.QuantumAppVisualBridge?.configure({frame: document.getElementById("quantumStateVisualizerFrame"), apiBase: API_BASE});
 
 function apiUrl(path) {
     const base = API_BASE.endsWith('/') ? API_BASE.slice(0, -1) : API_BASE;
@@ -401,6 +413,38 @@ function modelById(id) {
 // ============================================================
 // FUNCIONES DE API
 // ============================================================
+
+function connectRunStream(runId) {
+    if (!runId || typeof EventSource === "undefined") return;
+    if (state.eventSource) state.eventSource.close();
+    const source = new EventSource(apiUrl("/runs/" + encodeURIComponent(runId) + "/stream"));
+    state.eventSource = source;
+    let refreshPending = false;
+    const refresh = async () => {
+        if (refreshPending || state.runId !== runId) return;
+        refreshPending = true;
+        try {
+            const snapshot = await apiJson("/runs/" + encodeURIComponent(runId));
+            if (state.runId !== runId) return;
+            state.snapshot = snapshot;
+            renderSnapshot();
+            if (["completed", "cancelled", "failed"].includes(snapshot.status)) {
+                source.close();
+                if (state.eventSource === source) state.eventSource = null;
+            }
+        } catch (error) {
+            console.warn("Could not refresh streamed run snapshot:", error);
+        } finally { refreshPending = false; }
+    };
+    ["run_created","run_status","artifact_ready","pipeline_event","journey_state","cancelled","failed","completed","advisor_ready"].forEach(type => source.addEventListener(type, refresh));
+    source.onmessage = refresh;
+    source.onerror = () => {
+        if (state.runId !== runId) { source.close(); return; }
+        // EventSource reconnects automatically; a snapshot refresh keeps the UI current.
+        refresh();
+    };
+    refresh();
+}
 
 async function apiJson(url, options = {}) {
     try {
@@ -537,6 +581,7 @@ async function submitRun(event) {
         
         state.runId = created.run_id;
         state.snapshot = created;
+        connectRunStream(state.runId);
         $("cancelButton").disabled = false;
         storageSet("qcol_last_run_id", state.runId);
         renderSnapshot();
@@ -631,6 +676,18 @@ function renderSnapshot() {
             $("energyHistory").innerHTML = `<div class="empty-state">Energy evaluations will appear here.</div>`;
         }
     }
+    syncLaffitaVisualizer(snapshot);
+}
+
+function syncLaffitaVisualizer(snapshot) {
+ const status=$("laffitaBridgeStatus");if(!snapshot?.run_id)return;
+ const visualization=snapshot.visualization;
+ if(!visualization||visualization.run_id!==snapshot.run_id){if(status)status.textContent="Esperando proyección RFL validada del backend";return;}
+ const history=Array.isArray(snapshot.result?.convergence_history)?snapshot.result.convergence_history:[];
+ const optimizationHistory=history.map((item,index)=>({iteration:item.iteration??item.evaluation??index+1,energy:Number(item.energy),parameters:Array.isArray(item.parameters)?item.parameters:undefined})).filter(item=>Number.isFinite(item.energy));
+ const projection={...visualization,optimization_history:optimizationHistory};
+ try{window.QuantumAppVisualBridge?.transfer({run_id:snapshot.run_id,snapshot:{...snapshot,visualization:projection},visualization:projection});if(status)status.textContent=visualization.available?"RFL conectado · "+(visualization.n_modes||visualization.mode_count||"—")+" modos · "+(optimizationHistory.length?optimizationHistory.length+" iteraciones VQE":"estado final"):"Proyección no disponible: "+(visualization.reason||"estado incompatible");}
+ catch(error){if(status)status.textContent="Puente RFL: "+String(error.message||error);}
 }
 
 async function refreshRunHistory() {
@@ -653,12 +710,15 @@ async function loadRun() {
         state.snapshot = snapshot;
         storageSet("qcol_last_run_id", runId);
         renderSnapshot();
+        if (!["completed", "cancelled", "failed"].includes(snapshot.status)) connectRunStream(runId);
     } catch (error) {
         console.error("Error loading run:", error);
     }
 }
 
 function resetDashboard() {
+    if (state.eventSource) state.eventSource.close();
+    state.eventSource = null;
     state.runId = null;
     state.snapshot = null;
     storageRemove("qcol_last_run_id");
@@ -738,6 +798,7 @@ async function bootstrap() {
                 state.runId = previous;
                 state.snapshot = snapshot;
                 renderSnapshot();
+                if (!["completed", "cancelled", "failed"].includes(snapshot.status)) connectRunStream(previous);
             } catch (_) {
                 storageRemove("qcol_last_run_id");
             }
@@ -761,6 +822,8 @@ async function bootstrap() {
 // EVENTOS
 // ============================================================
 
+window.addEventListener("qsv:run-transferred",event=>{if(event.detail?.available)$("laffitaBridgeStatus").textContent="RFL conectado · datos validados recibidos";});
+window.addEventListener("qsv:bridge-error",event=>{$("laffitaBridgeStatus").textContent="Error del puente: "+(event.detail?.message||"desconocido");});
 document.addEventListener("DOMContentLoaded", () => {
     console.log('📄 DOM cargado, iniciando QCOL...');
     bootstrap();

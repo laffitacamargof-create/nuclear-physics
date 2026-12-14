@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>RFL bridge integration harness</title></head>
+<body>
+  <iframe id="quantumStateVisualizerFrame" title="RFL visualizer" src="/quantum-state-visualizer/index.html" style="width:100%;height:900px;border:0"></iframe>
+  <script>
+    window.pyq = async function(method, path, payload) {
+      const api = "http://127.0.0.1:8000";
+      const response = await fetch(api + path, {
+        method,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        const detail = body && body.detail;
+        throw new Error(detail && (detail.message || detail.code) || response.status + " " + response.statusText);
+      }
+      if (String(method).toUpperCase() === "POST" && path === "/runs") {
+        const deadline = Date.now() + 120000;
+        while (Date.now() < deadline) {
+          const statusResponse = await fetch(api + body.status_url);
+          const snapshot = await statusResponse.json().catch(() => ({}));
+          if (!statusResponse.ok) throw new Error("Run polling failed: " + statusResponse.status);
+          if (snapshot.status === "failed" || snapshot.status === "cancelled") {
+            throw new Error("VQE run ended as " + snapshot.status + ": " + JSON.stringify(snapshot.failure));
+          }
+          if (snapshot.status === "completed" && snapshot.visualization) {
+            return { run_id: body.run_id, snapshot };
+          }
+          await new Promise(resolve => setTimeout(resolve, 150));
+        }
+        throw new Error("Timed out waiting for the completed VQE run and visualization projection.");
+      }
+      return body;
+    };
+  </script>
+  <script src="/quantum-state-visualizer/visualizer-bridge.js"></script>
+</body>
+</html>

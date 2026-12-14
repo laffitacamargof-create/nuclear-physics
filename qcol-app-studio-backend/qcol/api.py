@@ -963,6 +963,7 @@ def create_run(payload: Dict[str, Any] = Body(...)) -> Dict[str, Any]:
         "status": snapshot["status"],
         "status_url": f"/runs/{record.run_id}",
         "stream_url": f"/runs/{record.run_id}/stream",
+        "visualization_url": f"/runs/{record.run_id}/visualization",
         "cancel_url": f"/runs/{record.run_id}/cancel",
     }
 
@@ -976,6 +977,53 @@ def list_runs() -> Dict[str, Any]:
 @app.get("/runs/{run_id}")
 def get_run(run_id: str) -> Dict[str, Any]:
     return _record(run_id).snapshot()
+
+
+@app.get("/runs/{run_id}/visualization")
+def get_run_visualization(run_id: str) -> Dict[str, Any]:
+    """Return the cached Fock occupation lattice and basis-resolved quantum projection."""
+    record = _record(run_id)
+    if record.status != "completed":
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "code": "visualization_requires_completed_run",
+                "message": "The visualization projection is available after a run completes.",
+                "status": record.status,
+            },
+        )
+    if record.visualization_payload is not None:
+        return record.visualization_payload
+    from .visualization import build_visualization_payload
+
+    return build_visualization_payload(record)
+
+
+@app.post("/runs/{run_id}/visualization/operator")
+def apply_run_visualization_operator(
+    run_id: str,
+    payload: Dict[str, Any] = Body(...),
+) -> Dict[str, Any]:
+    """Apply CAR-correct ladder operators and rebuild the Fock and mode geometry."""
+    record = _record(run_id)
+    if record.status != "completed":
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "code": "operator_visualization_requires_completed_run",
+                "message": "Operator transformations require a completed source run.",
+                "status": record.status,
+            },
+        )
+    operations = payload.get("operations", [])
+    try:
+        from .visualization import build_operator_visualization_payload
+        return build_operator_visualization_payload(record, operations)
+    except (TypeError, ValueError) as exc:
+        raise HTTPException(
+            status_code=422,
+            detail={"code": "invalid_fermionic_operator_sequence", "message": str(exc)},
+        ) from exc
 
 
 def _terminal_snapshot_for_advisor(run_id: str) -> Dict[str, Any]:
@@ -1247,6 +1295,11 @@ def fermion_contract_error_handler(_: Request, exc: FermionProblemContractError)
 @app.exception_handler(ValueError)
 def value_error_handler(_: Request, exc: ValueError) -> JSONResponse:
     return JSONResponse(status_code=422, content={"detail": str(exc)})
+
+
+# Independent Espacio de Laffita engine endpoints.
+from .laffita_api import router as laffita_router
+app.include_router(laffita_router)
 
 
 if __name__ == "__main__":

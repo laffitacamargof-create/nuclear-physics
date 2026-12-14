@@ -172,6 +172,14 @@ def build_quantum_realization(
         "encoding": mapping.encoding,
         "policy_id": mapping_policy_id,
         "encoding_context_id": encoding_context_id,
+        # Preserve explicit mode metadata for physical observable-space projections.
+        "mode_labels": copy_plain_data(plan.instance.parameters.get("mode_labels", [])),
+        "momentum_unit": (
+            str(plan.instance.parameters.get("momentum_unit"))
+            if str(plan.instance.parameters.get("momentum_unit", "unspecified")).strip().lower()
+            not in {"", "unspecified"}
+            else dict(mapping.mapping_metadata).get("momentum_unit", "unspecified")
+        ),
     }
     realization_id = f"realization-{uuid4().hex[:12]}"
     problem_artifact_id = f"artifact-{uuid4().hex[:12]}"
@@ -304,6 +312,10 @@ def build_quantum_realization(
         crosscheck_payloads={
             **dict(mapping.crosscheck_payloads),
             "domain_hamiltonian": hamiltonian.domain_hamiltonian,
+            # Optional mapped Hermitian operators consumed by visualization.py.
+            "visualization_observables": dict(
+                getattr(mapping, "visualization_observables", {}) or {}
+            ),
         },
         validation_checks=validation_checks,
         provenance={
