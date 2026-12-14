@@ -76,6 +76,32 @@ const { chromium } = require("playwright");
       }
     });
     assert.match(invalidTransport, /missing_laffita_input|422/);
+
+    const transportFailures = await page.evaluate(async () => {
+      const originalPyq = window.pyq;
+      const originalFetch = window.fetch;
+      const payload = { n_modes: 2 };
+      const capture = async () => {
+        try { await window.QuantumAppVisualBridge.requestLaffita("evolve", payload); return ""; }
+        catch (error) { return String(error?.message || error); }
+      };
+      try {
+        window.pyq = undefined;
+        window.fetch = async () => { throw new TypeError("simulated network disconnect"); };
+        const network = await capture();
+        window.fetch = async () => new Response("not-json", { status: 200 });
+        const malformedSuccess = await capture();
+        window.fetch = async () => new Response("upstream unavailable", { status: 502, statusText: "Bad Gateway" });
+        const malformedFailure = await capture();
+        return { network, malformedSuccess, malformedFailure };
+      } finally {
+        window.pyq = originalPyq;
+        window.fetch = originalFetch;
+      }
+    });
+    assert.match(transportFailures.network, /simulated network disconnect/);
+    assert.match(transportFailures.malformedSuccess, /JSON inválida/);
+    assert.match(transportFailures.malformedFailure, /502 Bad Gateway/);
     const retainedGraph = await child.locator("#connectionStatus").innerText();
     assert.match(retainedGraph, /2 modos/, "a handled HTTP validation error must not erase the last valid graph");
 
