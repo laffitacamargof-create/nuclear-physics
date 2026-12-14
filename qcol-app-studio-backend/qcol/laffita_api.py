@@ -289,7 +289,7 @@ def evolve(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
         return {
             "schema_version": "laffita-evolution/1.0",
             "run_id": str(payload.get("run_id") or hashlib.sha256(repr(payload).encode("utf-8")).hexdigest()[:24]),
-            "engine": "Espacio de Laffita",
+            "engine": "Representación Fermiónica de Laffita",
             "frame_count": len(frames),
             "dynamics_method": method,
             "stateKind": "temporal",
@@ -334,7 +334,7 @@ def evolve(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
             "chains": first["chains"],
             "polygons": first["polygons"],
             "geometryCycles": first["polygons"],
-            "basisLabel": "Espacio de Laffita · " + ("modos fermiónicos" if graph_type == "mode" else "configuraciones de Fock"),
+            "basisLabel": "Representación Fermiónica de Laffita · " + ("modos fermiónicos" if graph_type == "mode" else "configuraciones de Fock"),
             "current_state_space": "mode:mode" if graph_type == "mode" else "occupation",
             "hyperedges": hyperedges,
             "default_state_space": "mode:mode" if graph_type == "mode" else "occupation",
@@ -421,7 +421,7 @@ def _space_from_payload(data: dict[str, Any]):
     space = LaffitaSpace(
         nodes=tuple(nodes), couplings=tuple(couplings),
         chains=chains, polygons=polygons,
-        name=str(data.get("name", "Espacio de Laffita")),
+        name=str(data.get("name", "Representación Fermiónica de Laffita")),
         metadata=dict(data.get("metadata", {})),
         hyperedges=tuple(hyperedges),
     )
@@ -578,12 +578,12 @@ def change_basis(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
             units=payload.get("units"),
             structural_edges=payload.get("structural_edges", []),
             basis_id=basis_id,
-            name="Espacio de Laffita · modos · " + basis_kind,
+            name="Representación Fermiónica de Laffita · modos · " + basis_kind,
         )
         serialized_mode_space = mode_space.to_dict()
         return {
             "schema_version": "laffita-basis-transform/1.0",
-            "engine": "Espacio de Laffita",
+            "engine": "Representación Fermiónica de Laffita",
             "stateKind": "basis_transformed",
             "vertex_semantics": "independent_fermionic_field_modes",
             "basis_convention": "c_new=U†c_old; O_new=U†OU",
@@ -690,7 +690,7 @@ def geometry(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
         )
         return {
             "schema_version": "laffita-geometry/1.0",
-            "engine": "Espacio de Laffita",
+            "engine": "Representación Fermiónica de Laffita",
             "geometry": result,
         }
     except KeyError as exc:
@@ -844,7 +844,7 @@ def evolve_open(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
         first = frames[0]
         return {
             "schema_version": "laffita-open-system/1.0",
-            "engine": "Espacio de Laffita",
+            "engine": "Representación Fermiónica de Laffita",
             "stateKind": "temporal",
             "state_kind": "mixed",
             "graph_type": "mode" if first.get("nodes") else "density_matrix",
@@ -1118,7 +1118,7 @@ def many_body(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
         )
         response = {
             "schema_version": "laffita-many-body/1.0",
-            "engine": "Espacio de Laffita",
+            "engine": "Representación Fermiónica de Laffita",
             "graph_type": "mode",
             "state_kind": "pure" if pure else "mixed",
             "stateKind": "many_body",
@@ -1247,7 +1247,7 @@ def apply_operators(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
         serialized["hyperedges"] = interaction_hyperedges
         response = {
             "schema_version": "laffita-operator-state/1.0",
-            "engine": "Espacio de Laffita",
+            "engine": "Representación Fermiónica de Laffita",
             "stateKind": "operator_transformed",
             "graph_type": graph_type,
             "n_modes": n_modes,
