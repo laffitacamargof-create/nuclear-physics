@@ -48,13 +48,13 @@ class CompletedVqeVisualizationApiIntegrationTests(unittest.TestCase):
             custom_n_qubits=2,
             custom_ansatz_layers=1,
             custom_energy_unit="MeV",
-            spin_n_modes=2,
+            spin_n_modes=4,
             spin_particle_species="neutron",
-            spin_mode_labels_text="neutron|a|m=+1/2\nneutron|b|m=-1/2",
-            spin_one_body_terms_text="0,0,0.0\n1,1,1.0\n0,1,0.2\n1,0,0.2",
-            spin_two_body_terms_text="",
-            spin_target_particle_number=1,
-            spin_initial_occupied_modes_text="0",
+            spin_mode_labels_text="neutron|a|m=+1/2\nneutron|a|m=-1/2\nneutron|b|m=+1/2\nneutron|b|m=-1/2",
+            spin_one_body_terms_text="0,0,0.0\n1,1,0.0\n2,2,1.0\n3,3,1.0\n0,2,0.2\n2,0,0.2\n1,3,0.2\n3,1,0.2",
+            spin_two_body_terms_text="0,1,0,1,0.3",
+            spin_target_particle_number=2,
+            spin_initial_occupied_modes_text="0,1",
             spin_ansatz_layers=1,
             spin_declared_symmetries_text="particle_number",
             spin_coefficient_convention="explicit_operator_coefficient",
@@ -93,7 +93,7 @@ class CompletedVqeVisualizationApiIntegrationTests(unittest.TestCase):
                     self.assertEqual(projection["schema_version"], "qsv-physics/1.1")
                     self.assertEqual(projection["graph_type"], "mode")
                     self.assertEqual(projection["vertex_semantics"], "independent_fermionic_field_modes")
-                    self.assertEqual(len(projection["nodes"]), 2)
+                    self.assertEqual(len(projection["nodes"]), 4)
                     self.assertEqual(snapshot["visualization"], projection)
                     self.assertEqual(snapshot["result"]["task_id"], "ground_state_energy")
                     self.assertEqual(snapshot["result"]["run_mode"], "vqe")
