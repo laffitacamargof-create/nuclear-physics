@@ -75,6 +75,10 @@ jobs:
         run: |
           npm install --no-save --package-lock=false playwright
           npx playwright install --with-deps chromium
+      - name: Generate bounded JW VQE request fixture
+        env:
+          PYTHONPATH: qcol-app-studio-backend:.
+        run: python qcol-app-studio-backend/tests/build_vqe_smoke_request.py > quantum-state-visualizer/tests/vqe-smoke-request.json
       - name: Start live FastAPI backend
         env:
           PYTHONPATH: qcol-app-studio-backend:.
