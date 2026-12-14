@@ -8,8 +8,20 @@
   let targetOrigin = null;
   let lastRunId = null;
   let lastPack = null;
+  let requestTimeoutMs = 30000;
+
+  function withTimeout(promise, operation) {
+    let timer;
+    const timeout = new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error("Tiempo de espera agotado en la operación del motor: " + operation)), requestTimeoutMs);
+    });
+    return Promise.race([Promise.resolve(promise), timeout]).finally(() => clearTimeout(timer));
+  }
 
   function configure(options = {}) {
+    if (Number.isFinite(Number(options.requestTimeoutMs)) && Number(options.requestTimeoutMs) > 0) {
+      requestTimeoutMs = Math.min(Number(options.requestTimeoutMs), 300000);
+    }
     if (options.frame) frame = typeof options.frame === "string" ? document.querySelector(options.frame) : options.frame;
     if (options.origin) targetOrigin = String(options.origin);
     if (!targetOrigin && frame?.src) targetOrigin = new URL(frame.src, location.href).origin;
@@ -48,11 +60,22 @@
   }
 
   async function postJson(path, payload) {
-    const response = await fetch(path, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload)
-    });
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), requestTimeoutMs);
+    let response;
+    try {
+      response = await fetch(path, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+        signal: controller.signal
+      });
+    } catch (error) {
+      if (controller.signal.aborted) throw new Error("Tiempo de espera agotado en la solicitud al motor.");
+      throw error;
+    } finally {
+      clearTimeout(timer);
+    }
     let body;
     try { body = await response.json(); }
     catch (_) {
@@ -82,7 +105,7 @@
     if (!path) throw new Error("Operación del motor Laffita no permitida.");
     if (!payload || typeof payload !== "object" || Array.isArray(payload)) throw new Error("El payload del motor Laffita debe ser un objeto.");
     let result;
-    if (typeof window.pyq === "function") result = await window.pyq("POST", path, payload, null);
+    if (typeof window.pyq === "function") result = await withTimeout(window.pyq("POST", path, payload, null), operation);
     else result = await postJson(path, payload);
     if (!result || typeof result !== "object" || Array.isArray(result)) throw new Error("El backend devolvió un objeto JSON inválido.");
     if (Array.isArray(result.nodes) && frame?.contentWindow) {
@@ -134,7 +157,7 @@
     if (!runId || !Array.isArray(message.operations)) return;
     try {
       const path="/runs/"+encodeURIComponent(runId)+"/visualization/operator";let result;
-      if(typeof window.pyq==="function")result=await window.pyq("POST",path,{operations:message.operations},null);
+      if(typeof window.pyq==="function")result=await withTimeout(window.pyq("POST",path,{operations:message.operations},null),"apply-operators");
       else result=await postJson(path,{operations:message.operations});
       if (!result || typeof result !== "object" || Array.isArray(result)) throw new Error("El backend devolvió un objeto JSON inválido.");
       frame.contentWindow.postMessage({ type: "QSV_OPERATOR_RESULT", payload: result }, targetOrigin || event.origin);
