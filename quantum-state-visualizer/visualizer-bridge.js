@@ -20,7 +20,7 @@
   }
 
   function configure(options = {}) {
-    if (Object.prototype.hasOwnProperty.call(options, "apiBase")) apiBase = String(options.apiBase || "").trim().replace(/\\/+$/, "");
+    if (Object.prototype.hasOwnProperty.call(options, "apiBase")) { apiBase = String(options.apiBase || "").trim(); while (apiBase.endsWith("/")) apiBase = apiBase.slice(0, -1); }
     if (Number.isFinite(Number(options.requestTimeoutMs)) && Number(options.requestTimeoutMs) > 0) {
       requestTimeoutMs = Math.min(Number(options.requestTimeoutMs), 300000);
     }
