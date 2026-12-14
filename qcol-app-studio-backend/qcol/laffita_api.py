@@ -288,6 +288,7 @@ def evolve(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
                 ).to_dict()
         return {
             "schema_version": "laffita-evolution/1.0",
+            "run_id": str(payload.get("run_id") or hashlib.sha256(repr(payload).encode("utf-8")).hexdigest()[:24]),
             "engine": "Espacio de Laffita",
             "frame_count": len(frames),
             "dynamics_method": method,
