@@ -9,6 +9,7 @@
   let lastRunId = null;
   let lastPack = null;
   let requestTimeoutMs = 30000;
+  let apiBase = "";
 
   function withTimeout(promise, operation) {
     let timer;
@@ -19,6 +20,7 @@
   }
 
   function configure(options = {}) {
+    if (Object.prototype.hasOwnProperty.call(options, "apiBase")) apiBase = String(options.apiBase || "").trim().replace(/\\/+$/, "");
     if (Number.isFinite(Number(options.requestTimeoutMs)) && Number(options.requestTimeoutMs) > 0) {
       requestTimeoutMs = Math.min(Number(options.requestTimeoutMs), 300000);
     }
@@ -59,12 +61,16 @@
     return { run_id: runId, available: projection.available === true, transferred: true };
   }
 
+  function apiEndpoint(path) {
+    return apiBase ? apiBase + (String(path).startsWith("/") ? String(path) : "/" + path) : path;
+  }
+
   async function postJson(path, payload) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), requestTimeoutMs);
     let response;
     try {
-      response = await fetch(path, {
+      response = await fetch(apiEndpoint(path), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
