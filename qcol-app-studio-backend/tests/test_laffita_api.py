@@ -17,7 +17,7 @@ class LaffitaApiTests(unittest.TestCase):
             "x_observable": "basis_index",
             "y_observable": "energy",
         })
-        self.assertEqual(result["engine"], "Espacio de Laffita")
+        self.assertEqual(result["engine"], "Representación Fermiónica de Laffita")
         self.assertEqual(result["frame_count"], 3)
         self.assertEqual(result["default_state_space"], "occupation")
         self.assertEqual(result["state_representations"][0]["id"], "occupation")
@@ -569,7 +569,7 @@ if __name__ == "__main__":
             "x_observable": "basis_index",
             "y_observable": "energy",
         })
-        self.assertEqual(result["engine"], "Espacio de Laffita")
+        self.assertEqual(result["engine"], "Representación Fermiónica de Laffita")
         self.assertEqual(result["frame_count"], 3)
         self.assertEqual(result["default_state_space"], "occupation")
         self.assertEqual(result["state_representations"][0]["id"], "occupation")
