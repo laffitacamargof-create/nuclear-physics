@@ -8,7 +8,7 @@ const { chromium } = require("playwright");
   const operatorRequests = [];
   page.on("pageerror", error => errors.push(error.message));
   page.on("request", request => { if (request.method() === "POST" && request.url().includes("/visualization/operator")) operatorRequests.push(request.url()); });
-  page.on("console", message => { if (message.type() === "error" && !/status of 422 \(Unprocessable Entity\)/.test(message.text())) errors.push(message.text()); });
+  page.on("console", message => { if (message.type() === "error" && !/status of (?:422 \(Unprocessable Entity\)|404 \(Not Found\))/.test(message.text())) errors.push(message.text()); });
   try {
     await page.goto("http://127.0.0.1:3000/quantum-state-visualizer/tests/bridge-integration.html", { waitUntil: "networkidle" });
     await page.waitForFunction(() => Boolean(window.QuantumAppVisualBridge && document.querySelector("iframe")?.contentWindow?.QuantumStateVisualizer));
@@ -150,6 +150,21 @@ const { chromium } = require("playwright");
     assert.match(retainedAfterOperatorError, /2 modos/, "invalid operator response must preserve the last valid transformed graph");
     assert.equal(operatorRequests.length, 2, "valid and invalid iframe operator messages must each reach the API exactly once");
 
+    await childFrame.evaluate(() => {
+      window.parent.postMessage({
+        type: "QSV_OPERATOR_REQUEST",
+        run_id: "run-000000000000",
+        operations: [{ type: "transfer", source_mode: 0, target_mode: 1 }]
+      }, window.location.origin);
+    });
+    await page.waitForFunction(() => {
+      const frame = document.querySelector("iframe");
+      return frame.contentDocument.querySelector("#operatorStatus").textContent.startsWith("Error:");
+    });
+    const retainedAfterWrongRun = await child.locator("#connectionStatus").innerText();
+    assert.match(retainedAfterWrongRun, /2 modos/, "an operator request for another run must not replace the selected graph");
+    assert.equal(operatorRequests.length, 3, "the wrong-run request must reach the API once and be rejected there");
+
     await page.evaluate(runId => {
       window.dispatchEvent(new MessageEvent("message", {
         data: {
@@ -162,7 +177,7 @@ const { chromium } = require("playwright");
       }));
     }, vqe.run_id);
     await page.waitForTimeout(200);
-    assert.equal(operatorRequests.length, 2, "a forged operator message from the parent window must be ignored");
+    assert.equal(operatorRequests.length, 3, "a forged operator message from the parent window must be ignored");
     assert.deepEqual(errors, [], "bridge and iframe must not emit uncaught browser errors");
     process.stdout.write("RFL integration passed: live API, concurrent requests, real JW VQE, cached projection, iframe transfer, CAR operator round-trip and handled operator rejection.\\n");
   } finally {
