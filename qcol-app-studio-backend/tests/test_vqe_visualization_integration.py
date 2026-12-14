@@ -1,6 +1,8 @@
 import json
 import tempfile
 import time
+from threading import Event
+from types import SimpleNamespace
 import unittest
 from pathlib import Path
 
@@ -138,6 +140,49 @@ class CompletedVqeVisualizationApiIntegrationTests(unittest.TestCase):
         self.assertIn("no declared default physical X/Y observables", projection.get("reason", ""))
         self.assertFalse(projection.get("nodes"), "unavailable physical axes must not be replaced by fabricated graph coordinates")
 
+
+    def test_cancelled_run_is_terminal_only_after_interrupted_evidence_is_written(self):
+        with tempfile.TemporaryDirectory(prefix="rfl-cancel-api-") as directory:
+            started = Event()
+            def cancellable_stream(request, *, run_id, cancellation_token):
+                started.set()
+                while not cancellation_token.cancelled:
+                    time.sleep(0.005)
+                yield SimpleNamespace(
+                    state=None, artifact=None, event=None, done=False,
+                    cancelled=True, error=None, failure=None, result=None
+                )
+
+            manager = RunManager(evidence_root=Path(directory) / "evidence", stream_factory=cancellable_stream)
+            set_run_manager_for_testing(manager)
+            try:
+                with TestClient(app) as client:
+                    created = client.post("/runs", json=self._request(two_body_terms="", declare_momenta=True))
+                    self.assertEqual(created.status_code, 202, created.text)
+                    run_id = created.json()["run_id"]
+                    self.assertTrue(started.wait(5), "run worker did not start")
+                    cancellation = client.post(f"/runs/{run_id}/cancel", json={"reason": "browser-resilience-test"})
+                    self.assertEqual(cancellation.status_code, 202, cancellation.text)
+                    deadline = time.monotonic() + 5
+                    snapshot = None
+                    while time.monotonic() < deadline:
+                        response = client.get(f"/runs/{run_id}")
+                        self.assertEqual(response.status_code, 200, response.text)
+                        snapshot = response.json()
+                        if snapshot["status"] == "cancelled":
+                            break
+                        time.sleep(0.01)
+                    self.assertIsNotNone(snapshot)
+                    self.assertEqual(snapshot["status"], "cancelled")
+                    self.assertTrue(snapshot["evidence_available"], "terminal cancellation must include interrupted evidence")
+                    evidence = client.get(f"/runs/{run_id}/evidence")
+                    self.assertEqual(evidence.status_code, 200, evidence.text)
+                    self.assertTrue(evidence.content.startswith(b"PK"), "interrupted evidence must be a ZIP archive")
+                    repeated = client.post(f"/runs/{run_id}/cancel", json={"reason": "duplicate-cancel"})
+                    self.assertEqual(repeated.status_code, 202, repeated.text)
+                    self.assertEqual(repeated.json()["status"], "cancelled")
+            finally:
+                set_run_manager_for_testing(None)
 
 if __name__ == "__main__":
     unittest.main()
