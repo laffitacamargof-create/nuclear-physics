@@ -37,6 +37,25 @@ const { chromium } = require("playwright");
     assert.equal(result.node_count, 2);
     assert.deepEqual(result.frame_nodes, [2, 2]);
 
+    const concurrentIds = await page.evaluate(async () => {
+      const payload = {
+        n_modes: 2,
+        graph_type: "mode",
+        initial_state: [0, Math.SQRT1_2, Math.SQRT1_2, 0],
+        hamiltonian: [[0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]],
+        times: [0, 0.1],
+        x_observable: "momentum",
+        y_observable: "energy",
+        mode_momenta: [-1, 1]
+      };
+      const results = await Promise.all(Array.from({ length: 6 }, () =>
+        window.QuantumAppVisualBridge.requestLaffita("evolve", payload)
+      ));
+      return results.map(item => item.run_id);
+    });
+    assert.equal(concurrentIds.length, 6);
+    assert.equal(new Set(concurrentIds).size, 6, "parallel browser requests must receive independent run identities");
+
     const child = page.frameLocator("#quantumStateVisualizerFrame");
     await child.locator("#connectionStatus").waitFor();
     await page.waitForFunction(() => {
@@ -55,6 +74,8 @@ const { chromium } = require("playwright");
       }
     });
     assert.match(invalidTransport, /missing_laffita_input|422/);
+    const retainedGraph = await child.locator("#connectionStatus").innerText();
+    assert.match(retainedGraph, /2 modos/, "a handled HTTP validation error must not erase the last valid graph");
 
     const invalidOperation = await page.evaluate(async () => {
       try {
