@@ -86,6 +86,9 @@ const { chromium } = require("playwright");
         catch (error) { return String(error?.message || error); }
       };
       try {
+        window.QuantumAppVisualBridge.configure({ requestTimeoutMs: 25 });
+        window.pyq = () => new Promise(() => {});
+        const timeout = await capture();
         window.pyq = undefined;
         window.fetch = async () => { throw new TypeError("simulated network disconnect"); };
         const network = await capture();
@@ -93,12 +96,14 @@ const { chromium } = require("playwright");
         const malformedSuccess = await capture();
         window.fetch = async () => new Response("upstream unavailable", { status: 502, statusText: "Bad Gateway" });
         const malformedFailure = await capture();
-        return { network, malformedSuccess, malformedFailure };
+        return { timeout, network, malformedSuccess, malformedFailure };
       } finally {
         window.pyq = originalPyq;
         window.fetch = originalFetch;
+        window.QuantumAppVisualBridge.configure({ requestTimeoutMs: 30000 });
       }
     });
+    assert.match(transportFailures.timeout, /Tiempo de espera agotado/);
     assert.match(transportFailures.network, /simulated network disconnect/);
     assert.match(transportFailures.malformedSuccess, /JSON inválida/);
     assert.match(transportFailures.malformedFailure, /502 Bad Gateway/);
