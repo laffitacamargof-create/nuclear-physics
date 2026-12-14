@@ -33,13 +33,14 @@ class LaffitaApiTests(unittest.TestCase):
 
     def test_evolution_response_exposes_stable_session_identity(self):
         payload = {
-            "n_modes": 1,
+            "n_modes": 2,
             "graph_type": "mode",
-            "initial_state": [1, 0],
-            "hamiltonian": [[0, 0], [0, 1]],
+            "initial_state": [1, 0, 0, 0],
+            "hamiltonian": [[0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]],
             "times": [0.0, 0.1],
             "x_observable": "momentum",
             "y_observable": "energy",
+            "mode_momenta": [-1, 1],
         }
         first = evolve(payload)
         second = evolve(payload)
