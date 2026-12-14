@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from typing import Any
 
-import hashlib
+import uuid
 
 import numpy as np
 from fastapi import APIRouter, Body, HTTPException
@@ -288,7 +288,7 @@ def evolve(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
                 ).to_dict()
         return {
             "schema_version": "laffita-evolution/1.0",
-            "run_id": str(payload.get("run_id") or hashlib.sha256(repr(payload).encode("utf-8")).hexdigest()[:24]),
+            "run_id": str(payload.get("run_id") or uuid.uuid4().hex[:24]),
             "engine": "Representación Fermiónica de Laffita",
             "frame_count": len(frames),
             "dynamics_method": method,
