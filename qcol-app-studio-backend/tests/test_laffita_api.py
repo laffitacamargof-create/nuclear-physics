@@ -1,9 +1,10 @@
 import unittest
 import numpy as np
 
-from fastapi import HTTPException
+from fastapi import FastAPI, HTTPException
+from fastapi.testclient import TestClient
 
-from qcol.laffita_api import apply_operators, change_basis, compare_equivalence, compare_invariants, evolve, evolve_open, geometry, many_body, quantum_geometry, reconfigure, topology
+from qcol.laffita_api import apply_operators, change_basis, compare_equivalence, compare_invariants, evolve, evolve_open, geometry, many_body, quantum_geometry, reconfigure, topology, router as laffita_router
 
 
 class LaffitaApiTests(unittest.TestCase):
@@ -45,10 +46,44 @@ class LaffitaApiTests(unittest.TestCase):
         first = evolve(payload)
         second = evolve(payload)
         self.assertRegex(first["run_id"], r"^[0-9a-f]{24}$")
-        self.assertEqual(first["run_id"], second["run_id"])
+        self.assertNotEqual(first["run_id"], second["run_id"])
 
         payload["run_id"] = "caller-owned-run-42"
         self.assertEqual(evolve(payload)["run_id"], "caller-owned-run-42")
+
+    def test_http_evolution_route_returns_unique_run_identity_and_physical_frames(self):
+        app = FastAPI()
+        app.include_router(laffita_router)
+        client = TestClient(app)
+        payload = {
+            "n_modes": 2,
+            "graph_type": "mode",
+            "initial_state": [0, 1 / np.sqrt(2), 1 / np.sqrt(2), 0],
+            "hamiltonian": np.zeros((4, 4)).tolist(),
+            "times": [0.0, 0.1],
+            "x_observable": "momentum",
+            "y_observable": "energy",
+            "mode_momenta": [-1, 1],
+        }
+        first = client.post("/laffita/evolve", json=payload)
+        second = client.post("/laffita/evolve", json=payload)
+        self.assertEqual(first.status_code, 200, first.text)
+        self.assertEqual(second.status_code, 200, second.text)
+        body = first.json()
+        self.assertRegex(body["run_id"], r"^[0-9a-f]{24}$")
+        self.assertNotEqual(body["run_id"], second.json()["run_id"])
+        self.assertEqual(body["graph_type"], "mode")
+        self.assertEqual(body["vertex_semantics"], "independent_fermionic_field_modes")
+        self.assertEqual(body["frame_count"], 2)
+        self.assertEqual(len(body["nodes"]), 2)
+        self.assertEqual(len(body["frames"]), 2)
+
+    def test_http_evolution_route_returns_structured_422_for_invalid_input(self):
+        app = FastAPI()
+        app.include_router(laffita_router)
+        response = TestClient(app).post("/laffita/evolve", json={"n_modes": 2})
+        self.assertEqual(response.status_code, 422)
+        self.assertEqual(response.json()["detail"]["code"], "missing_laffita_input")
 
     def test_evolution_defaults_to_the_canonical_fermionic_mode_graph(self):
         result = evolve({
