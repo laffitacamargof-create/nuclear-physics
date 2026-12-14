@@ -7,7 +7,7 @@ const { chromium } = require("playwright");
   const errors = [];
   const operatorRequests = [];
   page.on("pageerror", error => errors.push(error.message));
-  page.on("request", request => { if (request.url().includes("/visualization/operator")) operatorRequests.push(request.url()); });
+  page.on("request", request => { if (request.method() === "POST" && request.url().includes("/visualization/operator")) operatorRequests.push(request.url()); });
   page.on("console", message => { if (message.type() === "error" && !/status of 422 \(Unprocessable Entity\)/.test(message.text())) errors.push(message.text()); });
   try {
     await page.goto("http://127.0.0.1:3000/quantum-state-visualizer/tests/bridge-integration.html", { waitUntil: "networkidle" });
