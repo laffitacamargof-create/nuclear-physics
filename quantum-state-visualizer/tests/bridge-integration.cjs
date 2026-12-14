@@ -86,8 +86,36 @@ const { chromium } = require("playwright");
       }
     });
     assert.match(invalidOperation, /no permitida/);
+
+    const vqe = await page.evaluate(async () => {
+      const payloadResponse = await fetch("/quantum-state-visualizer/tests/vqe-smoke-request.json");
+      if (!payloadResponse.ok) throw new Error("VQE fixture unavailable: " + payloadResponse.status);
+      const payload = await payloadResponse.json();
+      const pack = await window.pyq("POST", "/runs", payload, null);
+      return {
+        run_id: pack.run_id,
+        status: pack.snapshot.status,
+        task_id: pack.snapshot.result?.task_id,
+        run_mode: pack.snapshot.result?.run_mode,
+        visualization: pack.snapshot.visualization
+      };
+    });
+    assert.match(vqe.run_id, /^run-[0-9a-f]{12}$/);
+    assert.equal(vqe.status, "completed");
+    assert.equal(vqe.task_id, "ground_state_energy");
+    assert.equal(vqe.run_mode, "vqe");
+    assert.equal(vqe.visualization.available, true, vqe.visualization.reason);
+    assert.equal(vqe.visualization.run_id, vqe.run_id);
+    assert.equal(vqe.visualization.graph_type, "mode");
+    assert.equal(vqe.visualization.nodes.length, 2);
+    await page.waitForFunction(() => {
+      const frame = document.querySelector("iframe");
+      return frame.contentDocument.querySelector("#connectionStatus").textContent.includes("2 modos");
+    });
+    const vqeRendered = await child.locator("#connectionStatus").innerText();
+    assert.match(vqeRendered, /2 modos/, "completed VQE projection must be transferred into the visualizer iframe");
     assert.deepEqual(errors, [], "bridge and iframe must not emit uncaught browser errors");
-    process.stdout.write("RFL HTTP-to-iframe integration passed: live FastAPI response, bridge transport, two-frame mode graph, iframe rendering, structured 422 handling and operation allowlist.\\n");
+    process.stdout.write("RFL integration passed: live Laffita HTTP route, concurrent bridge calls, handled 422, real JW VQE run, cached physical projection and iframe transfer.\\n");
   } finally {
     await browser.close();
   }
