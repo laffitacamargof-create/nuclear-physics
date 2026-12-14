@@ -176,7 +176,7 @@ class CompletedVqeVisualizationApiIntegrationTests(unittest.TestCase):
                     self.assertEqual(snapshot["status"], "cancelled")
                     self.assertTrue(snapshot["evidence_available"], "terminal cancellation must include interrupted evidence")
                     evidence = client.get(f"/runs/{run_id}/evidence")
-                    self.assertEqual(evidence.status_code, 200, evidence.text)
+                    self.assertEqual(evidence.status_code, 200, evidence.headers)
                     self.assertTrue(evidence.content.startswith(b"PK"), "interrupted evidence must be a ZIP archive")
                     repeated = client.post(f"/runs/{run_id}/cancel", json={"reason": "duplicate-cancel"})
                     self.assertEqual(repeated.status_code, 202, repeated.text)
