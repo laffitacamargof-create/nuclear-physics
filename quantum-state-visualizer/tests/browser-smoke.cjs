@@ -214,6 +214,7 @@ const { chromium } = require("playwright");
     assert.ok(mobileLayout.documentWidth <= mobileLayout.width + 1, "mobile layout must not overflow horizontally");
     assert.ok(mobileLayout.canvasWidth > 0, "mobile canvas must remain visible");
 
+    await page.evaluate(data => window.QuantumStateVisualizer.setData(data), payload);
     await page.emulateMedia({ media: "print" });
     const printLayout = await page.evaluate(() => ({
       printMedia: matchMedia("print").matches,
@@ -223,6 +224,17 @@ const { chromium } = require("playwright");
     assert.equal(printLayout.printMedia, true);
     assert.equal(printLayout.toolbarDisplay, "none", "PDF print layout must hide input controls");
     assert.ok(Math.abs(Number.parseFloat(printLayout.canvasHeight) - (145 * 96 / 25.4)) < 2, "PDF canvas must resolve to the declared 145 mm print height");
+    const pdfBytes = await page.pdf({
+      format: "A4",
+      landscape: true,
+      printBackground: true,
+      preferCSSPageSize: true
+    });
+    assert.ok(pdfBytes.length > 5000, "print output must produce a non-empty PDF document");
+    assert.equal(pdfBytes.subarray(0, 5).toString("ascii"), "%PDF-", "browser print must emit a valid PDF header");
+    const pdfPageCount = (pdfBytes.toString("latin1").match(/\\/Type\\s*\\/Page\\b/g) || []).length;
+    assert.ok(pdfPageCount >= 1, "PDF must contain at least one page object");
+    assert.ok(pdfPageCount <= 12, "single visualizer report must not explode into excessive blank pages");
     await page.emulateMedia({ media: "screen" });
 
     assert.deepEqual(pageErrors, [], "browser must not emit uncaught JavaScript or console errors");
