@@ -769,7 +769,8 @@ function configureQuantumVisualizer() {
 }
 
 function setStudioApiBase(value) {
-  API_BASE = String(value || "").trim().replace(/\\/+$/, "");
+  API_BASE = String(value || "").trim();
+  while (API_BASE.endsWith("/")) API_BASE = API_BASE.slice(0, -1);
   if (API_BASE) localStorage.setItem("qcol_studio_api_base", API_BASE);
   configureQuantumVisualizer();
 }
