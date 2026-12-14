@@ -85,7 +85,7 @@ Work: QIntern Project 21. Backend source: laffitacamargof-create/nuclear-physics
 </div></div>
 </section>
 </div>
-<section class="visualizer-shell"><h2>4 · Quantum State Visual Engine</h2><iframe id="visualizerFrame" class="visualizer-frame" title="Quantum state visual engine" src="quantum-state-visualizer/index.html" loading="lazy"></iframe></section>
+<section class="visualizer-shell"><h2>4 · Quantum State Visual Engine</h2><iframe id="quantumStateVisualizerFrame" class="visualizer-frame" title="Quantum state visual engine" src="quantum-state-visualizer/index.html" loading="lazy"></iframe></section>
 </main>
 <script src="quantum-state-visualizer/visualizer-bridge.js"></script>
 <script>
@@ -104,6 +104,7 @@ const API_BASE = _urlApiBase || localStorage.getItem("qcol_api_base") || window.
 let catalog=null, family=null, model=null, runId=null, es=null;
 
 const $=id=>document.getElementById(id);
+window.QuantumAppVisualBridge?.configure({frame: $("quantumStateVisualizerFrame"), apiBase: API_BASE});
 function log(s,cls=""){const d=document.createElement("div");d.textContent=s;
 if(cls)d.className=cls;$("log").appendChild(d);$("log").scrollTop=$("log").scrollHeight}
 function err(s){$("error").textContent=s;$("error").classList.remove("hidden")}
@@ -170,10 +171,28 @@ function event(type,e){
  $("runStatus").textContent=`Run ${runId}\nStatus: ${d.status||type}`;
  if(type.includes("qasm"))$("artifacts").innerHTML='<span class="success">QASM2 event received.</span><pre class="artifact">'+safe(d)+'</pre>';
  if(type==="verification_complete"||type==="completed")$("verification").innerHTML='<span class="success">Verification event received.</span><pre class="artifact">'+safe(d)+'</pre>';
- if(type==="completed"&&window.QuantumAppVisualBridge){window.QuantumAppVisualBridge.ingestRun(runId,$("visualizerFrame")).then(x=>log("✓ Visualizer stored run "+x.run_id,"success")).catch(e=>log("Visualizer bridge: "+e.message,"danger"));}
+  if(type==="completed"&&window.QuantumAppVisualBridge){
+    syncVisualizerRun().catch(e=>log("Visualizer bridge: "+e.message,"danger"));
+  }
  if(["completed","failed","cancelled"].includes(type)){ $("execute").disabled=false;if(es)es.close(); }
 }
 function safe(x){return JSON.stringify(x,null,2).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;")}
+async function syncVisualizerRun(){
+  if(!runId||!window.QuantumAppVisualBridge)return;
+  const response=await fetch(API_BASE+"/runs/"+encodeURIComponent(runId));
+  const snapshot=await response.json();
+  if(!response.ok)throw new Error("Run snapshot unavailable: "+response.status);
+  if(snapshot.status!=="completed")throw new Error("The run has not completed yet.");
+  let projection=snapshot.visualization;
+  if(!projection){
+    const visualResponse=await fetch(API_BASE+"/runs/"+encodeURIComponent(runId)+"/visualization");
+    projection=await visualResponse.json();
+    if(!visualResponse.ok)throw new Error("Visualization projection unavailable: "+visualResponse.status);
+  }
+  window.QuantumAppVisualBridge.configure({frame:$("quantumStateVisualizerFrame"),apiBase:API_BASE});
+  const transferred=window.QuantumAppVisualBridge.transfer({run_id:runId,snapshot:{...snapshot,visualization:projection},visualization:projection});
+  log(transferred.available?"✓ Visualizer connected to run "+runId:"Run transferred; physical projection unavailable.",transferred.available?"success":"danger");
+}
 
 $("family").addEventListener("change",loadModels);$("model").addEventListener("change",chooseModel);
 $("backend").addEventListener("change",()=>{$("credentials").classList.toggle("hidden",$("backend").value==="local_simulator")});
