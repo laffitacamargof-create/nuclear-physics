@@ -114,8 +114,40 @@ const { chromium } = require("playwright");
     });
     const vqeRendered = await child.locator("#connectionStatus").innerText();
     assert.match(vqeRendered, /2 modos/, "completed VQE projection must be transferred into the visualizer iframe");
+
+    const childFrame = page.frames().find(frame => frame.url().includes("/quantum-state-visualizer/index.html"));
+    assert.ok(childFrame, "visualizer iframe must be available for operator message round-trips");
+    await childFrame.evaluate(runId => {
+      window.parent.postMessage({
+        type: "QSV_OPERATOR_REQUEST",
+        run_id: runId,
+        operations: [{ type: "transfer", source_mode: 0, target_mode: 1 }]
+      }, window.location.origin);
+    }, vqe.run_id);
+    await page.waitForFunction(() => {
+      const frame = document.querySelector("iframe");
+      return frame.contentDocument.querySelector("#operatorStatus").textContent.includes("Operadores aplicados: 1");
+    });
+    const operatorStatus = await child.locator("#operatorStatus").innerText();
+    assert.match(operatorStatus, /Operadores aplicados: 1/);
+    const operatorGraph = await child.locator("#connectionStatus").innerText();
+    assert.match(operatorGraph, /2 modos/, "CAR operator result must refresh the same mode graph");
+
+    await childFrame.evaluate(runId => {
+      window.parent.postMessage({
+        type: "QSV_OPERATOR_REQUEST",
+        run_id: runId,
+        operations: [{ type: "unsupported-operation" }]
+      }, window.location.origin);
+    }, vqe.run_id);
+    await page.waitForFunction(() => {
+      const frame = document.querySelector("iframe");
+      return frame.contentDocument.querySelector("#operatorStatus").textContent.startsWith("Error:");
+    });
+    const retainedAfterOperatorError = await child.locator("#connectionStatus").innerText();
+    assert.match(retainedAfterOperatorError, /2 modos/, "invalid operator response must preserve the last valid transformed graph");
     assert.deepEqual(errors, [], "bridge and iframe must not emit uncaught browser errors");
-    process.stdout.write("RFL integration passed: live Laffita HTTP route, concurrent bridge calls, handled 422, real JW VQE run, cached physical projection and iframe transfer.\\n");
+    process.stdout.write("RFL integration passed: live API, concurrent requests, real JW VQE, cached projection, iframe transfer, CAR operator round-trip and handled operator rejection.\\n");
   } finally {
     await browser.close();
   }
