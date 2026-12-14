@@ -796,9 +796,11 @@ const hyperMarkup=hyperedges.map(edge=>{
   }
   function applyPayload(payload,persist){
     if(!payload||typeof payload!=="object")throw new Error("Payload inválido: se requiere un objeto.");
-    const qubits=Number(payload.n_qubits??payload.nQubits??payload.qubit_count);
-    if(Number.isFinite(qubits)&&(qubits<1||qubits>8))throw new Error("El motor visual admite de 1 a 8 qubits; recibido: "+qubits+".");
-    if(Array.isArray(payload.nodes)&&payload.nodes.length>256)throw new Error("Un máximo de 256 configuraciones de base (8 qubits) puede representarse en una sesión.");
+    const qubits=Number(payload.n_qubits??payload.nQubits??payload.qubit_count??payload.n_modes??payload.mode_count);
+    const isModeGraph=payload.graph_type==="mode"||payload.vertex_semantics==="independent_fermionic_field_modes";
+    const sizeUnit=isModeGraph?"modos":"qubits";
+    if(Number.isFinite(qubits)&&(qubits<1||qubits>8))throw new Error("El motor visual admite de 1 a 8 "+sizeUnit+"; recibido: "+qubits+".");
+    if(Array.isArray(payload.nodes)&&payload.nodes.length>256)throw new Error("Un máximo de 256 nodos (8 modos/qubits) puede representarse en una sesión.");
     state.sessionId=persist?saveSession(payload):stableId(payload);
     const geometry=payload.fermionic_mode_geometry;
     const lattice=payload.fock_occupation_lattice;
@@ -840,8 +842,10 @@ const hyperMarkup=hyperedges.map(edge=>{
     configureFullEngineControls(displayPayload);
     $("presetSelect").value=payload.presetId||$("presetSelect").value;
     renderDetails();
-    const vertexLabel=displayPayload.vertex_semantics==="complete_fermionic_fock_configurations"?"configuraciones de Fock":"estados";
-    setStatus("Sesión "+state.sessionId+" · "+displayPayload.nodes.length+" "+vertexLabel+" · "+(Number.isFinite(qubits)?qubits+" modos":"modos no declarados"),true);
+    const modeGraph=displayPayload.graph_type==="mode"||displayPayload.vertex_semantics==="independent_fermionic_field_modes";
+    const vertexLabel=displayPayload.vertex_semantics==="complete_fermionic_fock_configurations"?"configuraciones de Fock":modeGraph?"modos":"estados";
+    const modeCountSuffix=Number.isFinite(qubits)&&!modeGraph?" · "+qubits+" modos":"";
+    setStatus("Sesión "+state.sessionId+" · "+displayPayload.nodes.length+" "+vertexLabel+modeCountSuffix,true);
     draw();refreshSessionList();
   }
   function setVacuumState(){
