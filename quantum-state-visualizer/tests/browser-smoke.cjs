@@ -117,6 +117,23 @@ const { chromium } = require("playwright");
     }, payload);
     assert.match(invalidQubits, /1 a 8 qubits/);
 
+    const invalidModes = await page.evaluate(data => {
+      try {
+        window.QuantumStateVisualizer.setData({
+          ...data,
+          run_id: "invalid-nine-modes",
+          graph_type: "mode",
+          vertex_semantics: "independent_fermionic_field_modes",
+          n_modes: 9,
+          nodes: Array.from({ length: 9 }, (_, index) => ({ id: "mode:" + index, o1: 0, o2: 0, amplitude: 0 }))
+        });
+        return null;
+      } catch (error) {
+        return error.message;
+      }
+    }, payload);
+    assert.match(invalidModes, /1 a 8 modos/);
+
     const tooManyNodes = await page.evaluate(data => {
       try {
         window.QuantumStateVisualizer.setData({
