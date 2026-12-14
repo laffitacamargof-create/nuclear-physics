@@ -159,7 +159,7 @@ const { chromium } = require("playwright");
     });
     await page.waitForFunction(() => {
       const frame = document.querySelector("iframe");
-      return frame.contentDocument.querySelector("#operatorStatus").textContent.includes("Unknown run_id");
+      return frame.contentDocument.querySelector("#operatorStatus").textContent.includes("404 Not Found");
     });
     const retainedAfterWrongRun = await child.locator("#connectionStatus").innerText();
     assert.match(retainedAfterWrongRun, /2 modos/, "an operator request for another run must not replace the selected graph");
