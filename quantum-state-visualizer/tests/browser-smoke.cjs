@@ -130,7 +130,9 @@ const { chromium } = require("playwright");
           run_id: "invalid-nine-modes",
           graph_type: "mode",
           vertex_semantics: "independent_fermionic_field_modes",
+          n_qubits: undefined,
           n_modes: 9,
+          mode_count: 9,
           nodes: Array.from({ length: 9 }, (_, index) => ({ id: "mode:" + index, o1: 0, o2: 0, amplitude: 0 }))
         });
         return null;
