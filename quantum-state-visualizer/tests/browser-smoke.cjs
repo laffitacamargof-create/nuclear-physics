@@ -109,7 +109,13 @@ const { chromium } = require("playwright");
 
     const invalidQubits = await page.evaluate(data => {
       try {
-        window.QuantumStateVisualizer.setData({ ...data, run_id: "invalid-nine-modes", n_qubits: 9 });
+        window.QuantumStateVisualizer.setData({
+          ...data,
+          run_id: "invalid-nine-qubits",
+          graph_type: "fock",
+          vertex_semantics: "complete_fermionic_fock_configurations",
+          n_qubits: 9
+        });
         return null;
       } catch (error) {
         return error.message;
