@@ -51,12 +51,12 @@ class CompletedVqeVisualizationApiIntegrationTests(unittest.TestCase):
             spin_n_modes=4,
             spin_particle_species="neutron",
             spin_mode_labels_text=(
-                "neutron|a|m=+1/2\\nneutron|a|m=-1/2\\n"
-                "neutron|b|m=+1/2\\nneutron|b|m=-1/2"
+                "neutron|a|m=+1/2\nneutron|a|m=-1/2\n"
+                "neutron|b|m=+1/2\nneutron|b|m=-1/2"
             ),
             spin_one_body_terms_text=(
-                "0,0,0.0\\n1,1,0.2\\n2,2,1.0\\n3,3,1.2\\n"
-                "0,2,0.15\\n2,0,0.15\\n1,3,-0.10\\n3,1,-0.10"
+                "0,0,0.0\n1,1,0.2\n2,2,1.0\n3,3,1.2\n"
+                "0,2,0.15\n2,0,0.15\n1,3,-0.10\n3,1,-0.10"
             ),
             spin_two_body_terms_text=two_body_terms,
             spin_target_particle_number=2,
@@ -128,8 +128,8 @@ class CompletedVqeVisualizationApiIntegrationTests(unittest.TestCase):
 
     def test_four_mode_interacting_vqe_does_not_fabricate_undeclared_axes(self):
         interaction = (
-            "0,1,0,1,0.08\\n0,2,0,2,0.08\\n0,3,0,3,0.08\\n"
-            "1,2,1,2,0.08\\n1,3,1,3,0.08\\n2,3,2,3,0.08"
+            "0,1,0,1,0.08\n0,2,0,2,0.08\n0,3,0,3,0.08\n"
+            "1,2,1,2,0.08\n1,3,1,3,0.08\n2,3,2,3,0.08"
         )
         request = self._request(two_body_terms=interaction, declare_momenta=False)
         _, projection = self._execute_and_get_projection(request)
