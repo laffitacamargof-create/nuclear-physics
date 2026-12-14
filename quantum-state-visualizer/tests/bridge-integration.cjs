@@ -241,6 +241,16 @@ const { chromium } = require("playwright");
     assert.match(mainDashboardEngineCall.run_id, /^[0-9a-f]{24}$/);
     assert.deepEqual(mainPageErrors, [], "main Quantum App page must not emit uncaught browser errors");
     await mainPage.close();
+    const studioPage = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+    const studioErrors = [];
+    studioPage.on("pageerror", error => studioErrors.push(error.message));
+    await studioPage.goto("http://127.0.0.1:3000/quantum_app_studio.html?api=http://127.0.0.1:8000", { waitUntil: "domcontentloaded" });
+    await studioPage.waitForFunction(() => Boolean(window.QuantumAppVisualBridge && document.getElementById("quantumStateVisualizerFrame")?.contentDocument?.querySelector("#connectionStatus")));
+    await studioPage.evaluate(async run => { runId = run; await syncVisualizerRun(); }, vqe.run_id);
+    await studioPage.waitForFunction(() => document.querySelector("#log").textContent.includes("Visualizer connected to run"));
+    await studioPage.waitForFunction(() => document.getElementById("quantumStateVisualizerFrame").contentDocument.querySelector("#connectionStatus").textContent.includes("2 modos"));
+    assert.deepEqual(studioErrors, [], "standalone Quantum App Studio must not emit uncaught browser errors");
+    await studioPage.close();
     assert.deepEqual(errors, [], "bridge and iframe must not emit uncaught browser errors");
     process.stdout.write("RFL integration passed: live API, concurrent requests, real JW VQE, cached projection, iframe transfer, CAR operator round-trip and handled operator rejection.\\n");
   } finally {
