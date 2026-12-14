@@ -232,7 +232,7 @@ const { chromium } = require("playwright");
     });
     assert.ok(pdfBytes.length > 5000, "print output must produce a non-empty PDF document");
     assert.equal(pdfBytes.subarray(0, 5).toString("ascii"), "%PDF-", "browser print must emit a valid PDF header");
-    const pdfPageCount = (pdfBytes.toString("latin1").match(/\\/Type\\s*\\/Page\\b/g) || []).length;
+    const pdfPageCount = (pdfBytes.toString("latin1").match(/\/Type\s*\/Page\b/g) || []).length;
     assert.ok(pdfPageCount >= 1, "PDF must contain at least one page object");
     assert.ok(pdfPageCount <= 12, "single visualizer report must not explode into excessive blank pages");
     await page.emulateMedia({ media: "screen" });
