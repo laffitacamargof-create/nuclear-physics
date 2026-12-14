@@ -1,4 +1,5 @@
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 
 from fastapi import FastAPI, HTTPException
@@ -77,6 +78,70 @@ class LaffitaApiTests(unittest.TestCase):
         self.assertEqual(body["frame_count"], 2)
         self.assertEqual(len(body["nodes"]), 2)
         self.assertEqual(len(body["frames"]), 2)
+
+    def test_http_evolution_route_generates_unique_ids_under_concurrent_load(self):
+        app = FastAPI()
+        app.include_router(laffita_router)
+        payload = {
+            "n_modes": 2,
+            "graph_type": "mode",
+            "initial_state": [0, 1 / np.sqrt(2), 1 / np.sqrt(2), 0],
+            "hamiltonian": np.zeros((4, 4)).tolist(),
+            "times": [0.0, 0.1],
+            "x_observable": "momentum",
+            "y_observable": "energy",
+            "mode_momenta": [-1, 1],
+        }
+
+        def submit(_):
+            with TestClient(app) as client:
+                response = client.post("/laffita/evolve", json=payload)
+                self.assertEqual(response.status_code, 200, response.text)
+                return response.json()
+
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            results = list(pool.map(submit, range(24)))
+        run_ids = [item["run_id"] for item in results]
+        self.assertEqual(len(run_ids), 24)
+        self.assertEqual(len(set(run_ids)), 24)
+        for result in results:
+            self.assertEqual(result["frame_count"], 2)
+            self.assertEqual(len(result["frames"]), 2)
+            self.assertEqual(len(result["nodes"]), 2)
+
+    def test_http_evolution_rejects_non_hermitian_hamiltonian(self):
+        app = FastAPI()
+        app.include_router(laffita_router)
+        payload = {
+            "n_modes": 1,
+            "graph_type": "fock",
+            "initial_state": [1, 0],
+            "hamiltonian": [[0, 1], [0, 0]],
+            "times": [0.0, 0.1],
+            "x_observable": "basis_index",
+            "y_observable": "energy",
+        }
+        response = TestClient(app).post("/laffita/evolve", json=payload)
+        self.assertEqual(response.status_code, 422)
+        self.assertEqual(response.json()["detail"]["code"], "invalid_laffita_input")
+
+    def test_http_evolution_rejects_hyperedges_with_unknown_modes(self):
+        app = FastAPI()
+        app.include_router(laffita_router)
+        payload = {
+            "n_modes": 2,
+            "graph_type": "mode",
+            "initial_state": [1, 0, 0, 0],
+            "hamiltonian": np.zeros((4, 4)).tolist(),
+            "times": [0.0, 0.1],
+            "x_observable": "momentum",
+            "y_observable": "energy",
+            "mode_momenta": [-1, 1],
+            "hyperedges": [{"id": "bad-edge", "vertices": ["mode:0", "mode:99"]}],
+        }
+        response = TestClient(app).post("/laffita/evolve", json=payload)
+        self.assertEqual(response.status_code, 422)
+        self.assertEqual(response.json()["detail"]["code"], "invalid_laffita_input")
 
     def test_http_evolution_route_returns_structured_422_for_invalid_input(self):
         app = FastAPI()
