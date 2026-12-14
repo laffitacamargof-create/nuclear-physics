@@ -224,6 +224,19 @@ const { chromium } = require("playwright");
     assert.equal(printLayout.printMedia, true);
     assert.equal(printLayout.toolbarDisplay, "none", "PDF print layout must hide input controls");
     assert.ok(Math.abs(Number.parseFloat(printLayout.canvasHeight) - (145 * 96 / 25.4)) < 2, "PDF canvas must resolve to the declared 145 mm print height");
+    const printCards = await page.evaluate(() => ({
+      visualBreakAfter: getComputedStyle(document.querySelector('.visual-panel')).breakAfter,
+      sideColumns: getComputedStyle(document.querySelector('.side-column')).gridTemplateColumns.split(' ').length,
+      panels: Array.from(document.querySelectorAll('.side-column > .panel')).map(panel => ({
+        breakInside: getComputedStyle(panel).breakInside,
+        width: panel.getBoundingClientRect().width,
+        height: panel.getBoundingClientRect().height
+      }))
+    }));
+    assert.equal(printCards.visualBreakAfter, 'page', 'the main visualization must start the report on its own page');
+    assert.equal(printCards.sideColumns, 2, 'report information cards must use a two-column print layout');
+    assert.ok(printCards.panels.length > 0, 'the report must include information cards');
+    assert.ok(printCards.panels.every(panel => panel.breakInside === 'avoid' && panel.width > 0 && panel.height > 0), 'each information card must stay intact and have printable dimensions');
     const pdfBytes = await page.pdf({
       format: "A4",
       landscape: true,
