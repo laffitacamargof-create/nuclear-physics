@@ -31,6 +31,24 @@ class LaffitaApiTests(unittest.TestCase):
             places=9,
         )
 
+    def test_evolution_response_exposes_stable_session_identity(self):
+        payload = {
+            "n_modes": 1,
+            "graph_type": "mode",
+            "initial_state": [1, 0],
+            "hamiltonian": [[0, 0], [0, 1]],
+            "times": [0.0, 0.1],
+            "x_observable": "momentum",
+            "y_observable": "energy",
+        }
+        first = evolve(payload)
+        second = evolve(payload)
+        self.assertRegex(first["run_id"], r"^[0-9a-f]{24}$")
+        self.assertEqual(first["run_id"], second["run_id"])
+
+        payload["run_id"] = "caller-owned-run-42"
+        self.assertEqual(evolve(payload)["run_id"], "caller-owned-run-42")
+
     def test_evolution_defaults_to_the_canonical_fermionic_mode_graph(self):
         result = evolve({
             "n_modes": 2,
