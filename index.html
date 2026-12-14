@@ -594,6 +594,10 @@ input:focus, select:focus, textarea:focus { border-color: var(--blue); box-shado
 
 .below-minimum { color: #b42318 !important; font-weight: 800; }
 .sampling-below-reference { color: #b54708 !important; font-weight: 800; }
+.rfl-visualizer-panel{margin-top:16px}
+.rfl-visualizer-frame{display:block;width:100%;height:780px;border:1px solid var(--line);border-radius:12px;background:#0b111a}
+.rfl-visualizer-status{font-size:12px;color:var(--muted);margin:8px 0 12px;overflow-wrap:anywhere}
+@media(max-width:760px){.rfl-visualizer-frame{height:1050px}}
 </style>
 </head>
 <body>
@@ -646,6 +650,14 @@ input:focus, select:focus, textarea:focus { border-color: var(--blue); box-shado
 <div><span>run_id</span><strong id="compactRunId">—</strong></div><div><span>model</span><strong id="compactModel">—</strong></div><div><span>task</span><strong id="compactTask">—</strong></div><div><span>result</span><strong id="compactPrimaryValue">—</strong></div><div><span>reference</span><strong id="compactReference">—</strong></div><div><span>error / diagnostic</span><strong id="compactError">—</strong></div>
 </div>
 <div class="active-realization-strip" id="activeRealizationStrip"><strong>Resolved realization</strong><span>available after model/task resolution</span></div>
+</section>
+
+<section class="panel rfl-visualizer-panel" id="rflVisualizerPanel">
+  <div class="panel-heading compact">
+    <div><span class="eyebrow">QUANTUM STATE VISUAL ENGINE</span><h2>Representación Fermiónica de Laffita</h2><p>Visualización del resultado real de la ejecución seleccionada. Los modos fermiónicos son los vértices; las configuraciones de Fock permanecen como vistas auxiliares.</p></div>
+    <span class="status-badge waiting" id="rflBridgeStatus">Waiting for a completed run</span>
+  </div>
+  <iframe id="quantumStateVisualizerFrame" class="rfl-visualizer-frame" title="Visualizador de la Representación Fermiónica de Laffita" src="./quantum-state-visualizer/index.html" loading="lazy"></iframe>
 </section>
 
 <details class="panel matrix-panel" id="modelTaskSurface" open>
@@ -737,6 +749,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--blue); box-shado
 </main>
 <footer class="footer"><span>QCOL model registry · callable resolver · one scientific core</span><span><a href="/docs" rel="noopener" target="_blank">API docs</a> · <a href="/client" rel="noopener" target="_blank">minimal SSE client</a></span></footer>
 
+<script src="./quantum-state-visualizer/visualizer-bridge.js"></script>
 <script>
 
 // Quantum App Studio transport connector.
@@ -749,10 +762,18 @@ function apiUrl(path) {
   return `${API_BASE}${path.startsWith("/") ? path : `/${path}`}`;
 }
 
-function setStudioApiBase(value) {
-  API_BASE = String(value || "").trim().replace(/\/+$/, "");
-  if (API_BASE) localStorage.setItem("qcol_studio_api_base", API_BASE);
+function configureQuantumVisualizer() {
+  const bridge = window.QuantumAppVisualBridge;
+  const frame = document.getElementById("quantumStateVisualizerFrame");
+  if (bridge && frame) bridge.configure({ frame, apiBase: API_BASE });
 }
+
+function setStudioApiBase(value) {
+  API_BASE = String(value || "").trim().replace(/\\/+$/, "");
+  if (API_BASE) localStorage.setItem("qcol_studio_api_base", API_BASE);
+  configureQuantumVisualizer();
+}
+configureQuantumVisualizer();
 
 function updateStudioConnectorStatus(text, kind="waiting") {
   const el = document.getElementById("studioConnectorStatus");
@@ -785,6 +806,9 @@ const state = {
   comparison: null,
   comparisonPollTimer: null,
 };
+
+let visualizerPendingRunId = null;
+let visualizerTransferredRunId = null;
 
 const STAGES = [
   "entrance", "model", "artifact", "task", "optimizer", "mapping_analysis", "bind", "measurement", "translation",
@@ -1734,6 +1758,41 @@ async function apiJson(url, options = {}) {
   return payload;
 }
 
+async function syncRunVisualizer(snapshot) {
+  const status = document.getElementById("rflBridgeStatus");
+  const runId = String(snapshot?.run_id || "");
+  if (!status || !runId) return;
+  if (snapshot.status !== "completed") {
+    status.textContent = "Waiting for a completed run. The last completed visualization remains available.";
+    status.className = "status-badge waiting";
+    return;
+  }
+  if (visualizerTransferredRunId === runId || visualizerPendingRunId === runId) return;
+  visualizerPendingRunId = runId;
+  status.textContent = "Preparing the completed run projection…";
+  status.className = "status-badge waiting";
+  try {
+    const projection = snapshot.visualization || await apiJson("/runs/" + encodeURIComponent(runId) + "/visualization");
+    if (state.snapshot?.run_id !== runId) return;
+    const bridge = window.QuantumAppVisualBridge;
+    const frame = document.getElementById("quantumStateVisualizerFrame");
+    if (!bridge || !frame) throw new Error("The visualizer bridge or iframe is unavailable.");
+    bridge.configure({ frame, apiBase: API_BASE });
+    const pack = { run_id: runId, snapshot: { ...snapshot, visualization: projection }, visualization: projection };
+    const transferred = bridge.transfer(pack);
+    visualizerTransferredRunId = runId;
+    status.textContent = transferred.available
+      ? "Connected · run " + runId + " · physical projection available"
+      : "Run connected · projection unavailable: " + (projection.reason || "the backend did not provide a physical projection");
+    status.className = "status-badge " + (transferred.available ? "completed" : "waiting");
+  } catch (error) {
+    status.textContent = "Visualizer transfer failed: " + String(error?.message || error);
+    status.className = "status-badge failed";
+  } finally {
+    if (visualizerPendingRunId === runId) visualizerPendingRunId = null;
+  }
+}
+
 async function submitRun(event) {
   event.preventDefault();
   showFormError(null);
@@ -2353,6 +2412,7 @@ function renderSnapshot() {
     evidence.setAttribute("aria-disabled", "true");
   }
   renderLedger(display);
+  void syncRunVisualizer(snapshot);
 }
 
 async function refreshRunHistory() {
